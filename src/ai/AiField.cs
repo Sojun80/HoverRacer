@@ -22,7 +22,7 @@ namespace HoverRacer
         public Seen[] Cars { get; private set; } = Array.Empty<Seen>();
 
         private readonly Race _race;
-        private readonly Dictionary<CraftTuning, (RacingLine main, RacingLine alternate)> _lines = new Dictionary<CraftTuning, (RacingLine, RacingLine)>();
+        private readonly Dictionary<string, (RacingLine main, RacingLine alternate)> _lines = new Dictionary<string, (RacingLine, RacingLine)>();
         private ulong _looked = ulong.MaxValue;
         private float _first, _last; // how far the leading and the last person still racing have come
         private bool _people;
@@ -38,14 +38,15 @@ namespace HoverRacer
         private int _handedOut;
         internal Random Dice() => Seed is int seed ? new Random(seed * 101 + _handedOut++) : new Random();
 
-        /// <summary>The lines round this track for a car with this tuning, worked out the first time it's asked for.</summary>
-        public (RacingLine main, RacingLine alternate) LinesFor(CraftTuning tuning)
+        /// <summary>The lines round this track for a kind of car, worked out the first time they're asked for.</summary>
+        public (RacingLine main, RacingLine alternate) LinesFor(HoverCraft craft)
         {
-            if (!_lines.TryGetValue(tuning, out var lines))
+            if (!_lines.TryGetValue(craft.Profile.Id, out var lines))
             {
+                CraftTuning tuning = craft.Tuning;
                 TrackPath track = _race.Track;
                 lines = (new RacingLine(track, tuning, false), track.Branch != null ? new RacingLine(track, tuning, true) : null);
-                _lines[tuning] = lines;
+                _lines[craft.Profile.Id] = lines;
             }
 
             return lines;

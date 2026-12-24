@@ -24,6 +24,8 @@ namespace HoverRacer
         public float Slips { get; init; } = 1.0f;
         /// <summary>Share of laps on which it takes a track's alternate route.</summary>
         public float Explorer { get; init; } = 0.3f;
+        /// <summary>The car it drives, by CarProfile Id.</summary>
+        public string Car { get; init; } = "car_1";
         /// <summary>Metres it likes to run to the right (+) or left (-) of the usual line.</summary>
         public float Side { get; init; }
     }
@@ -34,11 +36,11 @@ namespace HoverRacer
         public static readonly AiRacer[] Racers =
         {
             new AiRacer("Vesper", 5) { Form = 1.0f, Bold = 0.7f, Defend = 0.6f, Slips = 0.6f, Explorer = 0.25f, Side = 0.4f },
-            new AiRacer("Rook", 6) { Form = 0.65f, Bold = 0.8f, Defend = 1.0f, Slips = 1.0f, Explorer = 0.1f, Side = -0.6f },
-            new AiRacer("Juno", 4) { Form = 0.35f, Bold = 0.6f, Defend = 0.4f, Slips = 0.8f, Explorer = 0.5f, Side = 0.9f },
+            new AiRacer("Rook", 6) { Car = "heavy", Form = 0.65f, Bold = 0.8f, Defend = 1.0f, Slips = 1.0f, Explorer = 0.1f, Side = -0.6f },
+            new AiRacer("Juno", 4) { Car = "light", Form = 0.35f, Bold = 0.6f, Defend = 0.4f, Slips = 0.8f, Explorer = 0.5f, Side = 0.9f },
             new AiRacer("Pike", 2) { Form = 0.0f, Bold = 1.0f, Defend = 0.5f, Slips = 1.6f, Explorer = 0.35f, Side = -1.1f },
-            new AiRacer("Tansy", 3) { Form = -0.3f, Bold = 0.3f, Defend = 0.2f, Slips = 0.7f, Explorer = 0.7f, Side = 1.4f },
-            new AiRacer("Brick", 1) { Form = -0.65f, Bold = 0.5f, Defend = 0.9f, Slips = 1.2f, Explorer = 0.15f, Side = -0.2f },
+            new AiRacer("Tansy", 3) { Car = "light", Form = -0.3f, Bold = 0.3f, Defend = 0.2f, Slips = 0.7f, Explorer = 0.7f, Side = 1.4f },
+            new AiRacer("Brick", 1) { Car = "heavy", Form = -0.65f, Bold = 0.5f, Defend = 0.9f, Slips = 1.2f, Explorer = 0.15f, Side = -0.2f },
             new AiRacer("Dot", 7) { Form = -1.0f, Bold = 0.2f, Defend = 0.1f, Slips = 1.3f, Explorer = 0.45f, Side = 0.2f },
         };
 
@@ -72,7 +74,7 @@ namespace HoverRacer
                     taken.Add(paint);
                 }
 
-                grid.Add(new Entrant(r.Name, Driver.Computer, paint));
+                grid.Add(new Entrant(r.Name, Driver.Computer, paint, r.Car));
             }
 
             grid.AddRange(people);

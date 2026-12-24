@@ -53,7 +53,7 @@ namespace HoverRacer
             _me = me;
             AiRacer racer = Who = AiRoster.Find(me.Name, me.Index);
             AiSkill skill = Skill = AiSkill.For(race.Setup.Level);
-            (_main, _alternate) = _field.LinesFor(me.Craft.Tuning);
+            (_main, _alternate) = _field.LinesFor(me.Craft);
             _line = _main;
             _random = _field.Dice();
             _turnToThink = me.Index;

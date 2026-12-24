@@ -1,6 +1,6 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
 // A race for the AI drivers, with their numbers: godot --headless --path . res://AI.tscn --fixed-fps 120 --
-//   mode=4 level=easy|medium|hard laps=4 cars=8 people=1 (stand-in players, driven by the hard AI at pace= of its best, pace2= for the second) pace=0.97 seed=1 catchup=0|1 solo=2 (only that racer) secs=400 log=30 v=1
+//   mode=4 level=easy|medium|hard laps=4 cars=8 people=1 (stand-in players, driven by the hard AI at pace= of its best, pace2= for the second) pace=0.97 seed=1 catchup=0|1 solo=2 (only that racer) car=car_1|light|heavy secs=400 log=30 v=1
 public partial class Ai : Node
 {
     readonly Dictionary<string,string> A=new(); string S(string k,string d)=>A.TryGetValue(k,out var v)?v:d; float F(string k,float d)=>A.TryGetValue(k,out var v)?float.Parse(v,System.Globalization.CultureInfo.InvariantCulture):d;
@@ -11,7 +11,7 @@ public partial class Ai : Node
         _v=F("v",0)>0;AiField.Seed=(int)F("seed",1);var level=Enum.Parse<AiLevel>(S("level","medium"),true);
         _m=new Main{Name="Main"};AddChild(_m);((MainMenu)typeof(Main).GetField("_menu",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
         var people=new List<Entrant>();for(int i=0;i<(int)F("people",0);i++)people.Add(new Entrant("PLAYER"+(i+1),i==0?Driver.Player:Driver.Computer,i));
-        List<Entrant> grid=A.ContainsKey("solo")?new(){new Entrant(AiRoster.Racers[(int)F("solo",0)].Name,Driver.Computer,1)}:AiRoster.FillGrid(people,(int)F("cars",8));
+        List<Entrant> grid=A.ContainsKey("solo")?new(){new Entrant(AiRoster.Racers[(int)F("solo",0)].Name,Driver.Computer,1,S("car","car_1"))}:AiRoster.FillGrid(people,(int)F("cars",8));
         _r=_m.StartRace(new RaceSetup((int)F("mode",4),(int)F("laps",4),grid){Level=level,CatchUp=F("catchup",1)>0});
         foreach(var r in _r.Racers){_cars.Add(new Car{R=r});
             if(r.Name.StartsWith("PLAYER")){var d=new ComputerDriver(_r,r);void P(string n,object v)=>typeof(ComputerDriver).GetField(n,BindingFlags.NonPublic|BindingFlags.Instance).SetValue(d,v);P("<Skill>k__BackingField",AiSkill.For(AiLevel.Hard));P("_form",F(r.Name=="PLAYER2"?"pace2":"pace",0.97f));r.Craft.Controls=d;typeof(Racer).GetField("<Entrant>k__BackingField",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(r,r.Entrant with{Driver=Driver.Player});}}
