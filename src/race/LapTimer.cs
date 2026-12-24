@@ -61,13 +61,15 @@ namespace HoverRacer
             Path = path;
         }
 
-        public void Restart()
+        /// <summary>A fresh start. startIndex is the sample the car sits at: 0 or a little behind it.</summary>
+        public void Restart(int startIndex = 0)
         {
-            _index = 0;
+            _index = Path.Wrap(startIndex);
             _nextCheckpoint = 1;
             _lastCheckpoint = 0;
             CurrentLapTime = 0;
             _offTrack = 0;
+            _putBackAsked = false;
             _started = false;
             _jammed = 0;
             _onBranch = false;
@@ -79,6 +81,41 @@ namespace HoverRacer
             WrongWay = false;
             Lap = 1;
         }
+
+        /// <summary>
+        /// Metres raced since the start line, for working out places. Never counts past a
+        /// checkpoint that hasn't been driven through, so a cut can't gain a place.
+        /// Below 0 on the grid, before the line.
+        /// </summary>
+        public float Distance
+        {
+            get
+            {
+                int n = Path.Count, last = Path.Checkpoints[_lastCheckpoint];
+                int leg = Path.Wrap(Path.Checkpoints[_nextCheckpoint] - last);
+                if (leg == 0) leg = n; // a track with only a start line
+                int done = Path.Wrap(_index - last);
+                if (done > leg)
+                {
+                    done = done - leg < n - done ? leg : done - n; // past it without driving through, or backing up
+                }
+
+                return ((Lap - 1) * n + last + done) * TrackPath.Step;
+            }
+        }
+
+        /// <summary>The nearest sample of the main road (its place level with the car on the alternate route).</summary>
+        public int Index => _index;
+        /// <summary>The nearest sample of the alternate route, while on it.</summary>
+        public int BranchIndex => _branchIndex;
+
+        /// <summary>Put the car back on the road at the next tick, for a racer who is stuck.</summary>
+        public void AskPutBack()
+        {
+            _putBackAsked = true;
+        }
+
+        private bool _putBackAsked;
 
         /// <summary>Best times saved from earlier runs (-1 for none).</summary>
         public void LoadBests(double best, double main, double alternate)
@@ -269,15 +306,16 @@ namespace HoverRacer
             }
 
             // Nose against a wall with the throttle held and not moving: help out too.
-            bool jammed = _started && craft.LinearVelocity.Length() < 1.0f && Input.GetActionStrength(InputSetup.Throttle) > 0.5f;
+            bool jammed = _started && craft.LinearVelocity.Length() < 1.0f && craft.Controls.Throttle > 0.5f;
             _jammed = jammed ? _jammed + delta : 0.0;
             if (missed)
             {
                 _offTrack = OffTrackTime + 1.0;
             }
 
-            if (_offTrack > OffTrackTime || _jammed > JammedTime)
+            if (_offTrack > OffTrackTime || _jammed > JammedTime || _putBackAsked)
             {
+                _putBackAsked = false;
                 _jammed = 0;
                 _offTrack = 0;
                 _wrongTime = 0;

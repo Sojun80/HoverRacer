@@ -1,0 +1,59 @@
+using Godot;
+using System.Collections.Generic;
+
+namespace HoverRacer
+{
+    /// <summary>Who drives a car in a race.</summary>
+    public enum Driver
+    {
+        /// <summary>The person at this PC.</summary>
+        Player,
+        /// <summary>A computer driver, run by this PC.</summary>
+        Computer,
+        /// <summary>A car another PC runs (its person's, or the host's computer drivers). Only shown here.</summary>
+        Remote,
+    }
+
+    /// <summary>One line of the grid: who is in it, and in what. Paint is an index into CarPaint.Colors.</summary>
+    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "car_1");
+
+    /// <summary>Everything needed to set up a race. Grid is in order of starting spots, front first.</summary>
+    public sealed record RaceSetup(int Mode, int Laps, IReadOnlyList<Entrant> Grid)
+    {
+        public const int MaxCars = 8;
+        public const int DefaultLaps = 4;
+    }
+
+    /// <summary>One car in a race and how it is doing.</summary>
+    public sealed class Racer
+    {
+        public int Index { get; init; }           // place on the starting grid, 0 = pole
+        public Entrant Entrant { get; init; }
+        public string Name => Entrant.Name;
+        public Driver Driver => Entrant.Driver;
+        public Color Color => CarPaint.Colors[Entrant.Paint % CarPaint.Colors.Length];
+        public HoverCraft Craft { get; init; }
+        /// <summary>Its laps and checkpoints. Also where it is on the track: Laps.Index, Laps.BranchIndex, Laps.OnAlternateRoute.</summary>
+        public LapTimer Laps { get; init; }
+
+        /// <summary>1 = leading. Kept up to date all through the race.</summary>
+        public int Place { get; set; }
+        /// <summary>Metres raced since the start line. Below 0 on the grid.</summary>
+        public float Distance { get; set; }
+        /// <summary>The lap it is on, from 1. Stops at the last one.</summary>
+        public int Lap { get; set; } = 1;
+        public bool Finished { get; set; }
+        /// <summary>Race time over the line at the end, seconds from GO, or -1.</summary>
+        public double FinishTime { get; set; } = -1;
+        public double BestLap { get; set; } = -1;
+        /// <summary>Out of the race: its player left.</summary>
+        public bool Left { get; set; }
+        /// <summary>Seconds left of not being bumped, just after being put back on the road.</summary>
+        public double Untouchable { get; set; }
+
+        /// <summary>Whether this PC works out how the car moves.</summary>
+        public bool RunHere => Driver != Driver.Remote;
+        /// <summary>Whether other cars can bump it now.</summary>
+        public bool Solid => !Finished && !Left && Untouchable <= 0.0 && !Craft.Held;
+    }
+}

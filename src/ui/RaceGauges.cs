@@ -48,7 +48,7 @@ namespace HoverRacer
         {
             if (Craft != null)
             {
-                float target = Input.GetActionStrength(InputSetup.Throttle);
+                float target = Craft.Controls.Throttle;
                 if (Craft.IsBoosting)
                 {
                     target = MaxPower;

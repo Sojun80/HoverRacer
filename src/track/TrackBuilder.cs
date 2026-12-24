@@ -9,6 +9,7 @@ namespace HoverRacer
         public const string TrackGroup = "track";
         public const uint RoadLayer = 1;   // what the hover rays stand on
         public const uint WallLayer = 2;   // walls: the craft bumps them, the hover rays ignore them
+        public const uint CarLayer = 4;    // the cars themselves
         /// <summary>Ground beside the road you can drive on, slower and looser: run-off strips and, off-road, the land.</summary>
         public const string OffRoadGroup = "offroad";
         /// <summary>Patches lying on the road: water is slippery, sand drags.</summary>
