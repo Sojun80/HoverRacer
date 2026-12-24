@@ -1,13 +1,13 @@
 using Godot; using HoverRacer; using System; using System.Reflection;
-// Runs the real game for a while, optionally starts Riviera Keys, then quits the way the menu or the window does.
+// Runs the real game for a while, optionally starts Riviera Keys (or the map given third), then quits the way the menu or the window does.
 public partial class Qt : Node
 {
-    int _f; int _at; string _how; Main _m;
-    public override void _Ready() { var a = OS.GetCmdlineUserArgs(); _at = int.Parse(a[0]); _how = a[1]; _m = GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<Main>(); AddChild(_m); ProcessMode = ProcessModeEnum.Always; }
+    int _f; int _at; string _how; int _mode = 4; Main _m;
+    public override void _Ready() { var a = OS.GetCmdlineUserArgs(); _at = int.Parse(a[0]); _how = a[1]; if (a.Length > 2) _mode = int.Parse(a[2]); _m = GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<Main>(); AddChild(_m); ProcessMode = ProcessModeEnum.Always; }
     public override void _Process(double d)
     {
         _f++;
-        if (_how == "race" && _f == 10) { ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(4); Input.ActionPress(InputSetup.Throttle); }
+        if (_mode != 4 && _f == 10 || _how == "race" && _f == 10) { ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(_mode); Input.ActionPress(InputSetup.Throttle); }
         if (_f == _at) { if (_how == "window") GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest); else GameAudio.QuitGame(GetTree()); }
     }
 }

@@ -1,0 +1,34 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
+// Frame rate at each DETAIL step: flies the camera once round a map, at racing height, with the race's cars on the road.
+// Draws without waiting for the screen, so the monitor's own rate doesn't cap it; the game's own work is left out.
+// Needs a real window and graphics card, and nothing else busy: godot --path . --resolution 1920x1080 res://FPS.tscn -- mode=6 secs=8 (per step)
+public partial class Fps : Node3D
+{
+    readonly Dictionary<string, string> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    static object Priv(Main m, string f) => typeof(Main).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m);
+    public override async void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Engine.MaxFps = 0;
+        var m = new Main { Name = "Main" }; AddChild(m); ((MainMenu)Priv(m, "_menu")).Show(MainMenu.Screen.Hidden); int mode = (int)F("mode", 6); m.SetMode(mode);
+        var p = (TrackPath)Priv(m, "_track"); var cam = new Camera3D { Far = 4000, Near = 0.2f, Fov = 75, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; AddChild(cam); double secs = F("secs", 8);
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        GD.Print($"FPS {Main.TrackName(mode)} on {RenderingServer.GetVideoAdapterName()} at {GetViewport().GetVisibleRect().Size} window {DisplayServer.WindowGetSize()}");
+        foreach (float level in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
+        {
+            SceneryDetail.Level = level; var times = new List<double>(); double gpu = 0, t = -secs * 0.4; ulong last = Time.GetTicksUsec(); double tris = 0, draws = 0; int frame = 0; // the first part warms up shaders
+            while (t < secs)
+            {
+                double at = Mathf.PosMod(t < 0 ? t / 0.4 : t, secs) / secs; int i = (int)(at * p.Count); TrackPath r = p; int k = i;
+                if (p.Branch != null && i % 2 == 1 && i > p.SplitMain && i < p.MeetMain && F("alt", 0) > 0) { r = p.Branch; k = p.MainToBranch(i); }
+                Vector3 from = r.Points[r.Wrap(k)] + Vector3.Up * 3.2f, to = r.Points[r.Wrap(k + 14)] + Vector3.Up * 1.8f; cam.LookAtFromPosition(from, to, Vector3.Up); cam.Current = true;
+                cam.ForceUpdateTransform(); if (frame++ % 20 == 0) { await ToSignal(GetTree(), "process_frame"); last = Time.GetTicksUsec(); } RenderingServer.ForceDraw(false, 0.01); ulong now = Time.GetTicksUsec(); double dt = (now - last) / 1e6; last = now;
+                if (t >= 0) { times.Add(dt); gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()); tris += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); draws += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); }
+                t += dt;
+            }
+            times.Sort(); int n = times.Count; double slow = times.Skip(n * 99 / 100).Average();
+            GD.Print($"  {GraphicsQuality.Name(level),-7} {n / times.Sum(),5:0} FPS average, {1 / slow,5:0} in the slowest 1%, GPU {gpu / n:0.00} ms, {tris / n / 1000:0}k triangles, {draws / n:0} draws");
+        }
+        GetTree().Quit();
+    }
+}

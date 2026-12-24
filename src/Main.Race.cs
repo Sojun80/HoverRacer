@@ -24,7 +24,7 @@ namespace HoverRacer
         public NetSession Net { get; private set; }
 
         /// <summary>Modes a race can be on, in the menu's order.</summary>
-        public static readonly int[] RaceTracks = { 1, 2, 4, 3, 5 };
+        public static readonly int[] RaceTracks = { 1, 2, 4, 3, 5, 6 };
         public static bool IsRaceTrack(int mode) => System.Array.IndexOf(RaceTracks, mode) >= 0;
         public static string TrackName(int mode) => mode >= 0 && mode < ModeNames.Length ? ModeNames[mode] : "";
 

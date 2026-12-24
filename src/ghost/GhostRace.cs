@@ -166,7 +166,9 @@ namespace HoverRacer
         public override void _ExitTree()
         {
             GhostStore.Finish();
-            // Let .NET finish tidying up before Godot closes, or it can complain on the way out.
+            // Let .NET finish tidying up before Godot closes, or it can complain on the way out,
+            // or crash: a big map leaves thousands of small objects behind.
+            System.GC.Collect();
             System.GC.WaitForPendingFinalizers();
         }
     }

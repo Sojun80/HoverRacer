@@ -26,8 +26,8 @@ namespace HoverRacer
             new Vector3(0.0f, 0.0f, -650.0f),
         };
 
-        private static readonly string[] ModeNames = { "Test space", "Oval", "Figure 8", "Midnight Skyway", "Riviera Keys", "Icefall Pass" };
-        private static readonly int[] NextMode = { 1, 2, 4, 5, 3, 0 }; // Tab order: test space, then the tracks as the menu lists them
+        private static readonly string[] ModeNames = { "Test space", "Oval", "Figure 8", "Midnight Skyway", "Riviera Keys", "Icefall Pass", "Redbark Hollow" };
+        private static readonly int[] NextMode = { 1, 2, 4, 5, 3, 6, 0 }; // Tab order: test space, then the tracks as the menu lists them
         private const float TrackLift = 0.3f; // tracks sit just above the floor
 
         private HoverCraft _craft;
@@ -41,6 +41,7 @@ namespace HoverRacer
         private Godot.Environment _nightEnvironment;
         private Godot.Environment _coastEnvironment;
         private Godot.Environment _snowEnvironment;
+        private Godot.Environment _forestEnvironment;
         private WorldEnvironment _worldEnvironment;
         private DirectionalLight3D _sun;
         private MeshInstance3D _floorMesh;
@@ -52,7 +53,7 @@ namespace HoverRacer
         private StartLights _startLights;
         private LapBoard _lapBoard;
         private readonly GhostRace _ghost = new GhostRace { Name = "Ghost" };
-        private readonly double[] _bestLaps = { -1, -1, -1, -1, -1, -1 };
+        private readonly double[] _bestLaps = { -1, -1, -1, -1, -1, -1, -1 };
 
         /// <summary>The track or test space being driven, for the pause menu.</summary>
         public string CurrentName => _mode >= 0 ? ModeNames[_mode] : "";
@@ -134,6 +135,7 @@ namespace HoverRacer
                 new MainMenu.TrackEntry(3, "RIVIERA KEYS", "Harbor town, beach, bridge and an undersea route, 4.0 km", 4),
                 new MainMenu.TrackEntry(4, "MIDNIGHT SKYWAY", "City streets, rooftops and an alternate route, 4.2 km", 3),
                 new MainMenu.TrackEntry(5, "ICEFALL PASS", "Snow, slick ice and bobsled walls, with an ice cave route, 3.9 km", 5),
+                new MainMenu.TrackEntry(6, "REDBARK HOLLOW", "Linked slides through giant trees, with a road in the treetops, 3.6 km", 6),
             });
             _menu.Show(MainMenu.Screen.Title);
         }
@@ -226,7 +228,7 @@ namespace HoverRacer
             _hud.Visible = visible;
         }
 
-        /// <summary>0 = open floor, 1 = oval, 2 = figure 8, 3 = Midnight Skyway, 4 = Riviera Keys.</summary>
+        /// <summary>0 = open floor, 1 = oval, 2 = figure 8, 3 = Midnight Skyway, 4 = Riviera Keys, 5 = Icefall Pass, 6 = Redbark Hollow.</summary>
         public void SetMode(int mode)
         {
             EndRace();
@@ -264,7 +266,7 @@ namespace HoverRacer
                 start = _track.SpawnTransform(-6);
             }
 
-            SetLight(_track != null && _track.NightCity, _track != null && _track.Coast, _track != null && _track.Snow);
+            SetLight(_track != null && _track.NightCity, _track != null && _track.Coast, _track != null && _track.Snow, _track != null && _track.Forest);
             _hud.SetTrack(_track);
             _craft.SetStartTransform(start);
             _craft.RequestReset();
@@ -279,7 +281,7 @@ namespace HoverRacer
 
         private static TrackPath MakeTrack(int mode)
         {
-            TrackPath track = mode == 1 ? TrackDefinitions.Oval() : (mode == 2 ? TrackDefinitions.Figure8() : (mode == 4 ? TrackDefinitions.RivieraKeys() : (mode == 5 ? TrackDefinitions.IcefallPass() : TrackDefinitions.MidnightSkyway())));
+            TrackPath track = mode == 1 ? TrackDefinitions.Oval() : (mode == 2 ? TrackDefinitions.Figure8() : (mode == 4 ? TrackDefinitions.RivieraKeys() : (mode == 5 ? TrackDefinitions.IcefallPass() : (mode == 6 ? TrackDefinitions.RedbarkHollow() : TrackDefinitions.MidnightSkyway()))));
             track.Lift(TrackLift);
             return track;
         }
@@ -375,6 +377,7 @@ namespace HoverRacer
             if (Input.IsActionJustPressed(InputSetup.Track3)) SetMode(4);
             if (Input.IsActionJustPressed(InputSetup.Track4)) SetMode(3);
             if (Input.IsActionJustPressed(InputSetup.Track5)) SetMode(5);
+            if (Input.IsActionJustPressed(InputSetup.Track6)) SetMode(6);
             if (Input.IsActionJustPressed(InputSetup.NextTrack)) SetMode(NextMode[_mode]);
 
             // Top speed keys: = and - change it by 10 km/h, 0 goes back to craft.cfg.
@@ -493,6 +496,7 @@ namespace HoverRacer
             _nightEnvironment = MakeNightEnvironment();
             _coastEnvironment = CoastScenery.MakeEnvironment();
             _snowEnvironment = SnowScenery.MakeEnvironment();
+            _forestEnvironment = ForestScenery.MakeEnvironment();
             _worldEnvironment = new WorldEnvironment { Environment = environment };
             AddChild(_worldEnvironment);
 
@@ -542,16 +546,16 @@ namespace HoverRacer
 
         private void ApplyQuality()
         {
-            GraphicsQuality.Apply(SceneryDetail.Level, _sun, GetViewport(), _dayEnvironment, _nightEnvironment, _coastEnvironment, _snowEnvironment);
+            GraphicsQuality.Apply(SceneryDetail.Level, _sun, GetViewport(), _dayEnvironment, _nightEnvironment, _coastEnvironment, _snowEnvironment, _forestEnvironment);
         }
 
-        private void SetLight(bool night, bool coast, bool snow)
+        private void SetLight(bool night, bool coast, bool snow, bool forest)
         {
-            _worldEnvironment.Environment = night ? _nightEnvironment : (coast ? _coastEnvironment : (snow ? _snowEnvironment : _dayEnvironment));
-            _sun.LightEnergy = night ? 0.55f : (coast ? CoastScenery.SunEnergy : (snow ? SnowScenery.SunEnergy : 1.2f));
-            _sun.LightColor = night ? new Color(0.7f, 0.78f, 1.0f) : (coast ? CoastScenery.SunColor : (snow ? SnowScenery.SunColor : Colors.White));
-            _sun.RotationDegrees = coast ? CoastScenery.SunAngle : (snow ? SnowScenery.SunAngle : new Vector3(-50.0f, -30.0f, 0.0f));
-            _floorMesh.Visible = !night && !coast && !snow; // the city and the coast draw their own ground
+            _worldEnvironment.Environment = night ? _nightEnvironment : (coast ? _coastEnvironment : (snow ? _snowEnvironment : (forest ? _forestEnvironment : _dayEnvironment)));
+            _sun.LightEnergy = night ? 0.55f : (coast ? CoastScenery.SunEnergy : (snow ? SnowScenery.SunEnergy : (forest ? ForestScenery.SunEnergy : 1.2f)));
+            _sun.LightColor = night ? new Color(0.7f, 0.78f, 1.0f) : (coast ? CoastScenery.SunColor : (snow ? SnowScenery.SunColor : (forest ? ForestScenery.SunColor : Colors.White)));
+            _sun.RotationDegrees = coast ? CoastScenery.SunAngle : (snow ? SnowScenery.SunAngle : (forest ? ForestScenery.SunAngle : new Vector3(-50.0f, -30.0f, 0.0f)));
+            _floorMesh.Visible = !night && !coast && !snow && !forest; // the city and the coast draw their own ground
             ApplyQuality();
         }
 

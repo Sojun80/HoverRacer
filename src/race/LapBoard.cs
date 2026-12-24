@@ -20,10 +20,10 @@ namespace HoverRacer
 
         public static LapBoard Build(TrackPath track)
         {
-            // Faces back down the track, like the start lights. The name signs of Riviera Keys and
-            // Icefall Pass stand three samples past the line.
-            bool nameSign = track.NightCity || track.Coast || track.Snow;
-            var board = new LapBoard { Name = "LapBoard", Transform = track.SpawnTransform(track.Coast || track.Snow ? 3 : 0, 0.0f) };
+            // Faces back down the track, like the start lights. The name signs of Riviera Keys,
+            // Icefall Pass and Redbark Hollow stand three samples past the line.
+            bool nameSign = track.NightCity || track.Coast || track.Snow || track.Forest;
+            var board = new LapBoard { Name = "LapBoard", Transform = track.SpawnTransform(track.Coast || track.Snow || track.Forest ? 3 : 0, 0.0f) };
             var middle = new Vector3(0.0f, (nameSign ? OnNameSign : OnLights) + Height * 0.5f, 0.0f);
             board.AddBox(new Vector3(Width + 0.4f, Height + 0.4f, 0.4f), middle, new Color(0.2f, 0.85f, 1.0f), true);
             board.AddBox(new Vector3(Width, Height, 0.5f), middle, new Color(0.015f, 0.02f, 0.035f), false);

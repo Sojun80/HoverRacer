@@ -34,6 +34,12 @@ namespace HoverRacer
         public bool Snow;
         /// <summary>Where the parts of a Snow track are, for its scenery.</summary>
         public SnowMarks Snowfields = new SnowMarks();
+        /// <summary>Redwood forest look: leaf-strewn road, forest floor you can drive on and giant trees from ForestScenery.</summary>
+        public bool Forest;
+        /// <summary>Where the parts of a Forest track are, for its scenery.</summary>
+        public ForestMarks Woods = new ForestMarks();
+        /// <summary>A raised road: a car that falls off it is put back on it, wherever it lands. False lets it drive on from there.</summary>
+        public bool FallPutsBack;
         /// <summary>What stands along each stretch of a Coast track.</summary>
         public readonly List<CoastPlace> Places = new List<CoastPlace>();
         /// <summary>Height of the sea, on tracks that have one. A craft that drops into it is put back at once.</summary>

@@ -1,11 +1,11 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
-// Walks outward from both road edges on Icefall Pass, half a metre at a time to 45 m, and lists where the ground
+// Walks outward from both road edges on Icefall Pass (or Redbark Hollow: mode=6), half a metre at a time to 45 m, and lists where the ground
 // is missing or drops more than 2.5 m at once. The crevasse and the open ends of the ice runs are meant to drop.
 public partial class SnowHoles : Node3D
 {
     Main _m; int _wait;
     static object Priv(Main m, string f) => typeof(Main).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m);
-    public override void _Ready() { _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)Priv(_m, "_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode(5); }
+    public override void _Ready() { _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)Priv(_m, "_menu")).Show(MainMenu.Screen.Hidden); int mode = 5; foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("mode=")) mode = int.Parse(a[5..]); _m.SetMode(mode); }
     public override void _PhysicsProcess(double d)
     {
         if (++_wait < 5) return;
@@ -15,6 +15,7 @@ public partial class SnowHoles : Node3D
                 for (int s = -1; s <= 1; s += 2)
                 {
                     if ((s < 0 ? road.LeftWalls[i] : road.RightWalls[i]) != 0) continue;
+                    if (road.FallPutsBack && i >= p.Woods.WalkFrom && i <= p.Woods.WalkTo) continue; // a raised road: falling off is meant
                     Vector3 right = new Vector3(road.Rights[i].X, 0, road.Rights[i].Z).Normalized() * s; float edge = road.HalfWidth(i);
                     float prev = (road.Points[i] + road.Rights[i] * s * edge).Y;
                     for (float o = 0.25f; o < 45; o += 0.5f)

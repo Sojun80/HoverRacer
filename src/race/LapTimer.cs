@@ -205,9 +205,13 @@ namespace HoverRacer
                 }
             }
 
+            // Off the edge of a raised road: back up on it, even if there is another road below.
+            bool raised = road.FallPutsBack && at > Path.SplitBranch + FallMargin && at < Path.MeetBranch - FallMargin;
+            float past = Mathf.Abs((pos - road.Points[at]).Dot(road.Rights[at])) - road.HalfWidth(at);
+            bool fell = road.FallPutsBack && (pos.Y < road.Points[at].Y - FallenOff || (raised && craft.GroundedRays == 0 && past > ThrownOff));
             _past = Mathf.Clamp((pos - road.Points[at]).Dot(road.Tangents[at]), -0.5f * TrackPath.Step, 0.5f * TrackPath.Step);
             float dist = road.Points[at].DistanceTo(pos);
-            if (Path.OffRoad && dist > road.HalfWidth(at) + ReacquireDistance)
+            if (Path.OffRoad && !fell && dist > road.HalfWidth(at) + ReacquireDistance)
             {
                 // A long way from where we thought: a cut across open ground. Find the
                 // nearest piece of either route again, anywhere round the lap.
@@ -316,6 +320,12 @@ namespace HoverRacer
                 }
             }
 
+            if (fell)
+            {
+                _offTrack = OffTrackTime + 1.0;
+                OffReason = $"fell off {road.Name}";
+            }
+
             // Nose against a wall with the throttle held and not moving: help out too.
             bool jammed = _started && craft.LinearVelocity.Length() < 1.0f && craft.Controls.Throttle > 0.5f;
             _jammed = jammed ? _jammed + delta : 0.0;
@@ -331,7 +341,7 @@ namespace HoverRacer
                 _offTrack = 0;
                 _wrongTime = 0;
                 WrongWay = false;
-                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : "Back on the track"));
+                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : "Back on the track")));
                 if (Path.OffRoad && !missed)
                 {
                     // Back on the road a little before where you left it, facing the right way.
@@ -381,6 +391,10 @@ namespace HoverRacer
 
         private const float JumpMissed = 7.0f; // metres below the far edge of a jump, or below the road beyond it
 
+        private const float FallenOff = 5.0f;  // metres below a raised road that count as fallen off it
+        private const float ThrownOff = 8.0f;  // metres past its edge, in the air, that count too
+        private const int FallMargin = 20;     // samples at each end of it that are still beside the main road
+
         // Off-road tracks.
         private const float ReacquireDistance = 25.0f; // metres past the road edge before searching the whole lap
         private const float OffRoadLimit = 90.0f;      // metres past the road edge that count as off
@@ -416,6 +430,7 @@ namespace HoverRacer
             {
                 for (int k = 2; k < Path.Branch.Count - 2; k++)
                 {
+                    if (Path.Branch.FallPutsBack && pos.Y < Path.Branch.Points[k].Y - FallenOff) continue; // under it, not on it
                     float d = Path.Branch.Points[k].DistanceSquaredTo(pos);
                     if (d < best)
                     {

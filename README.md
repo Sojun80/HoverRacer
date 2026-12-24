@@ -1,7 +1,7 @@
 # Hover Racer
 
-A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Five tracks (Oval, Figure 8,
-Riviera Keys, Midnight Skyway and Icefall Pass), three cars, time trials with ghosts, races against AI
+A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Six tracks (Oval, Figure 8,
+Riviera Keys, Midnight Skyway, Icefall Pass and Redbark Hollow), three cars, time trials with ghosts, races against AI
 drivers, and network races for up to eight PCs.
 
 Working on it with Claude Code? It reads [CLAUDE.md](CLAUDE.md) by itself. How the work is shared is in
@@ -47,7 +47,7 @@ Download and Install**. If Godot is somewhere else, say where first:
 ## Main menu
 
 The game opens on the main menu. **Time trial** leads to the track list:
-1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass. **Race** is you against AI
+1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass, 6 Redbark Hollow. **Race** is you against AI
 racers on this PC, and **Network race** is up to eight people on their own PCs, with AI racers if the
 host wants them (how to join is in `tools/release/README.txt`). Under **Developer**, **Test space** is the open
 floor with pillars and turn poles. Move with the arrow keys, D-pad or left
@@ -143,7 +143,7 @@ backward over the start line or a checkpoint never counts. Not in the test space
 | Top speed back to craft.cfg | 0 | D-pad left |
 | Restart (on a track: back to the start line) | R | Back / View |
 | Pause menu (resume, restart, choose track, main menu) | Esc or P | Start / Menu |
-| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass (same numbers as the menu) | 1 / 2 / 3 / 4 / 5, or Tab to cycle | Y to cycle |
+| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass / Redbark Hollow (same numbers as the menu) | 1 / 2 / 3 / 4 / 5 / 6, or Tab to cycle | Y to cycle |
 | Quick switch: test space | ` (the key left of 1) | |
 | Reload tuning | T | |
 | Rear-view mirror on / off | M | |
@@ -165,6 +165,20 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
 - The numbers are `ice_*` and `run_*` under `[surface]` and `run_tilt` under `[camera]`.
 - The code: `src/track/TrackTube.cs` (shape), `src/track/IceRun.cs` (what the car touches),
   `src/vehicle/HoverCraft.Ice.cs` (how the car drives on it), `src/track/snow/` (how it looks).
+
+## Redbark Hollow: the forest
+
+3.6 km through giant redwoods: four linked slides uphill, a hollow log to drive through, a creek road
+with water across it, a jump over a gully and a long slide round the mill pond. The alternate route,
+the High Walk, is a narrow wooden road in the treetops with nothing along its edges. The layout is in
+`TrackDefinitions.RedbarkHollow.cs`, the scenery in `src/track/forest/`. Two things made to be easy
+to change:
+
+- **The lone giant trees in the corner cuts** are listed in `AddGiants` (where, which side, how far
+  from the road, how thick). In `ForestMarks.cs`, `GiantsInCuts = false` takes them all away and
+  `FenceGiants = true` puts a timber fence round each. The clearing round them follows the list.
+- **Falling off the High Walk** puts you back up on it. `walk.FallPutsBack = false` in `AddHighWalk`
+  lets a car drive on from the forest floor instead.
 
 ## Tuning while it runs
 

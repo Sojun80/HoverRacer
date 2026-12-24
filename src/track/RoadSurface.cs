@@ -52,7 +52,7 @@ namespace HoverRacer
                 right0 = CityScenery.EdgeLightNear(main, path, i, 0, 1); right1 = CityScenery.EdgeLightNear(main, path, i, 1, 1);
             }
 
-            var laid = new Color((main.NightCity ? CityScenery.LaidWith(path, i) : (main.Coast ? CoastScenery.LaidWith(path, i) : 0)) / 255.0f, 0, 0, 0);
+            var laid = new Color((main.NightCity ? CityScenery.LaidWith(path, i) : (main.Coast ? CoastScenery.LaidWith(path, i) : (main.Forest ? ForestScenery.LaidWith(main, path, i) : 0))) / 255.0f, 0, 0, 0);
             void Corner(Vector3 p, int k, float u, float v, bool far, bool onLeft)
             {
                 st.SetNormal(path.Ups[k]);
