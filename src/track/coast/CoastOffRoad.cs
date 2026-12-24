@@ -493,6 +493,10 @@ namespace HoverRacer
             {
                 Vector3 c = _lighthouse.Value;
                 walls.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 7.5f, Height = 60.0f }, Position = c + Vector3.Up * 28.0f });
+            }
+
+            // The boulders in the other cuts too.
+            {
                 foreach (Transform3D rock in _rocks)
                 {
                     var points = new List<Vector3>();

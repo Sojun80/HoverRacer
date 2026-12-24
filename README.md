@@ -114,7 +114,7 @@ colour, car and habits (Rook covers the line, Pike makes more mistakes, Tansy li
 They use the same controls and the same cars as you, energy boost included, and get no extra speed.
 
 - **Easy:** gentle corners, no energy boost, waits for you.
-- **Medium:** about 58 to 61 seconds a lap on Riviera Keys.
+- **Medium:** about 62 to 66 seconds a lap on Riviera Keys.
 - **Hard:** about 53 to 55 seconds, flat out.
 
 Mild catch-up keeps the pack near: racers well ahead of you ease off, ones well behind push a little. With
@@ -343,15 +343,20 @@ through. Leave the road for a second and you're put back at the last
 checkpoint. Tracks are built from a list of straights and
 arcs in `src/track/TrackDefinitions.cs`, so they're easy to reshape.
 
-**Riviera Keys (3)** (4.0 km, sunny island) follows a marina, climbs a switchback
-through the old town and runs through the Grand Riviera hotel on the hilltop.
-From there a clifftop bend leads into a tunnel that drops to the beach strip and
-a fork.
+**Riviera Keys (3)** (4.3 km, sunny island) follows a marina, swings through five
+linked slides in the old town, climbs a switchback and runs through the Grand
+Riviera hotel on the hilltop. From there a clifftop bend leads into a tunnel. The
+road comes out of it on a terrace, falls 7 m onto the beach and reaches a fork.
 
-- **Main route:** over the sea on a long, humped bridge. Flat out all the way.
+- **Old town:** in under a clock tower, then left, right, left, right, left, each
+  slide straight into the next, under an aqueduct and through a house built over the
+  street. The inside of each corner is open to cut, with a boulder in most of them.
+
+- **Main route:** over the sea on a long, humped bridge, then off a raised drawbridge
+  over a 20 m gap. About 100 km/h clears it. Fall in and you're put back 70 m before it.
 - **Alternate route (green, on the right):** down through the aquarium and along a
-  glass tunnel on the sea bed. It is narrower and winds, and about 0.3 seconds
-  quicker if you drive it clean.
+  glass tunnel on the sea bed. It is narrower and swings through four linked bends,
+  and about a second quicker if you drive it clean.
 - **Off the road:** where the track runs past buildings, one continuous blue and
   white fence follows the road, set back from it and in front of the houses, hotels
   and the palms before them, with solid grass or sand in between. It stands 2.6 m

@@ -1,14 +1,13 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 8.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 9.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
 | What | Branch | Waits for |
 | --- | --- | --- |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
-| Riviera Keys: a beach drop, a bridge gap, more linked slides | none yet | Sojun's pick of what to build first |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.
@@ -17,9 +16,9 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Morning, day, dusk, night and fog on every map, and the road lighting that night needed | `cc/time-of-day` | Sojun to drive it and decide on the merge |
+| Midnight Skyway: linked slides, a second route at a very different height, a denser city | `cc/skyway-upgrade` | Sojun to drive it |
 
-Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7.
+Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9.
 
 ## Free, and a good fit for Claude Code on a Windows PC
 

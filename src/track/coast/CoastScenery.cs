@@ -114,7 +114,7 @@ namespace HoverRacer
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float hi = Wall(path, i, side), hj = Wall(path, j, side);
-                    if (Mathf.Min(hi, hj) < 0.0f || Trimmed(path, i))
+                    if (Mathf.Min(hi, hj) < 0.0f || Trimmed(path, i) || path.Gap[i] || path.Gap[j])
                     {
                         continue; // the other route joins on this side
                     }
@@ -207,7 +207,7 @@ namespace HoverRacer
             for (int i = from; i < to; i++)
             {
                 int j = path.Wrap(i + 1);
-                if (Trimmed(path, i))
+                if (Trimmed(path, i) || path.Gap[i] || path.Gap[j])
                 {
                     continue;
                 }
@@ -265,7 +265,7 @@ namespace HoverRacer
             {
                 // Twin-legged piers with a crossbeam under the deck.
                 float half = path.HalfWidth(i) * 0.62f, top = path.Points[i].Y - 3.0f, foot = Mathf.Min(land.Height(path.Points[i].X, path.Points[i].Z), path.WaterLevel) - 2.0f;
-                bool blocked = false;
+                bool blocked = path.Ledges.Exists(l => i > l.Lip - 9 && i < l.Land + 9); // the drawbridge stands on its towers
                 for (int side = -1; side <= 1; side += 2)
                 {
                     blocked |= OnRoad(roads, path, CoastKit.Beside(path, i, side * half, 0.0f), 3.0f, foot, top);
@@ -554,6 +554,12 @@ namespace HoverRacer
         {
             SurfaceTool glow = CoastKit.Begin();
             AddGantry(coast, path, 3, 9.0f, new Color(0.96f, 0.42f, 0.36f), path.Name.ToUpperInvariant(), paint);
+            foreach (TrackLedge ledge in path.Ledges)
+            {
+                // Before the ramp, well clear of where you fly.
+                AddGantry(coast, path, path.Wrap(ledge.Lip - 38), 9.0f, CornerColor, $"DRAWBRIDGE UP  {ledge.ClearSpeed}+", paint);
+            }
+
             foreach (int turnIn in path.BrakeBoards)
             {
                 for (int n = 3; n >= 1; n--)

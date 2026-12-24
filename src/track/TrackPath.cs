@@ -42,6 +42,8 @@ namespace HoverRacer
         public bool FallPutsBack;
         /// <summary>What stands along each stretch of a Coast track.</summary>
         public readonly List<CoastPlace> Places = new List<CoastPlace>();
+        /// <summary>Boulders standing in the corner cuts of a Coast track.</summary>
+        public readonly List<CoastBoulder> Boulders = new List<CoastBoulder>();
         /// <summary>Height of the sea, on tracks that have one. A craft that drops into it is put back at once.</summary>
         public float WaterLevel = float.NegativeInfinity;
         public int[] Checkpoints = new int[0]; // sample indices, in order; index 0 is the start line
