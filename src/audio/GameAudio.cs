@@ -61,6 +61,7 @@ namespace HoverRacer
         // What the car was doing last tick, to notice changes.
         private Vector3 _velocity, _position;
         private bool _wasDrifting, _wasBoosting, _wasWet;
+        private int _refusals;
         private int _chargeWas;
         private float _chargeAmount;
         private float _slipWas, _sinceSwap, _sinceWall = 1.0f, _sinceSplash = 9.0f;
@@ -504,14 +505,28 @@ namespace HoverRacer
             }
             else if (charge < _chargeWas)
             {
-                bool fired = Craft.IsBoosting && !drifting;
+                bool fired = Craft.IsDriftBoosting && !drifting;
                 Play(fired ? (_chargeWas == 2 ? "boost_2" : "boost_1") : "charge_lost", fired ? _boostLevel : _chargeLevel, 1.0f, fired ? 0.03f : 0.0f);
                 _boost = fired ? 1.0f : _boost;
             }
 
             _chargeWas = charge;
             _wasDrifting = drifting;
-            _wasBoosting = Craft.IsBoosting;
+
+            // Energy boost: the big boost's sound a little lower, and the lost-charge sound when it's empty.
+            bool energy = Craft.Energy.Boosting;
+            if (energy && !_wasBoosting)
+            {
+                Play("boost_2", _boostLevel, 0.9f, 0.03f);
+            }
+
+            if (Craft.Energy.Refusals != _refusals)
+            {
+                Play("charge_lost", _chargeLevel);
+            }
+
+            _refusals = Craft.Energy.Refusals;
+            _wasBoosting = energy;
 
             // Landing: when the pads have caught most of the fall.
             if (!grounded)

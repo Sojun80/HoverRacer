@@ -45,7 +45,13 @@ namespace HoverRacer
         public int BoostChargeLevel { get; private set; }
 
         /// <summary>True while a drift boost is pushing.</summary>
-        public bool IsBoosting => _boostTimer > 0.0f;
+        public bool IsDriftBoosting => _boostTimer > 0.0f;
+
+        /// <summary>True while any boost is on: from a drift or from energy.</summary>
+        public bool IsBoosting => IsDriftBoosting || Energy.Boosting;
+
+        /// <summary>The energy bar, spent by holding the boost button.</summary>
+        public EnergyTank Energy { get; } = new EnergyTank();
 
         /// <summary>Seconds of real sliding in the current drift.</summary>
         public float BoostCharge => _boostCharge;
@@ -61,6 +67,7 @@ namespace HoverRacer
         private Transform3D _startTransform;
         private bool _resetRequested;
         private bool _justReset;
+        private bool _refillEnergy;
         private bool _teleportRequested;
         private Transform3D _teleportTarget;
         private float _yawRate;
@@ -91,6 +98,8 @@ namespace HoverRacer
         private float _pathTurnRate; // how fast the direction of travel is turning, radians/s, positive = left
         private static readonly Color BoostColor1 = new Color(1.0f, 0.16f, 0.0f);
         private static readonly Color BoostColor2 = new Color(0.9f, 0.05f, 1.0f);
+        private static readonly Color EnergyColor = new Color(0.25f, 0.55f, 1.0f); // electric blue, apart from the drift boost's orange and pink
+        private float _energyFlame;
         private bool _flashRight; // time since the last drift entry, for the visual bump
 
         public override void _Ready()
@@ -177,6 +186,7 @@ namespace HoverRacer
             if (_resetRequested || _teleportRequested)
             {
                 state.Transform = _teleportRequested ? _teleportTarget : _startTransform;
+                _refillEnergy = !_teleportRequested; // a restart refills it, a put-back after a fall doesn't
                 _resetRequested = false;
                 _teleportRequested = false;
                 _justReset = true;
@@ -192,6 +202,11 @@ namespace HoverRacer
                 _justReset = false;
                 _driftDirection = 0.0f;
                 CancelBoost();
+                if (_refillEnergy)
+                {
+                    Energy.Refill(Tuning.Energy);
+                }
+
                 MomentumBonus = 0.0f;
                 _pathTurnRate = 0.0f;
                 _velocityBefore = _spinBefore = Vector3.Zero;
@@ -381,6 +396,9 @@ namespace HoverRacer
                 _boostTimer = Mathf.Max(0.0f, _boostTimer - dt);
             }
 
+            bool canBoost = !Held && OffRoadShare < 0.5f && Input.GetActionStrength(InputSetup.Brake) < 0.3f;
+            Energy.Step(t.Energy, Input.IsActionPressed(InputSetup.Boost), canBoost, grounded > 0, dt);
+
             if (grounded == 0)
             {
                 _prevPlanarSpeed = -1.0f; // skip the crash check on the landing tick
@@ -439,22 +457,23 @@ namespace HoverRacer
                 MomentumBonus *= t.MomentumCrashKeep;
             }
 
-            // Drift boost: a steady push along the nose for a short time, which
-            // ignores the throttle's fall-off near top speed and may carry the
-            // craft a little past it (overspeed). It fades out as it nears that cap.
+            // Boosts: a steady push along the nose, which ignores the throttle's
+            // fall-off near top speed and may carry the craft past it. A drift boost
+            // runs for a short time, the energy boost while its button is held; both at
+            // once add up. The push fades out as the craft nears the cap.
             float boostDv = 0.0f;
-            // Boost overspeed is a share of the base top speed, added on top of
-            // momentum, so the two add up rather than multiply.
-            float boostCap = topSpeed + BaseTopSpeed * t.BoostOverspeed;
-            if (_boostTimer > 0.0f && forwardSpeed > 0.0f && planarNow < boostCap)
+            // Boost overspeed is added on top of momentum, so the two add up rather than multiply.
+            float boostPush = (IsDriftBoosting ? _boostPush : 0.0f) + (Energy.Boosting ? t.Energy.Push : 0.0f);
+            float boostCap = topSpeed + (IsDriftBoosting ? BaseTopSpeed * t.BoostOverspeed : 0.0f) + (Energy.Boosting ? t.Energy.ExtraTopSpeed : 0.0f);
+            if (boostPush > 0.0f && forwardSpeed > (Energy.Boosting ? -1.0f : 0.0f) && planarNow < boostCap)
             {
                 float fade = Mathf.Clamp((boostCap - planarNow) / (boostCap * 0.05f), 0.0f, 1.0f);
                 // Off the road the boost has nothing to push against, so a drift boost
                 // can't carry the craft across the grass at road speed.
-                boostDv = _boostPush * fade * (1.0f - OffRoadShare) * dt;
+                boostDv = boostPush * fade * (1.0f - OffRoadShare) * dt;
                 dv += boostDv;
             }
-            else if (_boostTimer <= 0.0f && planarNow > topSpeed && forwardSpeed > 0.0f)
+            else if (!IsBoosting && planarNow > topSpeed && forwardSpeed > 0.0f)
             {
                 // Once the boost ends, speed above top speed fades away; on a slow
                 // surface, at that surface's slowdown rate instead.
@@ -523,10 +542,12 @@ namespace HoverRacer
                 if (_boostCharge >= t.BoostChargeTime2)
                 {
                     FireBoost(2, t.BoostPush2, t.BoostTime2);
+                    Energy.Earn(t.Energy.SlideGain2);
                 }
                 else if (_boostCharge >= t.BoostChargeTime1)
                 {
                     FireBoost(1, t.BoostPush1, t.BoostTime1);
+                    Energy.Earn(t.Energy.SlideGain1);
                 }
 
                 _boostCharge = 0.0f;
@@ -843,6 +864,14 @@ namespace HoverRacer
             _boostTimer = length;
         }
 
+        public override void _Notification(int what)
+        {
+            if (what == NotificationUnpaused)
+            {
+                Energy.WaitForRelease(); // A and Enter also pick Resume in the pause menu
+            }
+        }
+
         private void CancelBoost()
         {
             _boostCharge = 0.0f;
@@ -881,6 +910,13 @@ namespace HoverRacer
                 glow = 0.6f + 0.4f * left;
                 energy = 1.5f + 3.0f * left;
             }
+            else if (Energy.Boosting)
+            {
+                litColor = EnergyColor;
+                _pulse += dt * 40.0f;
+                glow = 0.9f + 0.1f * Mathf.Sin(_pulse);
+                energy = 2.2f;
+            }
             else if (IsDrifting && BoostChargeLevel > 0)
             {
                 litColor = BoostChargeLevel == 2 ? BoostColor2 : BoostColor1;
@@ -900,8 +936,10 @@ namespace HoverRacer
 
             _engineThrottle = Mathf.Lerp(_engineThrottle, Input.GetActionStrength(InputSetup.Throttle), 1.0f - Mathf.Exp(-10.0f * dt));
             float boost = _boostTimer > 0.0f ? _boostTimer / Mathf.Max(_boostLength, 0.01f) : 0.0f;
+            _energyFlame = Mathf.MoveToward(_energyFlame, Energy.Boosting ? 1.0f : 0.0f, dt / (Energy.Boosting ? 0.08f : 0.25f));
+            boost = Mathf.Max(boost, _energyFlame);
             // Light trails scale by the fastest the craft can go (top speed plus full momentum).
-            _model.SetEngine(_engineThrottle, boost, SpeedKmh / 3.6f / Mathf.Max(BaseTopSpeed + Tuning.MomentumMax, 1.0f), litColor);
+            _model.SetEngine(_engineThrottle, boost, SpeedKmh / 3.6f / Mathf.Max(BaseTopSpeed + Tuning.MomentumMax, 1.0f), IsDriftBoosting || _energyFlame <= 0.0f ? litColor : EnergyColor);
             _model.KeepOffWalls(this, TrackBuilder.WallLayer, dt);
         }
 

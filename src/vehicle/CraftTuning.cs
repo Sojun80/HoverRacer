@@ -94,6 +94,9 @@ namespace HoverRacer
         public float BoostOverspeedDrag = 1.5f;
         public float BoostWallHitLoss = 6.0f;
 
+        // [energy]
+        public EnergyTuning Energy { get; } = new EnergyTuning();
+
         // [camera]
         public float CameraDistance = 6.5f;
         public float CameraHeight = 2.4f;
@@ -251,6 +254,8 @@ namespace HoverRacer
             BoostOverspeedDrag = Mathf.Max(0.0f, Get(file, "boost", "overspeed_drag", BoostOverspeedDrag));
             BoostWallHitLoss = Mathf.Max(1.0f, Get(file, "boost", "wall_hit_loss", BoostWallHitLoss));
 
+            Energy.Load(file);
+
             CameraDistance = Get(file, "camera", "distance", CameraDistance);
             CameraHeight = Get(file, "camera", "height", CameraHeight);
             CameraLookAhead = Get(file, "camera", "look_ahead", CameraLookAhead);
@@ -288,7 +293,7 @@ namespace HoverRacer
             return true;
         }
 
-        private static float Get(ConfigFile file, string section, string key, float fallback)
+        internal static float Get(ConfigFile file, string section, string key, float fallback)
         {
             Variant value = file.GetValue(section, key, fallback);
             if (value.VariantType == Variant.Type.Float || value.VariantType == Variant.Type.Int)
