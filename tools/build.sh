@@ -82,6 +82,8 @@ if [ $release = 1 ]; then
   git tag -a "build-$number" -m "Build $number, zip sent $(date -u '+%Y-%m-%d %H:%M UTC')"
   git push -q origin HEAD:main "build-$number"
   cp dist/HoverRacer-Windows.zip dist/HoverRacer-source.zip "$SHARED/"
+  mkdir -p "$SHARED/builds"
+  [ -e "$SHARED/builds/HoverRacer-build-$number.zip" ] || cp dist/HoverRacer-Windows.zip "$SHARED/builds/HoverRacer-build-$number.zip"   # numbered copy so two PCs can match; never overwritten
   # Keep the plain copy in the shared folder current for anyone reading files there.
   git ls-files -z | grep -zv '^tools/test/' | tar --null -T - -cf - | tar -xf - -C "$SHARED/HoverRacer"
   echo "== released build $number: tagged, pushed, zips in $SHARED"
