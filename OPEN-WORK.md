@@ -28,7 +28,7 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
    see that a running game picks it up. Fix what breaks. Files: `tools/tuning-page/`.
 2. **Frame rate on real graphics cards.** FPS and GPU milliseconds on each big track at each DETAIL step, with
    the mirror on and off, on the fastest and the slowest PC around. `tools/test/Fps.cs.txt` measures it; Redbark
-   Hollow and Icefall Pass are done on a Radeon RX 9070 XT (never below 400 FPS), the others and a slow PC aren't. Then make the worst spot cheaper.
+   Hollow and Icefall Pass are done on a fast graphics card (never below 400 FPS), the others and a slow PC aren't. Then make the worst spot cheaper.
    Files: `src/detail/`, `src/ui/GraphicsQuality.cs`, `src/ui/RearMirror.cs`.
 3. **A network race between two real PCs.** Only copies on one machine have been tested. Check the firewall
    question, finding the host, a rematch, and one PC dropping out. Files: `src/net/`, `tools/release/RACE-ONLINE.txt`.
