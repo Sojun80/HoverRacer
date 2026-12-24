@@ -1,5 +1,5 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq;
-// Test driver: godot --headless --path . res://T.tscn -- mode=3 route=main|alt|mix laps=3 style=race|flat|nodrift key=300 force boost=always|straight full noise=4 aggr=1 line=0.8
+// Test driver: godot --headless --path . res://T.tscn -- mode=3 route=main|alt|mix laps=3 style=race|flat|nodrift key=300 force boost=always|straight full noise=4 aggr=1 line=0.8 car=light|car_1|heavy
 public partial class T : Node3D
 {
     Dictionary<string,string> A=new(); string S(string k,string d)=>A.TryGetValue(k,out var v)?v:d; float F(string k,float d)=>A.TryGetValue(k,out var v)?float.Parse(v):d;
@@ -17,7 +17,7 @@ public partial class T : Node3D
     static void Act(string a,float v){if(v>0.001f)Input.ActionPress(a,v);else Input.ActionRelease(a);}
     int Near(Vector3 pos,int from,int back,int ahead){float bd=1e9f;int best=from;int n=_n.Length;for(int k=-back;k<=ahead;k++){int i=((from+k)%n+n)%n;float q=_n[i].p.DistanceSquaredTo(pos);if(q<bd){bd=q;best=i;}}return best;}
     public override void _Ready(){ foreach(var a in OS.GetCmdlineUserArgs()){var k=a.Split('=');A[k[0]]=k.Length>1?k[1]:"1";}
-        _m=new Main{Name="Main"};AddChild(_m);((MainMenu)Priv("_menu")).Show(MainMenu.Screen.Hidden);_m.SetMode((int)F("mode",3));_c=_m.GetNode<HoverCraft>("HoverCraft");_cam=_m.GetNode<ChaseCamera>("ChaseCamera");_p=(TrackPath)Priv("_track");if(A.ContainsKey("nohelp"))_m.GetNode<Hud>("Hud").ToggleHelp();_c.TopSpeedOffset=F("key",0)>0?(F("key",0)/3.6f-_c.Tuning.MaxSpeed):0;
+        _m=new Main{Name="Main"};AddChild(_m);((MainMenu)Priv("_menu")).Show(MainMenu.Screen.Hidden);if(A.ContainsKey("car"))_m.SetCar(Array.Find(CarProfile.All,q=>q.Id==A["car"]));_m.SetMode((int)F("mode",3));_c=_m.GetNode<HoverCraft>("HoverCraft");_cam=_m.GetNode<ChaseCamera>("ChaseCamera");_p=(TrackPath)Priv("_track");if(A.ContainsKey("nohelp"))_m.GetNode<Hud>("Hud").ToggleHelp();_c.TopSpeedOffset=F("key",0)>0?(F("key",0)/3.6f-_c.Tuning.MaxSpeed):0;
         if(A.ContainsKey("info")){Info();GetTree().Quit();return;}
         _route=S("route","main");if(_route=="mix")_route="main";Route(_route);_i=_n.Length-6;_last=_c.GlobalPosition;_noise=F("noise",0);if(_p.Branch!=null)foreach(bool sp in new[]{true,false}){var q=_p.Nose(sp);GD.Print($"nose {(sp?1:0)} gap {q.main.DistanceTo(q.branch):0.0} height {q.height}");}ProcessPhysicsPriority=-10; if(A.ContainsKey("at")){_i=Array.FindIndex(_n,q=>q.tag==A["at"]);((StartCountdown)Priv("_countdown")).Stop();_c.Held=false;((LapTimer)Priv("_lapTimer")).StartClock();} }
     void Info(){ var f=FileAccess.Open("/root/w/out/path.csv",FileAccess.ModeFlags.Write); foreach(var q in _p.Branch!=null?new[]{_p,_p.Branch}:new[]{_p}){string tag=q==_p?"m":"a";for(int i=0;i<q.Count;i++){var w=q.Points[i];f.StoreLine(FormattableString.Invariant($"{tag},{i},{w.X},{w.Y},{w.Z},{q.HalfWidth(i)},{q.LeftWalls[i]},{q.RightWalls[i]},{q.Banks[i]*57.3}"));}} f.Close();

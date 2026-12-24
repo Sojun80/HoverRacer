@@ -3,7 +3,7 @@ using Godot; using HoverRacer; using System; using System.Reflection;
 public partial class Gr : Node3D
 {
     Main _m; int _f, _mode;
-    public override void _Ready() { _mode = int.Parse(OS.GetCmdlineUserArgs()[0]); _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(_mode); }
+    public override void _Ready() { _mode = int.Parse(OS.GetCmdlineUserArgs()[0]); _m = new Main { Name = "Main" }; AddChild(_m); if (OS.GetCmdlineUserArgs().Length > 1) _m.SetCar(Array.Find(CarProfile.All, q => q.Id == OS.GetCmdlineUserArgs()[1])); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(_mode); }
     public override void _Process(double d)
     {
         if (++_f != 30) return;
@@ -11,7 +11,7 @@ public partial class Gr : Node3D
         var g = (GhostRace)typeof(Main).GetField("_ghost", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
         var track = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
         var rec = g.RecordFor(track);
-        GD.Print($"GR mode {_mode}: timer best {lt.BestLapTime:0.00}, record best {rec?.Best:0.00} main {rec?.BestMain:0.00} alt {rec?.BestAlternate:0.00}, best lap ghost {(rec?.BestLap != null ? "yes" : "no")}, first lap ghost {(rec?.BestStart != null ? "yes" : "no")}, ghost on {g.On}, racing now {(g.Racing != null ? "yes" : "no")}");
+        GD.Print($"GR mode {_mode} {CarProfile.Current.Name} (menu {_m.BestLap(_mode):0.00}): timer best {lt.BestLapTime:0.00}, record best {rec?.Best:0.00} main {rec?.BestMain:0.00} alt {rec?.BestAlternate:0.00}, best lap ghost {(rec?.BestLap != null ? "yes" : "no")}, first lap ghost {(rec?.BestStart != null ? "yes" : "no")}, ghost on {g.On}, racing now {(g.Racing != null ? "yes" : "no")}");
         GetTree().Quit();
     }
 }

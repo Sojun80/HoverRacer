@@ -88,7 +88,7 @@ namespace HoverRacer
             }
 
             _wind = AddLoop(null, 0.15f, 0.25f);
-            SetEngine(CarProfile.Current.Engine.Voice);
+            SetEngine(Craft.Profile.Engine.Voice);
             _slide = AddLoop("slide", 0.05f, 0.12f);
             _jets = AddLoop("jets", 0.02f, 0.10f);
             _charge1 = AddLoop("charge_1", 0.08f, 0.05f);

@@ -20,6 +20,7 @@ namespace HoverRacer
         public float CurveSupport = 1.0f;
         public float BumpStop = 600.0f;
         public float MaxTiltRate = 2.5f;
+        public float Mass = 1000.0f;
 
         // [drive]
         public float Acceleration = 28.0f;
@@ -165,9 +166,10 @@ namespace HoverRacer
 
         /// <summary>
         /// Reads the file into this object. Returns false (and keeps the old values)
-        /// if the file can't be read.
+        /// if the file can't be read. A car's own sections (such as [light.drive]) win over
+        /// the shared ones, which are the Kingfisher's.
         /// </summary>
-        public bool Load(string path, out string message)
+        public bool Load(string path, out string message, string car = null)
         {
             var file = new ConfigFile();
             Error err = file.Load(path);
@@ -176,6 +178,8 @@ namespace HoverRacer
                 message = $"Could not read {path} ({err}). Kept previous values.";
                 return false;
             }
+
+            UseCarNumbers(file, car);
 
             HoverHeight = Get(file, "hover", "hover_height", HoverHeight);
             RayLength = Get(file, "hover", "ray_length", RayLength);
@@ -186,6 +190,7 @@ namespace HoverRacer
             CurveSupport = Mathf.Clamp(Get(file, "hover", "curve_support", CurveSupport), 0.0f, 2.0f);
             MaxTiltRate = Mathf.Max(0.5f, Get(file, "hover", "max_tilt_rate", MaxTiltRate));
             BumpStop = Mathf.Max(0.0f, Get(file, "hover", "bump_stop", BumpStop));
+            Mass = Mathf.Clamp(Get(file, "hover", "mass", Mass), 100.0f, 10000.0f);
 
             Acceleration = Get(file, "drive", "acceleration", Acceleration);
             MaxSpeed = Mathf.Max(1.0f, Get(file, "drive", "max_speed", MaxSpeed));
@@ -291,6 +296,33 @@ namespace HoverRacer
 
             message = "Tuning loaded.";
             return true;
+        }
+
+        /// <summary>
+        /// Lay a car's own sections over the shared ones: [light.drive] over [drive], and so on.
+        /// Everything that reads the file afterwards gets that car's numbers.
+        /// </summary>
+        private static void UseCarNumbers(ConfigFile file, string car)
+        {
+            string start = car + ".";
+            ConfigFile own = file;
+            if (car != null && !System.Array.Exists(file.GetSections(), s => s.StartsWith(start)))
+            {
+                // A craft.cfg kept from before this car existed: use the numbers it was built with.
+                own = new ConfigFile();
+                own.Load(DefaultPath);
+            }
+
+            foreach (string section in own.GetSections())
+            {
+                if (car != null && section.StartsWith(start))
+                {
+                    foreach (string key in own.GetSectionKeys(section))
+                    {
+                        file.SetValue(section.Substring(start.Length), key, own.GetValue(section, key));
+                    }
+                }
+            }
         }
 
         internal static float Get(ConfigFile file, string section, string key, float fallback)

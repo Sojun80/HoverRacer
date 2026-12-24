@@ -6,18 +6,45 @@ namespace HoverRacer
     public sealed record EngineChoice(string Label, EngineVoice Voice);
 
     /// <summary>
-    /// What makes a car itself: its name and its engine sounds. Add a second car as another
-    /// entry here. Id is what saved settings go by, so a car can be renamed without losing them.
+    /// What makes a car itself: its name, its shape and its engine sounds. Add another car as
+    /// another entry here and in All. Id is what saved settings, best times and craft.cfg go by
+    /// (a car's own handling is in the [Id.xxx] sections there), so a car can be renamed without
+    /// losing them.
     /// </summary>
-    public sealed record CarProfile(string Id, string Name, params EngineChoice[] Engines)
+    public sealed record CarProfile(string Id, string Name, string About, CarShape Shape, params EngineChoice[] Engines)
     {
-        // To rename the car, change "Kingfisher" on the next line. Nothing else uses the name.
-        public static readonly CarProfile First = new CarProfile("car_1", "Kingfisher",
+        // To rename a car, change its name below. Nothing else uses the names.
+        public static readonly CarProfile First = new CarProfile("car_1", "Kingfisher", "The all-rounder. Good at everything, best at nothing.", CarShape.Kingfisher,
             new EngineChoice("Less hiss", EngineVoice.Classic),
             new EngineChoice("Even less hiss", EngineVoice.ClassicSoft));
 
-        /// <summary>The car being driven.</summary>
-        public static CarProfile Current { get; } = First;
+        public static readonly CarProfile Light = new CarProfile("light", "Swift", "Light. Quick off the line, sharp in turns. Wall hits hurt it more.", CarHulls.Kite,
+            new EngineChoice("Glide", EngineVoice.Glide));
+
+        public static readonly CarProfile Heavy = new CarProfile("heavy", "Condor", "Heavy, big engines. Slow to get going, then the fastest of all.", CarHulls.Barrels,
+            new EngineChoice("Deep", EngineVoice.Deep));
+
+        /// <summary>Every car, in the order the menu goes through them.</summary>
+        public static readonly CarProfile[] All = { Light, First, Heavy };
+
+        /// <summary>
+        /// The car picked in this PC's menu, kept between runs. Only for the menus and for setting up
+        /// the player's own car: every car on the track has its own HoverCraft.Profile.
+        /// </summary>
+        public static CarProfile Current { get; private set; } = Find(GameSettings.LoadCar()) ?? First;
+
+        /// <summary>The car with this Id, or null.</summary>
+        public static CarProfile Find(string id) => Array.Find(All, c => c.Id == id);
+
+        /// <summary>Remember this as the car picked in the menu. Main.SetCar does the rest.</summary>
+        public static void Choose(CarProfile car)
+        {
+            Current = car;
+            GameSettings.SaveCar(car.Id);
+        }
+
+        /// <summary>The car a step along the list from this one, round and round.</summary>
+        public CarProfile Next(int direction = 1) => All[(Array.IndexOf(All, this) + direction + All.Length) % All.Length];
 
         /// <summary>Which of its engine sounds is on, kept between runs.</summary>
         public int EngineIndex { get; private set; } = Math.Clamp(GameSettings.LoadEngine(Id), 0, Engines.Length - 1);

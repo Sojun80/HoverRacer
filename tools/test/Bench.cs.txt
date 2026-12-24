@@ -1,0 +1,29 @@
+using Godot; using HoverRacer; using System; using System.Reflection;
+// What a car does on the flat test floor: res://Bench.tscn -- light|car_1|heavy   (run with --fixed-fps 120)
+public partial class Bench : Node3D
+{
+    Main _m; HoverCraft _c; int _phase = -1; double _t; string _car; float _y0, _yaw; Vector3 _p0; string _out = ""; double _t100, _t200, _t250; float _top; bool _set;
+    static void A(string a, float v) { if (v > 0) Input.ActionPress(a, v); else Input.ActionRelease(a); }
+    public override void _Ready() { _car = OS.GetCmdlineUserArgs()[0]; _m = new Main { Name = "Main" }; AddChild(_m); _m.SetCar(Array.Find(CarProfile.All, q => q.Id == _car)); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(0);
+        _c = _m.GetNode<HoverCraft>("HoverCraft"); foreach (Node n in ((Node)typeof(Main).GetField("_world", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).GetChildren()) n.QueueFree(); }
+    void Next(float v) { _phase++; _t = 0; _set = false; _yaw = 0; foreach (var a in new[] { InputSetup.Throttle, InputSetup.Brake, InputSetup.SteerRight, InputSetup.Drift }) A(a, 0); _c.RequestTeleport(new Transform3D(Basis.Identity, new Vector3(0, _phase == 6 ? 1.0f : 1.0f, 1900))); _v = v; }
+    float _v;
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d; float v = _c.LinearVelocity.Length() * 3.6f;
+        if (_phase == -1) { if (_t > 0.2) Next(0); return; }
+        if (_t < 0.3) return;
+        if (!_set) { _set = true; _t = 0.3; _c.LinearVelocity = new Vector3(0, 0, -_v / 3.6f); _p0 = _c.GlobalPosition; v = _v; }
+        double t = _t - 0.3; _yaw += Mathf.Abs(_c.AngularVelocity.Y) * (float)d;
+        switch (_phase)
+        {
+            case 0: A(InputSetup.Throttle, 1); if (_t100 == 0 && v >= 100) _t100 = t; if (_t200 == 0 && v >= 200) _t200 = t; if (_t250 == 0 && v >= 250) _t250 = t; _top = Mathf.Max(_top, v);
+                if (_c.GlobalPosition.Z < -1900) { var p = _c.GlobalPosition; var lv = _c.LinearVelocity; _c.GlobalPosition = p + new Vector3(0, 0, 3800); }
+                if (t > 45) { _out += $"0-100 {_t100:0.00}s 0-200 {_t200:0.00}s 0-250 {_t250:0.00}s, top with momentum {_top:0} km/h"; Next(250); } break;
+            case 1: A(InputSetup.Brake, 1); if (v < 5) { _out += $"; 250-0 brake {_p0.DistanceTo(_c.GlobalPosition):0} m"; Next(200); } break;
+            case 2: case 3: case 4: { bool drift = _phase != 2; if (_phase == 4 && _v != 260) _v = 260; A(InputSetup.Throttle, 1); A(InputSetup.SteerRight, 1); A(InputSetup.Drift, drift ? 1 : 0);
+                var h = _c.LinearVelocity; if (h.Z > 0 && Mathf.Abs(h.X) < 3 || t > 15) { _out += $"; U-turn {(drift ? "sliding" : "gripping")} from {(_phase == 4 ? 260 : 200)}: {t:0.00}s, {Mathf.Abs(_c.GlobalPosition.X - _p0.X):0} m wide, out at {v:0}"; Next(_phase == 3 ? 260 : 270); } break; }
+            case 5: if (t > 3) { _out += $"; coasting 3 s from 270: {v:0}"; GD.Print($"BENCH {_car}: {_out}"); GetTree().Quit(); _phase = 9; } break;
+        }
+    }
+}

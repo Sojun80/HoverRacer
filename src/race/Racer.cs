@@ -14,8 +14,14 @@ namespace HoverRacer
         Remote,
     }
 
-    /// <summary>One line of the grid: who is in it, and in what. Paint is an index into CarPaint.Colors.</summary>
-    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "car_1");
+    /// <summary>
+    /// One line of the grid: who is in it, and in what. Paint is an index into CarPaint.Colors, Car a
+    /// CarProfile Id. Leave Car out for the car picked in the menu (the player) or the Kingfisher (anyone else).
+    /// </summary>
+    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "")
+    {
+        public CarProfile Profile => CarProfile.Find(Car) ?? (Driver == Driver.Player ? CarProfile.Current : CarProfile.First);
+    }
 
     /// <summary>Everything needed to set up a race. Grid is in order of starting spots, front first.</summary>
     public sealed record RaceSetup(int Mode, int Laps, IReadOnlyList<Entrant> Grid)

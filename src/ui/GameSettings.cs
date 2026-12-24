@@ -57,6 +57,21 @@ namespace HoverRacer
             config.Save(File);
         }
 
+        /// <summary>The car driven last time, by its Id, or "" on a first run.</summary>
+        public static string LoadCar()
+        {
+            var config = new ConfigFile();
+            return config.Load(File) != Error.Ok ? "" : config.GetValue("race", "car", "").AsString();
+        }
+
+        public static void SaveCar(string car)
+        {
+            var config = new ConfigFile();
+            config.Load(File);
+            config.SetValue("race", "car", car);
+            config.Save(File);
+        }
+
         private const float DefaultVolume = 0.8f;
 
         /// <summary>Music or effects volume (0 to 1) saved last time.</summary>
