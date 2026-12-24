@@ -1,7 +1,7 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 9.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 10.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
@@ -16,9 +16,8 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Midnight Skyway: linked slides, a second route at a very different height, a denser city | `cc/skyway-upgrade` | Sojun to drive it |
 
-Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9.
+Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10.
 
 ## Free, and a good fit for Claude Code on a Windows PC
 
@@ -42,6 +41,9 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
    `cut` runs of `tools/test/Trunks.cs.txt` show it. It was already so in build 6.
    Since build 8 a car that ends up under the land is put back at once (LapTimer), so it no longer drives about
    under the forest, but the gap beside the trunk itself is not fixed. Not rechecked with the `cut` runs (they need a window).
+7. **A rare crash inside .NET.** A run of the game now and then stops with "internal error in the .NET Runtime"
+   (exit code 0xc000001d) in the Windows event log. Once it named `GodotObject.Finalize`. Seen in several test runs on
+   December 24, one of them while the frame rate test switched DETAIL to HIGH; the next 10 runs of that test were clean.
 
 ## Ask Sojun before starting
 

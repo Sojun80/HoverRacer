@@ -143,12 +143,14 @@ lighthouse corner. Drop into the sea and you're put back at once.
   solid yet.
   Light blue puddles are slippery and the sand patch on the beach strip
   drags; steer round them. Settings: [surface] in craft.cfg.
-Midnight Skyway: about 4,200 m of night city, the hard one. It drops
-from the start to street level, runs between and through buildings,
-climbs round the Halo tower and over the rooftops, then plunges to a
-fork. Main route: a tight left and a hairpin. Alternate route (green on
-the minimap, on the right): three switchbacks inside a parking garage,
-narrower and about half a second quicker if you drive it clean. The top
+Midnight Skyway: about 4,400 m of night city, the hard one. It drops
+from the start to street level, swings through five linked slides between
+the buildings, climbs round the Halo tower and forks on the rooftops.
+Main route: down through a hotel, four linked slides over the plaza, a
+tight left, the food court hairpin and four more slides. Alternate route
+(green on the minimap, on the right): the High Line stays on the roofs,
+up to about 80 m above the main road, then falls through more slides and a parking garage.
+It's narrower and about half a second quicker if you drive it clean. The top
 right shows your best lap by each route. On the rooftop bend the outside
 edge is open: you can slide onto the roof beside it, but past the red
 lip you fall.

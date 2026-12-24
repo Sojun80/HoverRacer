@@ -115,6 +115,7 @@ namespace HoverRacer
                 }
             }
 
+            pieces.Blocks.Add(TrainRoom(roads[0]));
             foreach (TrackPath road in roads)
             {
                 foreach (CityFeature f in road.Features)
@@ -538,6 +539,11 @@ namespace HoverRacer
                     Vector3 p = road.Points[i] + Flat(road.Rights[i]) * away;
                     Vector3 fwd = Flat(road.Tangents[i]);
                     var basis = new Basis(Flat(road.Rights[i]) * w, Vector3.Up * h, -fwd * d);
+                    if (!pieces.Clear(new Block { Centre = new Vector2(p.X, p.Z), Along = Vector2.Right, HalfLength = 3.5f, HalfDepth = 3.5f, Y0 = b.Y1, Y1 = b.Y1 + 13.0f }))
+                    {
+                        continue; // the other route passes here
+                    }
+
                     pieces.Props.Add(new Transform3D(basis, new Vector3(p.X, b.Y1 + h * 0.5f, p.Z)));
                     pieces.PropColors.Add(new Color(0.20f, 0.21f, 0.32f).Lerp(new Color(0.32f, 0.24f, 0.36f), pieces.Rand(0, 1)));
                     if (n % 3 == 1)

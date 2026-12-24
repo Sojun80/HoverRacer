@@ -44,6 +44,7 @@ namespace HoverRacer
             List<Block> blocks = BuildFeatures(city, roads, shops);
             BuildSkyline(city, path, roads, blocks, shops);
             BuildFoodCourt(city, path);
+            BuildTrain(city, path, roads);
         }
 
         /// <summary>For shaders that draw the city by its own lights: the daylight on a surface facing `way`.</summary>
