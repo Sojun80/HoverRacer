@@ -57,6 +57,29 @@ namespace HoverRacer
             config.Save(File);
         }
 
+        public static string LoadText(string section, string key, string fallback)
+        {
+            var config = new ConfigFile();
+            return config.Load(File) != Error.Ok ? fallback : config.GetValue(section, key, fallback).AsString();
+        }
+
+        public static int LoadNumber(string section, string key, int fallback)
+        {
+            var config = new ConfigFile();
+            return config.Load(File) != Error.Ok ? fallback : (int)config.GetValue(section, key, fallback).AsDouble();
+        }
+
+        public static void SaveText(string section, string key, string value) => Save(section, key, value);
+        public static void SaveNumber(string section, string key, int value) => Save(section, key, value);
+
+        private static void Save(string section, string key, Variant value)
+        {
+            var config = new ConfigFile();
+            config.Load(File);
+            config.SetValue(section, key, value);
+            config.Save(File);
+        }
+
         private const float DefaultVolume = 0.8f;
 
         /// <summary>Music or effects volume (0 to 1) saved last time.</summary>

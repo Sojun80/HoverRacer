@@ -38,6 +38,35 @@ namespace HoverRacer
             Lit = 0;
         }
 
+        /// <summary>
+        /// Count down to a set moment, for a start that several PCs share. Call every tick with the
+        /// seconds left instead of Begin and Update. Returns true on the tick that GO happens.
+        /// </summary>
+        public bool CountTo(double left, double stepTime, double goTime)
+        {
+            if (left > 0.0)
+            {
+                _step = System.Math.Max(stepTime, 0.05);
+                _goTime = goTime;
+                _goLeft = 0.0;
+                int steps = (int)System.Math.Ceiling(left / _step); // whole steps still to go
+                Lit = steps > Steps ? 0 : Steps + 1 - steps;
+                _left = left - (steps - 1) * _step;
+                Counting = true;
+                return false;
+            }
+
+            if (!Counting)
+            {
+                return false;
+            }
+
+            Counting = false;
+            Lit = Steps;
+            _goLeft = _goTime;
+            return true;
+        }
+
         /// <summary>Advance the clock. Returns true on the tick that GO happens.</summary>
         public bool Update(double delta)
         {
@@ -66,6 +95,6 @@ namespace HoverRacer
         }
 
         /// <summary>The big number on screen: 3, 2, 1, then GO!</summary>
-        public string Text => Counting ? (Steps + 1 - Lit).ToString() : (ShowingGo ? "GO!" : "");
+        public string Text => Counting ? (Lit > 0 ? (Steps + 1 - Lit).ToString() : "READY") : (ShowingGo ? "GO!" : "");
     }
 }

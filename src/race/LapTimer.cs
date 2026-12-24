@@ -109,6 +109,14 @@ namespace HoverRacer
         /// <summary>The nearest sample of the alternate route, while on it.</summary>
         public int BranchIndex => _branchIndex;
 
+        /// <summary>Show where another PC says its own car is.</summary>
+        public void Show(int index, bool onBranch, int branchIndex)
+        {
+            _index = Path.Wrap(index);
+            _onBranch = onBranch && Path.Branch != null;
+            _branchIndex = _onBranch ? Mathf.Clamp(branchIndex, 0, Path.Branch.Count - 1) : 0;
+        }
+
         /// <summary>Put the car back on the road at the next tick, for a racer who is stuck.</summary>
         public void AskPutBack()
         {

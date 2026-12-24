@@ -120,6 +120,8 @@ namespace HoverRacer
             _tuningPath = CraftTuning.ResolvePath();
             ReloadTuning();
 
+            MakeNetwork();
+
             // The game opens on the main menu, with Midnight Skyway behind it.
             SetMode(3);
             _menu = new MainMenu { Name = "MainMenu", Game = this };
@@ -313,7 +315,6 @@ namespace HoverRacer
             if (_race != null)
             {
                 RaceKeys();
-                CheckTuningFile(delta);
                 return;
             }
 

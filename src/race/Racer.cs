@@ -15,7 +15,11 @@ namespace HoverRacer
     }
 
     /// <summary>One line of the grid: who is in it, and in what. Paint is an index into CarPaint.Colors.</summary>
-    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "car_1");
+    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "car_1", bool RemoteComputer = false)
+    {
+        /// <summary>A computer driver, whichever PC runs it.</summary>
+        public bool Computer => Driver == Driver.Computer || RemoteComputer;
+    }
 
     /// <summary>Everything needed to set up a race. Grid is in order of starting spots, front first.</summary>
     public sealed record RaceSetup(int Mode, int Laps, IReadOnlyList<Entrant> Grid)
@@ -54,6 +58,6 @@ namespace HoverRacer
         /// <summary>Whether this PC works out how the car moves.</summary>
         public bool RunHere => Driver != Driver.Remote;
         /// <summary>Whether other cars can bump it now.</summary>
-        public bool Solid => !Finished && !Left && Untouchable <= 0.0 && !Craft.Held;
+        public bool Solid => !Finished && !Left && Untouchable <= 0.0 && !Craft.Held && (RunHere || Craft.WordAge < 0.3);
     }
 }
