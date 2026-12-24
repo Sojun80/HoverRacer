@@ -20,7 +20,9 @@ namespace HoverRacer
             SetMode(setup.Mode);
             _lapTimer = null;
             _ghost.Begin(null, null); // no ghost, and no lap records from a race
-            _race = new Race(_track, setup, _craft);
+            _race = new Race(_track, setup, _craft, TuningFor);
+            _hud.ApplyTuning(_craft.Tuning); // it may be another car than the one picked in the menu
+            _audio.SetEngine(_craft.Profile.Engine.Voice);
             AddChild(_race);
             _race.PlayerPutBack += why =>
             {
@@ -64,6 +66,7 @@ namespace HoverRacer
             _craft.SetStartTransform(_track.SpawnTransform(-6));
             _craft.RequestReset();
             _lapTimer = new LapTimer(_track);
+            PutPlayerIn(CarProfile.Current);
             _ghost.Begin(MakeTrack(_mode), _lapTimer); // the track as defined: building it changed some walls
             _hud.SetWrongWay(false);
             BeginCountdown(false);

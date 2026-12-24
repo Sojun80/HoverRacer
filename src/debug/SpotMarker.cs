@@ -158,7 +158,8 @@ namespace HoverRacer
                 ["graphics_card"] = RenderingServer.GetVideoAdapterName(),
                 ["controller"] = _controller,
                 ["controller_name"] = Input.GetConnectedJoypads().Count > 0 ? Input.GetJoyName(Input.GetConnectedJoypads()[0]) : "",
-                ["engine"] = CarProfile.Current.Engine.Label,
+                ["car"] = Craft.Profile.Name,
+                ["engine"] = Craft.Profile.Engine.Label,
             };
 
             var trail = new Godot.Collections.Array();

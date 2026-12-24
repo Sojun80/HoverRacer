@@ -20,7 +20,7 @@ namespace HoverRacer
         /// <summary>The same engine with even less.</summary>
         public static readonly EngineVoice ClassicSoft = Roaring("classic_soft", "wind_soft");
 
-        // For later cars: a low, warm hum, and a light, electric one.
+        // The Condor's low, warm hum, and the Swift's light, electric one.
         public static readonly EngineVoice Deep = Smooth("deep", 1.52f, 0.72f, 0.12f, 0.66f, 0.50f, 0.04f, 0.22f);
         public static readonly EngineVoice Glide = Smooth("glide", 1.62f, 0.62f, 0.10f, 0.62f, 0.62f, 0.03f, 0.17f);
 

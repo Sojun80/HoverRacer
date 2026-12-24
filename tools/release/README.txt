@@ -203,3 +203,15 @@ every screen. If something odd happens, press F9 (or press the right stick
 in) right away: the game saves a screenshot, where you were and the last
 8 seconds of driving as one small zip. Pause, choose OPEN MARKS FOLDER, and
 drop the zip into the chat. The game never sends anything by itself.
+
+Three cars: pick one on the CAR row, on the title screen or the track list
+(left and right, controller too). It's remembered, and each car has its own
+best times and ghosts. Your times so far are the Kingfisher's.
+- Swift (light): quickest off the line, sharpest in turns, lowest top speed,
+  small slide boosts. Wall hits cost it the most.
+- Kingfisher: the all-rounder, unchanged.
+- Condor (heavy, big engines): slow to get going and turns wide, then the
+  highest top speed and the biggest slide boosts. Steadier over sand and
+  rough ground.
+In craft.cfg the Swift's own numbers are in the [light.xxx] sections at the
+end and the Condor's in [heavy.xxx].

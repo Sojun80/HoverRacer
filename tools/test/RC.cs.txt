@@ -1,5 +1,5 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
-// Races on one PC: godot --headless --path . res://RC.tscn --fixed-fps 120 -- mode=1 cars=8 laps=4 player=1 secs=300 rematch=0 trial=0 swerve=0
+// Races on one PC: godot --headless --path . res://RC.tscn --fixed-fps 120 -- mode=1 cars=8 laps=4 player=1 secs=300 rematch=0 trial=0 swerve=0 mix=1 (mix: Swift, Kingfisher and Condor in turn)
 // Prints the places, any put-backs, how hard cars were knocked and whether two ever stayed stuck together.
 public partial class RC : Node
 {
@@ -12,8 +12,9 @@ public partial class RC : Node
         ProcessPhysicsPriority = 10;
         _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
         var grid = new List<Entrant>(); int n = (int)F("cars", 8);
-        for (int i = 0; i < n; i++) grid.Add(new Entrant($"P{i + 1}", F("player", 1) > 0 && i == n - 1 ? Driver.Player : Driver.Computer, i));
+        for (int i = 0; i < n; i++) grid.Add(new Entrant($"P{i + 1}", F("player", 1) > 0 && i == n - 1 ? Driver.Player : Driver.Computer, i, F("mix", 0) > 0 ? CarProfile.All[i % CarProfile.All.Length].Id : ""));
         ulong t0 = Time.GetTicksMsec(); _r = _m.StartRace(new RaceSetup((int)F("mode", 1), (int)F("laps", 4), grid)); GD.Print($"set up in {Time.GetTicksMsec() - t0} ms");
+        foreach (var c in _r.Racers) GD.Print($"{c.Name} {c.Craft.Profile.Name}: {c.Craft.Mass:0} kg, accel {c.Craft.Tuning.Acceleration:0}, top {c.Craft.BaseTopSpeed * 3.6f:0}, boost push {c.Craft.Tuning.Energy.Push:0}, nozzles {c.Craft.Model.FindChildren("Flame*", "", true, false).Count}");
         Hook();
     }
     void Hook() { _r.Knocked += (a, b, v, at) => { _knocks++; _hardest = Mathf.Max(_hardest, v); }; _r.CarFinished += c => GD.Print($"FINISH {c.Name} place {c.Place} {Main.FormatTime(c.FinishTime)} best {Main.FormatTime(c.BestLap)}"); }
@@ -39,7 +40,7 @@ public partial class RC : Node
             if (_overAt < 0) { _overAt = _t; return; } if (_t < _overAt + 1) return;
             GD.Print($"RESULT order {_order} | place changes {_changes} knocks {_knocks} hardest {_hardest:0.0} m/s, longest overlap {_longest:0.00}s {_longestWho}, put back {_backs}, highest over road {_highest:0.0} m, over {_r.Over}");
             if (_again++ < F("rematch", 0)) { _m.Rematch(); _overAt = -1; _t = 0; _was.Clear(); _knocks = _backs = 0; return; }
-            if (F("trial", 0) > 0) { _m.StartMode(_r.Setup.Mode); GD.Print($"back in time trial: race {_m.CurrentRace == null}, summary '{_m.PauseSummary}'"); }
+            if (F("trial", 0) > 0) { _m.StartMode(_r.Setup.Mode); GD.Print($"back in time trial: race {_m.CurrentRace == null}, summary '{_m.PauseSummary}', player in {_m.PlayersCar.Name}, accel {_m.GetNode<HoverCraft>("HoverCraft").Tuning.Acceleration:0}"); }
             _done = true; GameAudio.QuitGame(GetTree());
         }
     }

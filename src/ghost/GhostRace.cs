@@ -6,7 +6,8 @@ namespace HoverRacer
     /// <summary>
     /// Records every lap and replays the best one as a ghost. The first lap,
     /// from the countdown, races your best standing start; every lap after that
-    /// races your best lap of all, by whichever route it took. It only watches the
+    /// races your best lap of all, by whichever route it took. Each car has its own
+    /// best times and ghosts, so you always race the car you are in. It only watches the
     /// lap timer and the car, so laps and times are the same with it on or off.
     /// </summary>
     public partial class GhostRace : Node3D
@@ -44,21 +45,48 @@ namespace HoverRacer
         public void Follow(HoverCraft craft)
         {
             _craft = craft;
-            _body = craft.GetNode<Node3D>("Visual/CraftModel");
+            _body = craft.Model;
             _car = new GhostCar { Name = "GhostCar", Player = craft };
             AddChild(_car);
         }
 
-        /// <summary>A track's saved record. Pass the track before it is built, as defined.</summary>
+        /// <summary>What a record is kept under: the track's name for the first car, as it was when
+        /// there was only one, and the name with the car's Id for the others.</summary>
+        private string Key(string trackName)
+        {
+            return _craft.Profile == CarProfile.First ? trackName : $"{trackName}-{_craft.Profile.Id}";
+        }
+
+        /// <summary>A track's saved record in the car being driven. Pass the track before it is built, as defined.</summary>
         public TrackRecord RecordFor(TrackPath track)
         {
-            if (!_records.TryGetValue(track.Name, out TrackRecord record))
+            return RecordFor(track.Name, GhostStore.LayoutOf(track));
+        }
+
+        private TrackRecord RecordFor(string trackName, float[] layout)
+        {
+            string key = Key(trackName);
+            if (!_records.TryGetValue(key, out TrackRecord record))
             {
-                record = GhostStore.Load(track.Name, GhostStore.LayoutOf(track));
-                _records[track.Name] = record;
+                record = GhostStore.Load(key, layout);
+                _records[key] = record;
             }
 
             return record;
+        }
+
+        /// <summary>The car has changed: look like it, and use its own records on the track being driven.</summary>
+        public void SwitchCar(LapTimer timer)
+        {
+            _body = _craft.Model;
+            _car.SetShape(_craft.Profile.Shape);
+            if (timer != null && _name != null)
+            {
+                _record = RecordFor(_name, _layout);
+                timer.LoadBests(_record.Best, _record.BestMain, _record.BestAlternate);
+            }
+
+            Restart();
         }
 
         /// <summary>Start on a track, or null for the open floor. Gives the lap timer its saved best times.</summary>
@@ -131,7 +159,7 @@ namespace HoverRacer
 
             if (changed)
             {
-                GhostStore.Save(_name, _layout, _record);
+                GhostStore.Save(Key(_name), _layout, _record);
             }
         }
 
