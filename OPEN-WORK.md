@@ -1,7 +1,7 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 6 merged.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 7 merged.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
@@ -19,7 +19,7 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 | --- | --- | --- |
 | Morning, day, dusk, night and fog: pictures only so far (`tools/test/LightLooks.cs.txt`) | `cc/time-of-day` | Sojun to pick a look |
 
-Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet.
+Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7.
 
 ## Free, and a good fit for Claude Code on a Windows PC
 
@@ -38,6 +38,9 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
 5. **Split the crowded files,** one per pull request, with no change in behavior (robot lap times stay identical).
    `src/net/NetSession.cs` and `src/ui/MainMenu.cs` are free now. Do track files only when a track is being worked
    on anyway, and `HoverCraft.cs` after the cloud branches above are merged.
+6. **A car can drop through the ground at a lone giant** on Redbark Hollow. Clip the third one in `AddGiants` (the first
+   bend of the weave) on its left at 150 km/h: the car tips over and falls through beside the trunk. The
+   `cut` runs of `tools/test/Trunks.cs.txt` show it. It was already so in build 6.
 
 ## Ask Sojun before starting
 

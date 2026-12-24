@@ -4,7 +4,8 @@ namespace HoverRacer
 {
     /// <summary>
     /// Follows behind the craft. Runs every rendered frame and reads the craft's
-    /// interpolated transform, so it stays smooth at any frame rate.
+    /// interpolated transform, so it stays smooth at any frame rate. It moves in closer
+    /// rather than into a tree: see CameraTrunks.
     /// </summary>
     public partial class ChaseCamera : Camera3D
     {
@@ -17,6 +18,8 @@ namespace HoverRacer
         private bool _hasPosition;
         private float _boostView; // 0 to 1, how far the view has widened for the energy boost
         private float _padView;   // the same for a boost pad
+        private Vector3 _place;           // where it would be with nothing in the way
+        private float _reach = 1.0f;      // how much of the way back to there it is, less than 1 beside a tree
         private Vector3 _up = Vector3.Up; // leans with the craft on the wall of an ice run
 
         public override void _Ready()
@@ -76,8 +79,24 @@ namespace HoverRacer
             Vector3 lookAt = craft.Origin + forward * t.CameraLookAhead;
 
             float blend = snap ? 1.0f : 1.0f - Mathf.Exp(-t.CameraFollowSharpness * (float)delta);
-            Vector3 position = GlobalPosition.Lerp(desired, blend);
-            GlobalTransform = new Transform3D(Basis.Identity, position).LookingAt(lookAt, _up);
+            _place = _place.Lerp(desired, blend);
+            GlobalTransform = new Transform3D(Basis.Identity, KeepOutOfTrees(craft.Origin, snap, (float)delta)).LookingAt(lookAt, _up);
+        }
+
+        /// <summary>
+        /// Where the camera goes: its place, or closer to the car when a trunk is in the way.
+        /// In quickly, back out slowly, and never inside the bark.
+        /// </summary>
+        private Vector3 KeepOutOfTrees(Vector3 car, bool snap, float delta)
+        {
+            CameraTrunks trunks = CameraTrunks.Current;
+            float free = trunks?.FreeShare(car, _place) ?? 1.0f;
+            _reach = snap ? free : Mathf.Lerp(_reach, free, 1.0f - Mathf.Exp(-(free < _reach ? 9.0f : 3.0f) * delta));
+            if (free >= 1.0f && _reach > 0.999f) _reach = 1.0f;
+            if (_reach >= 1.0f) return _place;
+            Vector3 At(float share) => new Vector3(Mathf.Lerp(car.X, _place.X, share), _place.Y, Mathf.Lerp(car.Z, _place.Z, share));
+            if (free < _reach && trunks.Inside(At(_reach))) _reach = free;
+            return At(_reach);
         }
 
         /// <summary>
