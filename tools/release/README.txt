@@ -106,7 +106,8 @@ ENERGY BOOST
 Hold Ctrl or Enter (A on a controller) to spend energy on speed: up to
 45 km/h past your top speed, and about 4 seconds from a full bar. The bar
 refills by itself in about 40 seconds, and slides fill it faster: a small
-drift boost gives back a tenth, a big one a quarter. You start full. With
+drift boost gives back about 7% (3% in the Swift), a big one a quarter. You
+start full. With
 the bar almost empty (under the small mark) it won't start. Nothing is
 spent in the air. Settings: [energy] in craft.cfg.
 

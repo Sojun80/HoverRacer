@@ -57,7 +57,7 @@ public partial class Nrg : Node3D
         if (_c.Energy.Level < 0.05f) return false;
         Hold(InputSetup.SteerLeft, s < 0.3 + _slideTime); Hold(InputSetup.Drift, s < 0.3 + _slideTime);
         if (_c.IsDrifting) { _a = _c.Energy.Level; _b = _c.BoostChargeLevel; }
-        if (_c.IsDriftBoosting && !_paid) { _paid = true; float got = _c.Energy.Level - _a, want = _b == 2 ? 0.25f : 0.10f; Say(Math.Abs(got - want) < 0.01f, $"slide level {_b:0} paid {got:0.00}"); }
+        if (_c.IsDriftBoosting && !_paid) { _paid = true; float got = _c.Energy.Level - _a, want = _b == 2 ? _c.Tuning.Energy.SlideGain2 : _c.Tuning.Energy.SlideGain1; Say(Math.Abs(got - want) < 0.01f, $"slide level {_b:0} paid {got:0.00}"); }
         if (s < 0.3 + _slideTime + 0.5) return false;
         if (!_paid) Say(false, "slide paid nothing"); return true;
     }
