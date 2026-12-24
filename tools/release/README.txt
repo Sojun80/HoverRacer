@@ -122,10 +122,11 @@ Figure 8: about 1,540 m. Tight hairpin at the north end, wide smooth
 sweeper at the south end, and a jump over the other road at the
 crossing, with 100 m of straight road after it to land on. You need about 150 km/h to clear it; come up short and you're
 put back at the last checkpoint.
-Riviera Keys: about 4,000 m round a sunny island, track 3. Marina, an
-old town with a hairpin, a hotel you drive through, a clifftop with an
-open edge, a tunnel and a beach strip, then either the bridge or the
-aquarium and undersea tunnel (the alternate route, narrower), and a
+Riviera Keys: about 4,250 m round a sunny island, track 3. Marina, an
+old town with five linked slides and a hairpin, a hotel you drive through,
+a clifftop with an open edge, a tunnel and a 7 m drop onto the beach, then
+either the bridge with its raised drawbridge (a 20 m gap; about 100 km/h
+clears it) or the aquarium and undersea tunnel (the alternate route, narrower), and a
 lighthouse corner. Drop into the sea and you're put back at once.
   Past buildings, one continuous blue and white fence (2.6 m tall,
   clear on top) runs along the road, set back so the grass or sand in

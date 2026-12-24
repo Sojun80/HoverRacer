@@ -373,7 +373,10 @@ namespace HoverRacer
                         float lateral = (new Vector3(q.X, 0, q.Y) - new Vector3(p.X, 0, p.Z)).Dot(CoastKit.Flat(road.Rights[i])), half = road.HalfWidth(i) + 1.0f;
                         bool left = lateral < 0.0f;
                         p.Y += road.Rights[i].Y * Mathf.Clamp(lateral, -half, half);
-                        _height[n] = raise ? Mathf.Max(_height[n], Floor(Kind(road, i), p.Y, best[n], left)) : Mathf.Min(_height[n], Roof(Kind(road, i), p.Y, best[n], left));
+                        // Beside a run-off strip on plain ground the land comes up to the strip's outer edge.
+                        TrackApron strip = road.Aprons.Find(a => a.Side == (left ? -1 : 1) && i >= a.From && i < a.To);
+                        float past = Kind(road, i) == Bed.Ground ? Mathf.Max(best[n] - strip.Width, 0.0f) : best[n];
+                        _height[n] = raise ? Mathf.Max(_height[n], Floor(Kind(road, i), p.Y, past, left)) : Mathf.Min(_height[n], Roof(Kind(road, i), p.Y, best[n], left));
                     }
                 }
             }

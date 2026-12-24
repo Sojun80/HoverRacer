@@ -8,7 +8,6 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | What | Branch | Waits for |
 | --- | --- | --- |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
-| Riviera Keys: a beach drop, a bridge gap, more linked slides | none yet | Sojun's pick of what to build first |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.
@@ -17,6 +16,8 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
+| Riviera Keys: the beach drop, the bridge gap, linked slides in the old town and under the lagoon, places to drive through | `cc/riviera-upgrade` | Sojun to drive it |
+| Midnight Skyway: linked slides, a second route at a very different height, a denser city | `cc/skyway-upgrade` | Riviera Keys first |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7.
 
