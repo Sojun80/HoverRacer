@@ -61,6 +61,7 @@ namespace HoverRacer
             AddHeading(solo, "You against AI racers, from the last starting spot", 22, Dim);
             AddGap(solo, 16);
             AddChoice(solo, () => $"TRACK   <  {Main.TrackName(_soloMode).ToUpper()}  >", d => _soloMode = StepTrack(_soloMode, d));
+            AddLightRows(solo);
             AddChoice(solo, () => $"LAPS   <  {_soloLaps}  >", d => _soloLaps = Round(_soloLaps + d, 1, 9));
             AddChoice(solo, () => $"CARS   <  {_soloCars}  >", d => _soloCars = Round(_soloCars + d, 2, RaceSetup.MaxCars));
             AddChoice(solo, () => $"AI RACERS   <  {Levels[(int)_level]}  >", d => _level = (AiLevel)Round((int)_level + d, 0, 2));
@@ -71,7 +72,7 @@ namespace HoverRacer
             {
                 GameSettings.SaveNumber("race", "track", _soloMode);
                 SaveLevel();
-                Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp);
+                Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp, LightChoice.Load());
                 Show(Screen.Hidden);
             });
             AddButton(solo, "BACK", "", () => Show(Screen.Title));
@@ -113,8 +114,13 @@ namespace HoverRacer
             _lobbyRace = AddHeading(lobby, "", 22, Dim);
             RaceOptions Options() => Game.Net.Options;
             _hostRows.Add(AddChoice(lobby, () => $"TRACK   <  {Main.TrackName(Options().Mode).ToUpper()}  >", d => { Options().Mode = StepTrack(Options().Mode, d); Game.Net.OptionsChanged(); }));
-            _hostRows.Add(AddChoice(lobby, () => $"LAPS   <  {Options().Laps}  >", d => { Options().Laps = Round(Options().Laps + d, 1, 9); Game.Net.OptionsChanged(); }));
-            _hostRows.Add(AddChoice(lobby, () => $"AI RACERS   <  {(Options().Computers == 0 ? "NONE" : Options().Computers.ToString())}  >", d => { Options().Computers = Round(Options().Computers + d, 0, RaceSetup.MaxCars - 1); Game.Net.OptionsChanged(); }));
+            HBoxContainer light = AddPair(lobby), size = AddPair(lobby);
+            _hostRows.Add(AddChoice(light, () => TimeText(Options().Light), d => { Options().Light = Options().Light.StepTime(d); Game.Net.OptionsChanged(); }));
+            _hostRows.Add(AddChoice(light, () => FogText(Options().Light), d => { Options().Light = Options().Light.StepFog(d); Game.Net.OptionsChanged(); }));
+            _hostRows.Add(AddChoice(size, () => $"LAPS   <  {Options().Laps}  >", d => { Options().Laps = Round(Options().Laps + d, 1, 9); Game.Net.OptionsChanged(); }));
+            _hostRows.Add(AddChoice(size, () => $"AI RACERS   <  {(Options().Computers == 0 ? "NONE" : Options().Computers.ToString())}  >", d => { Options().Computers = Round(Options().Computers + d, 0, RaceSetup.MaxCars - 1); Game.Net.OptionsChanged(); }));
+            JoinPair(light);
+            JoinPair(size);
             _aiRows.Add(AddChoice(lobby, () => $"AI LEVEL   <  {Levels[(int)Options().Level]}  >", d => { Options().Level = _level = (AiLevel)Round((int)Options().Level + d, 0, 2); SaveLevel(); Game.Net.OptionsChanged(); }));
             _aiRows.Add(AddChoice(lobby, () => CatchUpText(Options().CatchUp), _ => { Options().CatchUp = _catchUp = !Options().CatchUp; SaveLevel(); Game.Net.OptionsChanged(); }));
             AddChoice(lobby, () => $"YOUR COLOR   <  {CarPaint.Names[Game.Net.Players.FirstOrDefault(p => p.Id == Game.Net.MyId)?.Paint ?? _myPaint]}  >", d =>
@@ -222,6 +228,45 @@ namespace HoverRacer
             return Main.RaceTracks[Round(at + direction, 0, Main.RaceTracks.Length - 1)];
         }
 
+        /// <summary>Two short rows side by side, where a screen has no height left. Left and right change a row, so up and down go through both: see JoinPair.</summary>
+        private static HBoxContainer AddPair(Control parent)
+        {
+            var pair = new HBoxContainer();
+            pair.AddThemeConstantOverride("separation", 8);
+            parent.AddChild(pair);
+            return pair;
+        }
+
+        private static void JoinPair(HBoxContainer pair)
+        {
+            var left = (Button)pair.GetChild(0);
+            var right = (Button)pair.GetChild(1);
+            foreach (Button b in new[] { left, right })
+            {
+                b.CustomMinimumSize = new Vector2(0.0f, b.CustomMinimumSize.Y);
+                b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            }
+
+            left.FocusNeighborBottom = left.GetPathTo(right);
+            right.FocusNeighborTop = right.GetPathTo(left);
+        }
+
+        private static string TimeText(LightChoice light) => $"TIME   <  {light.TimeName}  >";
+        private static string FogText(LightChoice light) => $"FOG   <  {light.FogName}  >";
+
+        /// <summary>This player's own time of day and fog. The map behind the menu changes with them.</summary>
+        private void AddLightRows(Control parent)
+        {
+            void Pick(LightChoice light)
+            {
+                light.Save();
+                Game.Light = light;
+            }
+
+            AddChoice(parent, () => TimeText(LightChoice.Load()), d => Pick(LightChoice.Load().StepTime(d)));
+            AddChoice(parent, () => FogText(LightChoice.Load()), d => Pick(LightChoice.Load().StepFog(d)));
+        }
+
         private void AddCarRow(Control parent)
         {
             AddChoice(parent, () => $"YOUR CAR   <  {CarProfile.Current.Name.ToUpper()}  >", d =>
@@ -263,7 +308,7 @@ namespace HoverRacer
                     + $"\n{Allow}";
                 _lobbyPlayers.Text = string.Join("\n", net.Players.Select((p, i) => $"{i + 1}   {p.Name}{(p.Id == net.MyId ? "   (you)" : "")}   ·   {CarPaint.Names[p.Paint].ToLower()} {CarProfile.Find(p.Car)?.Name}"));
                 _lobbyRace.Visible = !host;
-                _lobbyRace.Text = $"{Main.TrackName(net.Options.Mode)}   ·   {net.Options.Laps} lap{(net.Options.Laps == 1 ? "" : "s")}   ·   {Computers(net)}";
+                _lobbyRace.Text = $"{Main.TrackName(net.Options.Mode)}   ·   {net.Options.Laps} lap{(net.Options.Laps == 1 ? "" : "s")}   ·   {Computers(net)}{(net.Options.Light.InWords == "" ? "" : $"   ·   {net.Options.Light.InWords}")}";
                 foreach (Button row in _hostRows) row.Visible = host;
                 foreach (Button row in _aiRows) row.Visible = host && net.Options.Computers > 0;
                 _startRace.Visible = host;
@@ -431,6 +476,7 @@ namespace HoverRacer
             SaveMe();
             Game.Net.Options.Level = _level;
             Game.Net.Options.CatchUp = _catchUp;
+            Game.Net.Options.Light = LightChoice.Load();
             _networkNote.Text = Game.Net.Host(_myName, _myPaint, CarProfile.Current.Id);
             if (Game.Net.On)
             {

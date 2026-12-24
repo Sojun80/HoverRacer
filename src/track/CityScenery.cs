@@ -46,6 +46,18 @@ namespace HoverRacer
             BuildFoodCourt(city, path);
         }
 
+        /// <summary>For shaders that draw the city by its own lights: the daylight on a surface facing `way`.</summary>
+        public const string Daylight = @"
+global uniform vec3 sun;
+global uniform vec3 city_sun;
+global uniform vec3 city_air;
+global uniform vec3 haze;
+// 0 in the city's own light, 1 in full day.
+float daytime() { return clamp(city_air.g * 1.6, 0.0, 1.0); }
+// What daylight adds to a surface that is drawn for the night. Nothing in the city's own light.
+vec3 by_day(vec3 own_color, vec3 way) { return own_color * (city_air * (0.7 + 0.3 * way.y) + city_sun * max(dot(way, sun), 0.0)); }
+";
+
         // ---- The sky -----------------------------------------------------
 
         /// <summary>Colour of the far haze, the same as the sky just above the rooftops.</summary>
@@ -629,13 +641,14 @@ void fragment() {
             var ground = new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+" + Daylight + @"
 varying vec3 world;
 void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
     vec2 g = abs(fract(world.xz / 58.0) - 0.5) * 58.0;
     float aa = clamp(fwidth(world.x) + fwidth(world.z), 0.01, 40.0);
     float street = smoothstep(9.0 + aa, 9.0 - aa * 0.2, min(g.x, g.y));
-    ALBEDO = mix(vec3(0.004, 0.005, 0.011), vec3(0.10, 0.035, 0.060), street * 0.8);
+    ALBEDO = mix(vec3(0.004, 0.005, 0.011), vec3(0.10, 0.035, 0.060), street * 0.8) + by_day(mix(vec3(0.20, 0.21, 0.22), vec3(0.10, 0.10, 0.11), street), vec3(0.0, 1.0, 0.0));
 }" } };
             city.AddChild(new MeshInstance3D
             {
@@ -700,6 +713,7 @@ render_mode unshaded, shadows_disabled;
 uniform vec4 portal_at[2];   // openings where a road goes through: position, half width
 uniform vec4 portal_way[2];  // direction of the road there, height
 uniform float round_radius = 0.0; // above 0: a round tower
+" + Daylight + @"
 varying vec3 local;
 varying vec3 face;
 varying vec3 world;
@@ -723,7 +737,7 @@ void fragment() {
     }
     vec3 base = mix(vec3(0.006, 0.008, 0.022), vec3(0.016, 0.008, 0.028), seed.y);
     if (abs(face.y) > 0.5) {
-        ALBEDO = base * 0.7;
+        ALBEDO = base * 0.7 + by_day(vec3(0.24), vec3(0.0, 1.0, 0.0));
     } else {
         float along = round_radius > 0.0 ? atan(local.x - round_radius, local.z - round_radius) * round_radius : (abs(face.x) > 0.5 ? local.z : local.x);
         vec2 cell = vec2(along / 2.3, local.y / 3.3);
@@ -741,8 +755,9 @@ void fragment() {
         float blur = clamp(max(fwidth(cell.x), fwidth(cell.y)) * 1.6 - 0.3, 0.0, 1.0);
         float amount = mix(lit * window * (0.45 + 0.55 * fract(h * 57.0)), share * 0.22, blur);
         // Brighter toward street level, as if lit from below.
-        vec3 haze = vec3(0.055, 0.016, 0.060) * exp(-local.y / 34.0);
-        ALBEDO = base + tone * amount * 1.0 + haze;
+        vec3 spill = vec3(0.055, 0.016, 0.060) * exp(-local.y / 34.0);
+        vec3 stone = mix(vec3(0.30, 0.32, 0.36), vec3(0.42, 0.36, 0.33), seed.y);
+        ALBEDO = base + (tone * amount * 1.0 + spill) * (1.0 - 0.8 * daytime()) + by_day(mix(stone, vec3(0.07, 0.10, 0.14), mix(window, 0.4, blur)), normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
     }
 }" } };
         }

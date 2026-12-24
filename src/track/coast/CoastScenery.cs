@@ -57,7 +57,8 @@ namespace HoverRacer
 
             // The furniture goes in one mesh per stretch of road, so that only
             // the stretches in view are drawn. Only what stands up casts a shadow.
-            StandardMaterial3D painted = CoastKit.Paint(), lit = CoastKit.Glow(), clear = CoastKit.Glow(1.0f, true);
+            StandardMaterial3D painted = CoastKit.Paint(), lit = CoastKit.Glow();
+            Material clear = CoastKit.Outdoors(1.0f, true);
             ShaderMaterial masonry = MasonryMaterial(), kerbs = FineKerbMaterial(), linings = FineLiningMaterial();
             var solid = CoastKit.Begin();
             foreach (TrackPath road in roads)

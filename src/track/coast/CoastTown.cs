@@ -782,9 +782,7 @@ namespace HoverRacer
                 CoastKit.Fade(st, Ridge(k, 0), Ridge(k + 1, 0), Ridge(k, 1), Ridge(k + 1, 1), low, top);
             }
 
-            StandardMaterial3D haze = CoastKit.Glow();
-            haze.DisableFog = true;
-            CoastKit.Show(town.Coast, "FarIslands", st, haze);
+            CoastKit.Show(town.Coast, "FarIslands", st, CoastKit.Outdoors(distant: true));
         }
 
         // ---- Shapes ------------------------------------------------------

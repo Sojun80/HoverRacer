@@ -101,7 +101,7 @@ namespace HoverRacer
             var icicle = new Shape();
             icicle.Tube(Vector3.Zero, Vector3.Down, 0.5f, 0.02f, 5, Shape.Of(new Color(0.72f, 0.90f, 1.0f), 1.0f));
             var kit = new CoastKit();
-            kit.Define("Icicle", icicle.Done(), CoastKit.Glow(0.92f), false, 260.0f);
+            kit.Define("Icicle", icicle.Done(), CoastKit.Outdoors(0.92f), false, 260.0f);
             SurfaceTool glow = CoastKit.Begin();
             for (int from = marks.CaveFrom; from < marks.CaveTo; from += Stretch)
             {

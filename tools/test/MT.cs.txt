@@ -1,7 +1,7 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
 // Drives the real menus, as a player would, from a script in the arguments, one step each:
 //   press=TEXT (a visible button starting with it)  left=TEXT right=TEXT  type=TEXT (into the visible box)  key=Escape
-//   until=Screen  players=N  racing  clock=SECONDS  over  wait=SECONDS  say  quit      (the car drives itself)
+//   until=Screen  players=N  racing  clock=SECONDS  over  wait=SECONDS  say  shot=FILE.png  quit      (the car drives itself)
 public partial class MT : Node
 {
     readonly List<(string Do, string With)> _steps = new(); int _at; double _in; Main _m; MainMenu _menu; string _me = "?";
@@ -37,7 +37,8 @@ public partial class MT : Node
             case "clock": done = race != null && race.Clock > double.Parse(with, System.Globalization.CultureInfo.InvariantCulture); break;
             case "over": done = race is { Over: true } && _menu.Current == MainMenu.Screen.Results; break;
             case "wait": done = _in > double.Parse(with, System.Globalization.CultureInfo.InvariantCulture); break;
-            case "say": Log($"[{_menu.Current}] {Words()}"); break;
+            case "say": Log($"[{_menu.Current}] light '{_m.Light.InWords}' {Words()}"); break;
+            case "shot": GetViewport().GetTexture().GetImage().SavePng(with); break; // needs a real window
             case "quit": GameAudio.QuitGame(GetTree()); break;
         }
         if (done) { if (what != "say" && what != "wait") Log($"{what} {with}  -> {_menu.Current}{(GetTree().Paused ? " (paused)" : "")}"); _at++; _in = 0; }

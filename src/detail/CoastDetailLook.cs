@@ -7,11 +7,13 @@ namespace HoverRacer
     {
         // Sky seen in glass and gloss paint, without a reflection pass.
         private const string Reflect = @"
+global uniform vec3 unlit;
+global uniform vec3 glint;
 vec3 sky_in(vec3 way, vec3 sun_way) {
     vec3 c = mix(vec3(0.42, 0.58, 0.68), vec3(0.10, 0.34, 0.66), smoothstep(0.0, 0.5, way.y));
     c = mix(vec3(0.20, 0.26, 0.27), c, smoothstep(-0.10, 0.04, way.y));
     c += vec3(0.30, 0.31, 0.31) * smoothstep(0.35, 0.85, sin(way.x * 5.0 + way.y * 3.0) * 0.5 + 0.5) * smoothstep(0.05, 0.25, way.y);
-    return c + vec3(1.0, 0.92, 0.75) * pow(max(dot(way, sun_way), 0.0), 260.0) * 3.0;
+    return c * unlit + vec3(1.0, 0.92, 0.75) * glint * pow(max(dot(way, sun_way), 0.0), 260.0) * 3.0;
 }
 ";
 
@@ -25,7 +27,7 @@ vec3 sky_in(vec3 way, vec3 sun_way) {
             var material = new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
-uniform vec3 sun;
+global uniform vec3 sun;
 uniform float detail = 1.0;
 varying flat vec4 paint;
 " + Reflect + @"
@@ -60,7 +62,7 @@ void fragment() {
         EMISSION = sky_in(way, sun) * (0.05 + 0.40 * edge);
     } else if (kind > 0.45) {
         ALBEDO = paint.rgb * 0.50; // cloth: the light comes through it
-        EMISSION = paint.rgb * vec3(0.42, 0.41, 0.39);
+        EMISSION = paint.rgb * vec3(0.42, 0.41, 0.39) * unlit;
     } else if (kind > 0.3) {
         ALBEDO = paint.rgb * 0.5;
         EMISSION = sky_in(way, sun) * (0.34 + 0.5 * edge);
@@ -69,7 +71,6 @@ void fragment() {
         EMISSION = paint.rgb;
     }
 }" } };
-            material.SetShaderParameter("sun", ToSun);
             return material;
         }
 
@@ -83,7 +84,8 @@ void fragment() {
             var material = new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
-uniform vec3 sun;
+global uniform vec3 sun;
+global uniform float windows;
 uniform float detail = 1.0;
 varying vec3 local;
 varying vec3 size;
@@ -109,6 +111,7 @@ void fragment() {
     vec3 wall = pow(tint.rgb, vec3(2.2));
     wall = max(mix(vec3(dot(wall, vec3(0.3, 0.6, 0.1))), wall, tint.a < 0.2 ? 1.35 : 1.15), vec3(0.0));
     vec3 c = wall, shine = vec3(0.0);
+    float lamp = 0.0;
     if (abs(face.y) < 0.5 && tint.a < 0.6) {
         bool sideways = abs(face.x) > 0.5;
         float wide = sideways ? size.z : size.x, along = sideways ? local.z : local.x;
@@ -200,14 +203,14 @@ void fragment() {
             fine = mix(fine, vec3(0.92, 0.90, 0.84), course * on);
             c = mix(fine, mix(c, vec3(0.20, 0.24, 0.26), 0.25), blur);
         }
+        lamp = mix(pane, 0.15, blur) * step(0.5, mix(hash(vec2(floor(along / 3.0), floor((y - 1.2) / 3.5)) + seed * 40.0), 1.0, blur));
         shine = sky * pane * (1.0 - blur) * detail;
         c = mix(c, c * 0.45, pane * detail * (1.0 - blur) * 0.6);
         c *= mix(0.80, 1.0, smoothstep(size.y, size.y - 6.0, y)); // a little darker at the foot
     }
     ALBEDO = c * 0.76;
-    EMISSION = shine;
+    EMISSION = shine + vec3(1.0, 0.60, 0.26) * lamp * windows * 0.9;
 }" } };
-            material.SetShaderParameter("sun", ToSun);
             return material;
         }
 
@@ -246,6 +249,7 @@ void fragment() {
             var material = new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+global uniform vec3 unlit;
 uniform vec3 deep_water : source_color;
 uniform sampler2D waves : repeat_enable, filter_linear_mipmap;
 uniform float detail = 1.0;
@@ -273,7 +277,7 @@ void vertex() {
 void fragment() {
     float light = texture(waves, world.xz / 23.0 + TIME * 0.02).z + texture(waves, world.xz / 31.0 - TIME * 0.017).z;
     vec3 c = paint * (0.80 + 0.7 * smoothstep(0.98, 1.22, light));
-    ALBEDO = mix(c, deep_water, 1.0 - exp(-length(VERTEX) * 0.0125));
+    ALBEDO = mix(c, deep_water, 1.0 - exp(-length(VERTEX) * 0.0125)) * mix(unlit, vec3(1.0), 0.12);
 }" } };
             material.SetShaderParameter("deep_water", DeepColor);
             material.SetShaderParameter("waves", Waves);

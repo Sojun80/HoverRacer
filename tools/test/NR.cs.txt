@@ -1,6 +1,6 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
 // Network races between copies of the game. One per process, in real time:
-//   godot --headless --path . res://NR.tscn -- role=host name=ONE players=2 mode=1 laps=2 computers=2 races=2 end=quit
+//   godot --headless --path . res://NR.tscn -- role=host name=ONE players=2 mode=1 laps=2 computers=2 races=2 end=quit time=4 fog=2
 //   godot --headless --path . res://NR.tscn -- role=find name=TWO            (or role=join at=127.0.0.1:24800)
 // quitat=SECONDS into a race leaves then; killat=SECONDS drops dead with no goodbye; freeze=SECONDS stops answering for 3 s.
 public partial class NR : Node
@@ -16,7 +16,7 @@ public partial class NR : Node
         ProcessMode = ProcessModeEnum.Always; ProcessPhysicsPriority = 10; Engine.MaxFps = (int)F("fps", 60);
         _m = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable }; AddChild(_m); _menu = (MainMenu)Priv(_m, "_menu");
         N.Ended += w => { Log($"ENDED '{w}' screen {_menu.Current}"); _over = 0.1; }; N.Notice += w => Log($"NOTICE {w}");
-        if (S("role", "") == "host") { Log("host: " + N.Host(Me, 0, S("car", "car_1")) + $" port {N.HostPort} listed {N.InTheList} addresses {string.Join(",", GameFinder.MyAddresses())}"); N.Options.Mode = (int)F("mode", 1); N.Options.Laps = (int)F("laps", 2); N.Options.Computers = (int)F("computers", 2); N.Options.Level = (AiLevel)(int)F("level", 1); N.Options.CatchUp = F("catchup", 0) > 0; _menu.Show(MainMenu.Screen.Lobby); }
+        if (S("role", "") == "host") { Log("host: " + N.Host(Me, 0, S("car", "car_1")) + $" port {N.HostPort} listed {N.InTheList} addresses {string.Join(",", GameFinder.MyAddresses())}"); N.Options.Mode = (int)F("mode", 1); N.Options.Laps = (int)F("laps", 2); N.Options.Computers = (int)F("computers", 2); N.Options.Level = (AiLevel)(int)F("level", 1); N.Options.CatchUp = F("catchup", 0) > 0; N.Options.Light = LightChoice.From((int)F("time", 0), (int)F("fog", 0)); _menu.Show(MainMenu.Screen.Lobby); }
         else if (S("role", "") == "find") { _f.Look(); _menu.Show(MainMenu.Screen.Network); }
         else { Log("join: " + N.Join(S("at", "127.0.0.1"), Me, 0, S("car", "car_1"))); }
     }
@@ -31,7 +31,7 @@ public partial class NR : Node
     }
     public override void _PhysicsProcess(double d)
     {
-        if (_m.CurrentRace != _r) { _r = _m.CurrentRace; _was.Clear(); if (_r != null) { _races++; Log($"race {_races}: " + string.Join(" ", _r.Racers.Select(c => $"{c.Name}/{c.Driver}/{c.Craft.Profile.Name}/{c.Craft.Mass:0}/{c.Craft.Tuning.MaxSpeed:0.0}"))); _r.CarFinished += c => Log($"FINISH {c.Name} {Main.FormatTime(c.FinishTime)} place {c.Place}"); } }
+        if (_m.CurrentRace != _r) { _r = _m.CurrentRace; _was.Clear(); if (_r != null) { _races++; Log($"race {_races}: light '{_m.Light.InWords}' " + string.Join(" ", _r.Racers.Select(c => $"{c.Name}/{c.Driver}/{c.Craft.Profile.Name}/{c.Craft.Mass:0}/{c.Craft.Tuning.MaxSpeed:0.0}"))); _r.CarFinished += c => Log($"FINISH {c.Name} {Main.FormatTime(c.FinishTime)} place {c.Place}"); } }
         if (_r == null || !_r.Started) return;
         if (_r.Player is { Finished: false } me && me.Craft.Controls is PlayerControls) me.Craft.Controls = new Rough(new ComputerDriver(_r, me), me.Index, (float)F("swerve", 0.3));
         foreach (var c in _r.Racers.Where(c => !c.RunHere && !c.Left && !c.Finished))

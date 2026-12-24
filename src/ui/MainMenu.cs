@@ -91,10 +91,11 @@ namespace HoverRacer
             AddButton(_title, "QUIT", "", () => GameAudio.QuitGame(GetTree()));
 
             _trackList = MakeColumn();
-            _trackList.OffsetTop = 60.0f; // room for the car and ghost rows under the tracks
+            _trackList.OffsetTop = 24.0f; // room for the light, car and ghost rows under the tracks
+            _trackList.AddThemeConstantOverride("separation", 4);
             AddHeading(_trackList, "TIME TRIAL", 44, Accent);
             AddHeading(_trackList, "Choose a track   ·   left and right on CAR change your car", 22, new Color(1, 1, 1, 0.8f));
-            AddGap(_trackList, 20);
+            AddGap(_trackList, 8);
 
             _pause = MakeColumn();
             _pause.OffsetTop = 60.0f;
@@ -432,8 +433,9 @@ namespace HoverRacer
         {
             foreach (Node child in _trackList.GetChildren())
             {
-                if (child is Button)
+                if (child is Button or HBoxContainer)
                 {
+                    _choices.RemoveAll(c => c.Button.GetParent() == child);
                     _trackList.RemoveChild(child);
                     child.QueueFree();
                 }
@@ -453,11 +455,15 @@ namespace HoverRacer
                 AddButton(_trackList, $"{t.Number}   {t.Name}", about, () => StartMode(mode));
             }
 
+            HBoxContainer light = AddPair(_trackList);
+            AddLightRows(light);
+            JoinPair(light);
             _tracksCar = AddButton(_trackList, "", "", () => StepCar(1));
             ShowCar();
             _tracksGhost = AddButton(_trackList, "", "", SwitchGhost);
             ShowGhost();
             AddButton(_trackList, "BACK", "", () => Show(_tracksBack));
+            ShowRaceScreen(); // puts the words on the light rows
         }
 
         private VBoxContainer MakeColumn()

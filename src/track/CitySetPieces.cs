@@ -815,12 +815,13 @@ namespace HoverRacer
             return new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+" + Daylight + @"
 varying vec3 face;
 varying vec3 tint;
 void vertex() { face = NORMAL; tint = COLOR.rgb; }
 void fragment() {
     float light = face.y > 0.5 ? 1.0 : (abs(face.x) > 0.5 ? 0.62 : 0.42);
-    ALBEDO = pow(tint, vec3(2.2)) * light * 1.6;
+    ALBEDO = pow(tint, vec3(2.2)) * light * 1.6 + by_day(vec3(0.05) + pow(tint, vec3(2.2)) * 2.5, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }" } };
         }
 

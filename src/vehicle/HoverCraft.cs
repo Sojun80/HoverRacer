@@ -1115,6 +1115,7 @@ namespace HoverRacer
 
             _model = new CraftModel(Profile.Shape);
             _visual.AddChild(_model);
+            AddChild(new Headlights(this));
         }
 
         private void BuildRays()

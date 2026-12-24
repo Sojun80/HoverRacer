@@ -17,6 +17,7 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
+| Morning, day, dusk, night and fog on every map, and the road lighting that night needed | `cc/time-of-day` | Sojun to drive it and decide on the merge |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7.
 

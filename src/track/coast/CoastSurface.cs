@@ -151,7 +151,7 @@ void fragment() {
         EMISSION = base * light + shine * fresnel * gloss * 0.8 * (1.0 - 0.7 * seal);
     } else {
         ALBEDO = base;
-        EMISSION = base * 0.10;
+        EMISSION = base * 0.10 * unlit;
     }
 }", RoadSurface.Setts);
             material.SetShaderParameter("shade", new Color(0.86f, 0.88f, 0.90f));
@@ -187,7 +187,7 @@ void fragment() {
     ALBEDO = c * 0.78;
     ROUGHNESS = 0.55 + 0.4 * chip;
     SPECULAR = 0.35;
-    EMISSION = c * 0.32; // so the colours still read in shade
+    EMISSION = c * 0.32 * unlit; // so the colours still read in shade
 }");
         }
 
@@ -244,7 +244,8 @@ void fragment() {
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 " + RoadSurface.Common + @"
-uniform vec3 sun;
+global uniform vec3 sun;
+global uniform vec3 glint;
 varying vec3 world;
 void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -255,11 +256,10 @@ void fragment() {
     float edge = pow(1.0 - clamp(-look.y, 0.0, 1.0), 4.0);
     vec3 sky = mix(vec3(0.42, 0.68, 0.88), vec3(0.07, 0.28, 0.68), smoothstep(0.02, 0.55, back.y));
     vec3 c = mix(vec3(0.16, 0.45, 0.82), sky, 0.35 + 0.55 * edge) * (0.90 + 0.30 * (a.x - b.y));
-    c += vec3(1.0, 0.95, 0.82) * pow(max(dot(back, sun), 0.0), 500.0) * 1.2;
+    c = c * unlit + vec3(1.0, 0.95, 0.82) * glint * pow(max(dot(back, sun), 0.0), 500.0) * 1.2;
     ALBEDO = c;
     ALPHA = mix(0.70, 0.94, edge);
 }");
-            material.SetShaderParameter("sun", ToSun);
             return material;
         }
 
@@ -278,7 +278,7 @@ void fragment() {
     float ripple = sin((world.x + world.z * 0.6) * 9.0 + w.r * 14.0) * (1.0 - smoothstep(0.08, 0.35, wide));
     vec3 c = vec3(0.612, 0.420, 0.181) * mix(0.90, 1.10, w.r) * (0.86 + 0.28 * g.b) * (1.0 + 0.10 * ripple);
     ALBEDO = c;
-    EMISSION = c * 0.10;
+    EMISSION = c * 0.10 * unlit;
 }");
         }
     }

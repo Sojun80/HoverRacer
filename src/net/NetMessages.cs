@@ -49,6 +49,7 @@ namespace HoverRacer
         public int Computers = 4;
         public AiLevel Level = AiLevel.Medium;
         public bool CatchUp;           // AI racers only
+        public LightChoice Light;      // time of day and fog, the same for everyone
     }
 
     /// <summary>Where one car is and what it is doing, as sent between PCs.</summary>
