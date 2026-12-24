@@ -196,7 +196,8 @@ void fragment() {
     float slots = band(y, wy, 0.30, 0.62) * lines(y - 0.34, wy, 0.12, 0.05) * (1.0 - bars(UV.x + 0.5, wx, 4.0, 1.0));
     float fold = band(y, wy, 0.66, 0.70);
     c *= (1.0 - 0.75 * seam) * (1.0 - 0.7 * slots) * (1.0 + 0.8 * edge + 0.7 * fold);
-    float from_cap = exp((y - tall) * 4.5), from_strip = exp(-y * 5.0);
+    // Seen edge-on, y can come out far off the panel, and an endless exp() glows as a white ball.
+    float on_panel = clamp(y, 0.0, tall), from_cap = exp((on_panel - tall) * 4.5), from_strip = exp(-on_panel * 5.0);
     c += light * (0.34 * from_cap + 0.30 * from_strip) * (0.55 + 0.8 * g.b) * (1.0 - 0.6 * seam) * (1.0 - 0.5 * slots) * (1.0 + 0.5 * fold);
     ALBEDO = c;
 }");
