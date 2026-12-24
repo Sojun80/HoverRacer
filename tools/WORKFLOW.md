@@ -35,7 +35,7 @@ game's bottom left, so a screenshot tells us which build it is. To go back to an
 
 `tools/test/` holds the robot driver and checks as `.cs.txt` (so they never go into the game):
 T (laps), Edge (open road edges), Road (road under every point), Holes and Drop (Riviera Keys
-ground), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
+ground), SnowHoles (Icefall Pass ground), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
 Nrg (energy boost rules), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
 for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
 project and run `godot --headless --path . res://X.tscn -- args`.

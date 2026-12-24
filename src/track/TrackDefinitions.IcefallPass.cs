@@ -96,7 +96,7 @@ namespace HoverRacer
                 .Tube(m.BowlEnd + 40.0f, 5.5f, high, 12.0f)
                 .Tube(m.BowlEnd + 80.0f, 5.5f, 82.0f, 10.0f)
                 .Tube(m.BowlEnd + 124.0f, 5.5f, 45.0f, 30.0f)
-                .Tube(m.End - 12.0f, 13.0f, 0.0f, 0.0f);
+                .Tube(m.BowlEnd + 158.0f, 13.0f, 0.0f, 0.0f);
 
             b.Ledge(lip, landing, 190.0f, m.Hairpin2End + 6.0f, 130);
 
@@ -131,7 +131,7 @@ namespace HoverRacer
             path.Snowfields.LakeFrom = At(m.Fork + 10.0f);
             path.Snowfields.LakeTo = At(m.LakeEnd + 80.0f);
             path.Snowfields.LakeLevel = lake;
-            path.Snowfields.Village = (At(m.End - 150.0f), At(m.Pines - 20.0f));
+            path.Snowfields.Village = (At(m.End - 216.0f), At(m.Pines - 20.0f));
             path.Snowfields.Stadium = (At(m.Bowl - 20.0f), At(m.BowlEnd + 60.0f));
             path.Snowfields.Pines = (At(m.Pines - 60.0f), At(m.Hairpin2End + 80.0f));
             AddGlacierCave(path, b, m, lake);
@@ -232,7 +232,7 @@ namespace HoverRacer
             m.DoglegEnd = b.Arc(110.0f, -40.0f).Distance;
             m.Bowl = b.Straight(110.0f).Distance;
             m.BowlEnd = b.Arc(58.0f, 150.0f).Distance;
-            m.End = b.Straight(170.0f).Distance;
+            m.End = b.Straight(236.0f).Distance; // long enough for the whole starting grid to stand on road
             return b;
         }
     }

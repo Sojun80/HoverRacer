@@ -123,7 +123,7 @@ climb through two hairpins, a jump over a crevasse (about 130 km/h clears
 it), then the Chute: three linked bends with curved ice walls. Go in fast
 and the car rides up the outside wall; slow down and it comes back down.
 Then a fork: the frozen lake, all ice and wide open (main route), or on
-the right the Glacier Cave, a narrower ice tunnel and slightly quicker.
+the right the Glacier Cave, a narrower ice tunnel and about as quick.
 The last corner is the Bowl, one tall ice wall in front of the crowd.
   Blue shiny patches on the road are slick: the car slides wide on them.
   Snow beside the road slows you down like sand; you can cut across it.
