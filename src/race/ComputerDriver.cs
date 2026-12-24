@@ -103,7 +103,7 @@ namespace HoverRacer
             }
 
             bool coolDown = _me.Finished;
-            float pace = _form * (1.0f + _field.CatchUpFor(_me, Skill));
+            float pace = _form * (1.0f + _field.CatchUpFor(_me, Who, Skill));
             _tick++;
             bool settled = line.Steady[i];
             Slip(line, i, speed, settled || coolDown);

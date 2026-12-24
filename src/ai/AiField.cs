@@ -17,7 +17,7 @@ namespace HoverRacer
             public Vector3 Position, Velocity;
         }
 
-        private const float CatchUpFrom = 25.0f, CatchUpFull = 220.0f; // metres apart
+        private const float CatchUpFrom = 25.0f, CatchUpFull = 220.0f, OutOfSight = 300.0f; // metres apart
 
         public Seen[] Cars { get; private set; } = Array.Empty<Seen>();
 
@@ -69,31 +69,38 @@ namespace HoverRacer
             {
                 Racer racer = _race.Racers[i];
                 Cars[i] = new Seen { Racer = racer, Position = racer.Craft.GlobalPosition, Velocity = racer.Craft.LinearVelocity };
-                if (racer.Driver == Driver.Computer || racer.Finished || racer.Left)
+                if (racer.Driver == Driver.Computer || racer.Left)
                 {
                     continue;
                 }
 
-                _people = true;
+                // Someone who has finished still counts as the one in front, just not as one to wait for.
                 _first = Mathf.Max(_first, racer.Distance);
-                _last = Mathf.Min(_last, racer.Distance);
+                if (!racer.Finished)
+                {
+                    _people = true;
+                    _last = Mathf.Min(_last, racer.Distance);
+                }
             }
         }
 
         /// <summary>
-        /// Mild catch-up, as a share of pace: AI racers well ahead of the people take it
-        /// easier, and ones well behind try a little harder. It only changes how they
-        /// drive, never what their cars can do.
+        /// Mild catch-up, as a share of pace: an AI racer well ahead of the person it races
+        /// takes it easier, a good deal easier once it is out of their sight, and one well
+        /// behind tries a little harder. With two or more people racing, the quicker half of
+        /// the field goes by the one in front and the slower half by the one at the back, so
+        /// everyone has company. It only changes how they drive, never what their cars can do.
         /// </summary>
-        public float CatchUpFor(Racer racer, AiSkill skill)
+        public float CatchUpFor(Racer racer, AiRacer who, AiSkill skill)
         {
             if (!_race.Setup.CatchUp || !_people)
             {
                 return 0.0f;
             }
 
-            return skill.Push * Mathf.SmoothStep(CatchUpFrom, CatchUpFull, _last - racer.Distance)
-                - skill.Ease * Mathf.SmoothStep(CatchUpFrom, CatchUpFull, racer.Distance - _first);
+            float ahead = racer.Distance - (who.Form > 0.0f ? _first : _last);
+            return skill.Push * Mathf.SmoothStep(CatchUpFrom, CatchUpFull, -ahead)
+                - skill.Ease * (Mathf.SmoothStep(CatchUpFrom, CatchUpFull, ahead) + 1.2f * Mathf.SmoothStep(OutOfSight, 3.0f * OutOfSight, ahead));
         }
     }
 }
