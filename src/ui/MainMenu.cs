@@ -73,11 +73,12 @@ namespace HoverRacer
 
             // One-line rows and a higher start, so everything down to QUIT fits on the screen.
             _title = MakeColumn();
-            _title.OffsetTop = 60.0f;
+            _title.OffsetTop = 40.0f;
             AddHeading(_title, "HOVER RACER", 64, Accent);
             AddHeading(_title, "beta", 22, Pink);
-            AddGap(_title, 28);
+            AddGap(_title, 14);
             AddButton(_title, "TIME TRIAL", "Best lap on a track of your choice", () => ShowTracks(Screen.Title));
+            _titleCar = AddButton(_title, "", "", () => StepCar(1));
             AddButton(_title, "SINGLE RACE   ·   coming later", "", null);
             AddButton(_title, "HERO MODE   ·   coming later", "", null);
             AddButton(_title, "TWO PLAYER   ·   coming later", "", null);
@@ -90,8 +91,9 @@ namespace HoverRacer
             AddButton(_title, "QUIT", "", () => GameAudio.QuitGame(GetTree()));
 
             _trackList = MakeColumn();
+            _trackList.OffsetTop = 60.0f; // room for the car and ghost rows under the tracks
             AddHeading(_trackList, "TIME TRIAL", 44, Accent);
-            AddHeading(_trackList, $"Choose a track   ·   driving the {CarProfile.Current.Name}", 22, new Color(1, 1, 1, 0.8f));
+            AddHeading(_trackList, "Choose a track   ·   left and right on CAR change your car", 22, new Color(1, 1, 1, 0.8f));
             AddGap(_trackList, 20);
 
             _pause = MakeColumn();
@@ -117,6 +119,10 @@ namespace HoverRacer
             ShowDetail();
             ShowVolumes();
 
+            _preview = new CarPreview();
+            _root.AddChild(_preview);
+            ShowCar();
+
             Show(Screen.Hidden);
         }
 
@@ -136,6 +142,10 @@ namespace HoverRacer
             _title.Visible = screen == Screen.Title;
             _trackList.Visible = screen == Screen.Tracks;
             _pause.Visible = screen == Screen.Pause;
+            _preview.Visible = screen == Screen.Title || screen == Screen.Tracks;
+            // The track rows are longer, so the car stands further over and smaller beside them.
+            _preview.Position = screen == Screen.Tracks ? new Vector2(1060.0f, 190.0f) : new Vector2(930.0f, 100.0f);
+            _preview.Scale = Vector2.One * (screen == Screen.Tracks ? 0.78f : 1.0f);
             ShowDetail();
             Game?.SetHudVisible(screen == Screen.Hidden);
             Input.MouseMode = screen == Screen.Hidden ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
@@ -192,8 +202,30 @@ namespace HoverRacer
         {
             foreach (Button button in new[] { _pauseGhost, _tracksGhost })
             {
-                if (button != null) button.Text = $"GHOST   <  {(Game != null && Game.GhostOn ? "ON" : "OFF")}  >" + (button == _pauseGhost ? "   ·   your best lap" : "\nRace a see-through copy of your best lap");
+                if (button != null) button.Text = $"GHOST   <  {(Game != null && Game.GhostOn ? "ON" : "OFF")}  >" + "   ·   your best lap";
             }
+        }
+
+        private Button _titleCar, _tracksCar; // the car rows on the title and track screens
+        private CarPreview _preview;
+
+        private void StepCar(int direction)
+        {
+            Game.SetCar(CarProfile.Current.Next(direction));
+            ShowCar();
+            if (Current == Screen.Tracks)
+            {
+                RebuildTrackButtons(); // each car has its own best times
+                _tracksCar.GrabFocus();
+            }
+        }
+
+        private void ShowCar()
+        {
+            string text = $"CAR   <  {CarProfile.Current.Name.ToUpper()}  >";
+            _titleCar.Text = text;
+            if (_tracksCar != null) _tracksCar.Text = text;
+            if (Game != null) _preview.Show(CarProfile.Current, Game.TuningFor(CarProfile.Current));
         }
 
         private Button _pauseEngine; // the car's engine sound, on the pause screen
@@ -206,8 +238,8 @@ namespace HoverRacer
 
         private void ShowEngine()
         {
-            CarProfile car = CarProfile.Current;
-            _pauseEngine.Text = $"{car.Name.ToUpper()} ENGINE   <  {car.Engine.Label}  >";
+            CarProfile car = Game?.PlayersCar ?? CarProfile.Current;
+            _pauseEngine.Text = $"{car.Name.ToUpper()} ENGINE   " + (car.Engines.Length > 1 ? $"<  {car.Engine.Label}  >" : $"·   {car.Engine.Label}");
         }
 
         private Button _pauseMarks;
@@ -269,6 +301,17 @@ namespace HoverRacer
                 {
                     StepVolume(music, e.IsActionPressed("ui_left") ? -1 : 1, false);
                     GameAudio.MenuMove(); // so you can hear the new level
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+            }
+
+            foreach (Button button in new[] { _titleCar, _tracksCar })
+            {
+                if (Current != Screen.Hidden && button != null && button.HasFocus() && (e.IsActionPressed("ui_left") || e.IsActionPressed("ui_right")))
+                {
+                    StepCar(e.IsActionPressed("ui_left") ? -1 : 1);
+                    GameAudio.MenuMove();
                     GetViewport().SetInputAsHandled();
                     return;
                 }
@@ -396,7 +439,9 @@ namespace HoverRacer
                 AddButton(_trackList, $"{t.Number}   {t.Name}", about, () => StartMode(mode));
             }
 
-            _tracksGhost = AddButton(_trackList, "", " ", SwitchGhost);
+            _tracksCar = AddButton(_trackList, "", "", () => StepCar(1));
+            ShowCar();
+            _tracksGhost = AddButton(_trackList, "", "", SwitchGhost);
             ShowGhost();
             AddButton(_trackList, "BACK", "", () => Show(_tracksBack));
         }

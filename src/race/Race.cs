@@ -43,7 +43,8 @@ namespace HoverRacer
         private readonly List<Racer> _standings;
         private readonly List<double> _passed = new List<double>(); // when the first car reached each 2 m of the race
 
-        public Race(TrackPath track, RaceSetup setup, HoverCraft playersCar)
+        /// <summary>tuningFor gives each car's own handling numbers.</summary>
+        public Race(TrackPath track, RaceSetup setup, HoverCraft playersCar, Func<CarProfile, CraftTuning> tuningFor)
         {
             Name = "Race";
             Track = track;
@@ -62,6 +63,7 @@ namespace HoverRacer
                     Place = spot + 1,
                 };
                 _racers.Add(racer);
+                racer.Craft.SetCar(entrant.Profile, tuningFor(entrant.Profile));
                 if (player)
                 {
                     Player = racer;
@@ -69,7 +71,6 @@ namespace HoverRacer
                 else
                 {
                     AddChild(racer.Craft);
-                    racer.Craft.ApplyTuning(playersCar.Tuning);
                 }
 
                 racer.Craft.Controls = ControlsFor(racer);

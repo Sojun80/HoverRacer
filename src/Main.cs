@@ -101,10 +101,7 @@ namespace HoverRacer
             AddChild(_ghost);
             _ghost.Follow(_craft);
             _ghost.On = GameSettings.LoadGhost();
-            for (int mode = 1; mode < _bestLaps.Length; mode++)
-            {
-                _bestLaps[mode] = _ghost.RecordFor(MakeTrack(mode)).Best;
-            }
+            LoadBestLaps();
 
             AddChild(new ChaseCamera { Name = "ChaseCamera", Target = _craft });
 
@@ -148,6 +145,50 @@ namespace HoverRacer
             }
 
             SetMode(mode);
+        }
+
+        /// <summary>The best laps for the menu, in the car being driven.</summary>
+        private void LoadBestLaps()
+        {
+            for (int mode = 1; mode < _bestLaps.Length; mode++)
+            {
+                _bestLaps[mode] = _ghost.RecordFor(MakeTrack(mode)).Best;
+            }
+        }
+
+        /// <summary>The player picks another car: body, handling, engine, best times and ghost. Whatever run was going starts again.</summary>
+        public void SetCar(CarProfile car)
+        {
+            if (car == CarProfile.Current)
+            {
+                return;
+            }
+
+            CarProfile.Choose(car);
+            EndRace();
+            PutPlayerIn(car);
+            LoadBestLaps();
+            RestartRun(false);
+        }
+
+        /// <summary>Make the player's own car this one, and everything that goes with the car they're in.</summary>
+        private void PutPlayerIn(CarProfile car)
+        {
+            _craft.SetCar(car, TuningFor(car));
+            _hud.ApplyTuning(_craft.Tuning);
+            _audio.SetEngine(car.Engine.Voice);
+            _ghost.SwitchCar(_lapTimer);
+        }
+
+        /// <summary>The car the player is in now. In a race it can be another than the one picked in the menu.</summary>
+        public CarProfile PlayersCar => _craft.Profile;
+
+        /// <summary>A car's handling numbers: the shared ones in craft.cfg with its own on top.</summary>
+        public CraftTuning TuningFor(CarProfile car)
+        {
+            var tuning = new CraftTuning();
+            tuning.Load(_tuningPath, out _, car.Id);
+            return tuning;
         }
 
         /// <summary>Back to the start line with a fresh lap. On a track this runs the
@@ -351,7 +392,7 @@ namespace HoverRacer
             if (Input.IsActionJustPressed(InputSetup.NextEngine))
             {
                 NextEngine();
-                _hud.ShowNotice($"Engine: {CarProfile.Current.Engine.Label}");
+                _hud.ShowNotice($"Engine: {_craft.Profile.Engine.Label}");
             }
 
             if (Input.IsActionJustPressed(InputSetup.ToggleHelp))
@@ -380,8 +421,8 @@ namespace HoverRacer
         /// <summary>Switch the car to its other engine sound.</summary>
         public void NextEngine(int direction = 1)
         {
-            CarProfile.Current.StepEngine(direction);
-            _audio.SetEngine(CarProfile.Current.Engine.Voice);
+            _craft.Profile.StepEngine(direction);
+            _audio.SetEngine(_craft.Profile.Engine.Voice);
         }
 
         private void ChangeTopSpeed(float stepKmh)
@@ -405,12 +446,16 @@ namespace HoverRacer
         {
             _tuningModifiedTime = FileAccess.GetModifiedTime(_tuningPath);
             var tuning = new CraftTuning();
-            bool ok = tuning.Load(_tuningPath, out string message);
+            bool ok = tuning.Load(_tuningPath, out string message, _craft.Profile.Id);
             if (ok)
             {
                 _craft.ApplyTuning(tuning);
                 _hud.ApplyTuning(tuning);
                 _audio.LoadLevels(_tuningPath);
+                foreach (Racer racer in _race?.Racers ?? System.Array.Empty<Racer>())
+                {
+                    if (racer.Craft != _craft) racer.Craft.ApplyTuning(TuningFor(racer.Craft.Profile));
+                }
             }
 
             _hud.ShowStatus(message, !ok);

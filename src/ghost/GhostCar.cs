@@ -36,26 +36,32 @@ void fragment() {
 ";
 
         /// <summary>The player's car.</summary>
-        public Node3D Player { get; set; }
+        public HoverCraft Player { get; set; }
         /// <summary>1 while the lap is running, falling to 0 once the ghost has finished.</summary>
         public float Strength { get; set; } = 1.0f;
 
         private static readonly StringName FadeName = "fade"; // kept, so no new name is made every frame
         private ShaderMaterial _material;
+        private MeshInstance3D _hull;
 
         public override void _Ready()
         {
             _material = new ShaderMaterial { Shader = new Shader { Code = Look } };
             _material.SetShaderParameter("body", new Color(1.0f, 0.72f, 0.22f));
             _material.SetShaderParameter("edge", new Color(1.0f, 0.95f, 0.7f));
-            AddChild(new MeshInstance3D
+            AddChild(_hull = new MeshInstance3D
             {
                 Name = "GhostHull",
-                Mesh = HullMesh(),
+                Mesh = HullMesh(Player.Profile.Shape),
                 MaterialOverride = _material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
             Visible = false;
+        }
+
+        public void SetShape(CarShape shape)
+        {
+            _hull.Mesh = HullMesh(shape);
         }
 
         /// <summary>Show the car here. Call every physics tick; the engine smooths it between
@@ -81,9 +87,9 @@ void fragment() {
         }
 
         /// <summary>The player's own hull as one mesh. The glowing lines and panels come first and are marked in the colour's alpha.</summary>
-        private static ArrayMesh HullMesh()
+        private static ArrayMesh HullMesh(CarShape shape)
         {
-            var model = new CraftModel();
+            var model = new CraftModel(shape);
             var hull = (ArrayMesh)model.GetNode<MeshInstance3D>("Hull").Mesh;
             var points = new List<Vector3>();
             var normals = new List<Vector3>();

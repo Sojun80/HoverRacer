@@ -13,6 +13,11 @@ namespace HoverRacer
     {
         public HoverCraft Craft { get; set; }
 
+        // The player's own body is drawn on this layer, which only the mirror leaves out:
+        // some cars have wings or engines tall enough to get in its way.
+        private const uint OwnCarLayer = 1u << 18;
+        private Node3D _hidden;
+
         private SubViewport _viewport;
         private Camera3D _camera;
         private TextureRect _image;
@@ -31,7 +36,7 @@ namespace HoverRacer
             };
             AddChild(_viewport);
             // Wide and short like a real mirror: the field of view is set across the width.
-            _camera = new Camera3D { Fov = 70.0f, KeepAspect = Camera3D.KeepAspectEnum.Width, Near = 0.3f, Far = 900.0f, Current = true, CullMask = 0xFFFFF & ~DetailKit.SmallLayer };
+            _camera = new Camera3D { Fov = 70.0f, KeepAspect = Camera3D.KeepAspectEnum.Width, Near = 0.3f, Far = 900.0f, Current = true, CullMask = 0xFFFFF & ~DetailKit.SmallLayer & ~OwnCarLayer };
             _camera.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
             _viewport.AddChild(_camera);
 
@@ -78,6 +83,15 @@ namespace HoverRacer
             if (!Visible || Craft == null)
             {
                 return;
+            }
+
+            if (_hidden != Craft.Model)
+            {
+                _hidden = Craft.Model;
+                foreach (Node part in _hidden.GetChildren())
+                {
+                    if (part is MeshInstance3D mesh) mesh.Layers = OwnCarLayer;
+                }
             }
 
             Transform3D xf = Craft.GetGlobalTransformInterpolated();

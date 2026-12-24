@@ -21,7 +21,7 @@ namespace HoverRacer
         public CarControls Controls { get; set; } = new PlayerControls();
 
         /// <summary>Which car it is.</summary>
-        public CarProfile Profile { get; init; } = CarProfile.Current;
+        public CarProfile Profile { get; private set; } = CarProfile.Current;
 
         // Read by the HUD.
         public float SpeedKmh { get; private set; }
@@ -136,6 +136,7 @@ namespace HoverRacer
             float defaultGravity = (float)ProjectSettings.GetSetting("physics/3d/default_gravity", 9.8f);
             GravityScale = tuning.Gravity / defaultGravity;
             AngularDamp = tuning.AngularDamp;
+            Mass = tuning.Mass;
             foreach (RayCast3D ray in _rays)
             {
                 if (ray != null)
@@ -1052,12 +1053,31 @@ namespace HoverRacer
             _visual.Rotation = new Vector3(pitch, 0.0f, bank + lean);
         }
 
+        /// <summary>The car as drawn, leaning and hopping with the visual.</summary>
+        public Node3D Model => _model;
+
+        /// <summary>Make it this car, with its body and its handling (from CraftTuning.Load with the car's Id).</summary>
+        public void SetCar(CarProfile car, CraftTuning tuning)
+        {
+            bool newBody = car != Profile;
+            Profile = car;
+            if (newBody && _visual != null)
+            {
+                _visual.RemoveChild(_model);
+                _model.QueueFree();
+                _model = new CraftModel(car.Shape);
+                _visual.AddChild(_model);
+            }
+
+            ApplyTuning(tuning);
+        }
+
         private void BuildVisual()
         {
             _visual = new Node3D { Name = "Visual" };
             AddChild(_visual);
 
-            _model = new CraftModel();
+            _model = new CraftModel(Profile.Shape);
             _visual.AddChild(_model);
         }
 
