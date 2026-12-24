@@ -131,7 +131,7 @@ namespace HoverRacer
                 new MainMenu.TrackEntry(2, "FIGURE 8", "Jump over the crossing and a tight hairpin", 2),
                 new MainMenu.TrackEntry(3, "RIVIERA KEYS", "Harbor town, beach, bridge and an undersea route, 4.0 km", 4),
                 new MainMenu.TrackEntry(4, "MIDNIGHT SKYWAY", "City streets, rooftops and an alternate route, 4.2 km", 3),
-                new MainMenu.TrackEntry(5, "ICEFALL PASS", "Snow, slick ice and bobsled walls, with an ice cave route, 3.6 km", 5),
+                new MainMenu.TrackEntry(5, "ICEFALL PASS", "Snow, slick ice and bobsled walls, with an ice cave route, 3.9 km", 5),
             });
             _menu.Show(MainMenu.Screen.Title);
         }

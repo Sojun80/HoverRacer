@@ -24,7 +24,7 @@ changed and what you checked. The beta thread merges it into main and releases t
     tools/build.sh                  compile, quick start check, both zips in dist/
     tools/build.sh --check-only     compile and quick start check only
     tools/build.sh --laps "4"       add robot laps, only on maps whose geometry you changed
-                                    (1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys)
+                                    (1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys, 5 Icefall Pass)
 
 Only the beta thread runs `tools/build.sh --release`: it takes the next build number, tags
 `build-N`, pushes, and copies both zips to the shared folder. The number shows small in the

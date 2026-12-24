@@ -307,16 +307,23 @@ namespace HoverRacer
                 faces.Add(a); faces.Add(b); faces.Add(c);
             }
 
+            foreach (var (a, b, c) in CaveRims())
+            {
+                if (!keep((a + b + c) / 3.0f)) continue;
+                faces.Add(a); faces.Add(b); faces.Add(c);
+            }
+
             return faces;
         }
 
         private Vector3 Corner(int n) { Vector2 p = At(n); return new Vector3(p.X, _height[n], p.Y); }
 
         /// <summary>True for a piece of ground that would cut across the inside of the cave; the fronts at its mouths hide the hole.</summary>
-        private bool InCave(int a, int b, int c)
+        private bool InCave(int a, int b, int c) => InCave(Corner(a), Corner(b), Corner(c), 1.5f);
+
+        private bool InCave(Vector3 pa, Vector3 pb, Vector3 pc, float spare)
         {
             if (_path.Branch == null) return false;
-            Vector3 pa = Corner(a), pb = Corner(b), pc = Corner(c);
             float low = Mathf.Min(pa.Y, Mathf.Min(pb.Y, pc.Y)), high = Mathf.Max(pa.Y, Mathf.Max(pb.Y, pc.Y));
             TrackPath road = _path.Branch;
             for (int i = _path.Snowfields.CaveFrom - 4; i <= _path.Snowfields.CaveTo + 4; i += 2)
@@ -324,7 +331,7 @@ namespace HoverRacer
                 Vector3 r = road.Points[i];
                 if (high < r.Y - 0.9f || low > r.Y + CaveRoof + 1.0f) continue;
                 if (new Vector2(pa.X - r.X, pa.Z - r.Z).Length() > 40.0f) continue;
-                float room = road.HalfWidth(i) + 1.5f;
+                float room = road.HalfWidth(i) + spare;
                 foreach (Vector3 q in new[] { pa, pb, pc, (pa + pb) * 0.5f, (pb + pc) * 0.5f, (pc + pa) * 0.5f, (pa + pb + pc) / 3.0f })
                 {
                     if (new Vector2(q.X - r.X, q.Z - r.Z).Length() < room) return true;
@@ -334,10 +341,51 @@ namespace HoverRacer
             return false;
         }
 
+        /// <summary>The ground squares cut by the cave, in small pieces, so the hole is no wider than the cave itself.</summary>
+        private List<(Vector3, Vector3, Vector3)> CaveRims()
+        {
+            if (_rims != null) return _rims;
+            _rims = new List<(Vector3, Vector3, Vector3)>();
+            void Split(Vector3 a, Vector3 b, Vector3 c, int deep)
+            {
+                if (!InCave(a, b, c, 0.6f)) { _rims.Add((a, b, c)); return; }
+                if (deep == 0) return;
+                Vector3 ab = (a + b) * 0.5f, bc = (b + c) * 0.5f, ca = (c + a) * 0.5f;
+                Split(a, ab, ca, deep - 1); Split(ab, b, bc, deep - 1); Split(ca, bc, c, deep - 1); Split(ab, bc, ca, deep - 1);
+            }
+
+            for (int z = 0; z < _nz - 1; z++)
+            {
+                for (int x = 0; x < _nx - 1; x++)
+                {
+                    int a = z * _nx + x, b = a + 1, c = a + _nx, d = c + 1;
+                    if (InCave(a, b, c)) Split(Corner(a), Corner(b), Corner(c), 3);
+                    if (InCave(b, d, c)) Split(Corner(b), Corner(d), Corner(c), 3);
+                }
+            }
+
+            return _rims;
+        }
+
+        private List<(Vector3, Vector3, Vector3)> _rims;
+
         /// <summary>The land as meshes, in tiles so that off-screen parts cost nothing.</summary>
         public void AddTo(Node3D parent, Material snow)
         {
             const int tile = 28;
+            SurfaceTool rims = CoastKit.Begin();
+            foreach (var (a, b, c) in CaveRims())
+            {
+                Vector3 up = (b - a).Cross(c - a).Normalized();
+                foreach (Vector3 q in new[] { a, b, c })
+                {
+                    rims.SetNormal(up.Y < 0.0f ? -up : up);
+                    rims.SetColor(Colors.Black);
+                    rims.AddVertex(q);
+                }
+            }
+
+            CoastKit.Show(parent, "CaveRims", rims, snow);
             for (int tz = 0; tz < _nz - 1; tz += tile)
             {
                 for (int tx = 0; tx < _nx - 1; tx += tile)

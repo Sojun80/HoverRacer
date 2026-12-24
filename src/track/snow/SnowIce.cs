@@ -197,6 +197,7 @@ namespace HoverRacer
 
             // Snow over the first stretch of the cave, from the top of the front back to the hill.
             SurfaceTool cover = CoastKit.Begin();
+            var solid = new List<Vector3>(); // it can be driven on, like the ground round it
             Vector3 Back(int k, int ring)
             {
                 int at = i - (int)way * ring * 5;
@@ -205,7 +206,7 @@ namespace HoverRacer
                 return path.Points[at] + CoastKit.Flat(path.Rights[at]) * x + Vector3.Up * (up + centre.Y - path.Points[at].Y + Lump(k + ring * 2.0f, 1.0f) * (ring == 0 ? 0.0f : 0.8f)) - (ring == 0 ? along * 2.0f : Vector3.Zero);
             }
 
-            for (int ring = 0; ring < 4; ring++)
+            for (int ring = 0; ring < 7; ring++)
             {
                 for (int k = 0; k < n; k++)
                 {
@@ -215,11 +216,13 @@ namespace HoverRacer
                         cover.SetNormal(up.Y < 0.0f ? -up : up);
                         cover.SetColor(Colors.Black);
                         cover.AddVertex(Back(m, r));
+                        solid.Add(Back(m, r));
                     }
                 }
             }
 
             CoastKit.Show(snow, "CaveCover", cover, _ground);
+            AddBody(snow, "CaveCoverGround", solid, TrackBuilder.RoadLayer, TrackBuilder.OffRoadGroup, 0.15f);
         }
 
         private static bool NearRoad(TrackPath road, Vector3 p)

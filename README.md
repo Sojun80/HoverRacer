@@ -31,7 +31,7 @@ JetBrains Rider, or Visual Studio 2026 all work (Visual Studio 2022 stops at
 ## Main menu
 
 The game opens on the main menu. **Time trial** leads to the track list:
-1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, easiest first. Single race, Hero mode and Two
+1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass. Single race, Hero mode and Two
 player are grayed out for now. Under **Developer**, **Test space** is the open
 floor with pillars and turn poles. Move with the arrow keys, D-pad or left
 stick; pick with Enter, Space or A; go back with Esc or B; the mouse works
@@ -124,12 +124,28 @@ backward over the start line or a checkpoint never counts. Not in the test space
 | Top speed back to craft.cfg | 0 | D-pad left |
 | Restart (on a track: back to the start line) | R | Back / View |
 | Pause menu (resume, restart, choose track, main menu) | Esc or P | Start / Menu |
-| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway (same numbers as the menu) | 1 / 2 / 3 / 4, or Tab to cycle | Y to cycle |
+| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass (same numbers as the menu) | 1 / 2 / 3 / 4 / 5, or Tab to cycle | Y to cycle |
 | Quick switch: test space | ` (the key left of 1) | |
 | Reload tuning | T | |
 | Rear-view mirror on / off | M | |
 | Switch the car's engine sound | E | D-pad right |
 | Hide help | H | |
+
+## Icefall Pass: ice and bobsled runs
+
+Slick ice (`AddIce` in `TrackDefinitions.IcefallPass.cs`) works like the puddles and drifted sand
+on Riviera Keys: the pads hold less there. An ice run is a stretch of track with a flat icy floor
+and walls that curl up at a constant radius. In a track's definition, `.Tube(s, floor, left, right)`
+sets the floor's half width and how far each wall curls in degrees, `s` metres into the track; the
+shape blends between those lines, and 0 degrees both sides is ordinary road.
+
+- The faster the car takes a bend, the higher it rides up the outside wall. Slow down and it
+  comes back to the floor. Steering in keeps it lower, which is the shorter line.
+- Keep the outside wall past 90 degrees (110 or so) until about 25 m after the bend, or a fast car
+  goes over the top. Gravity stays straight down: a run doesn't hold a car upside down.
+- The numbers are `ice_*` and `run_*` under `[surface]` and `run_tilt` under `[camera]`.
+- The code: `src/track/TrackTube.cs` (shape), `src/track/IceRun.cs` (what the car touches),
+  `src/vehicle/HoverCraft.Ice.cs` (how the car drives on it), `src/track/snow/` (how it looks).
 
 ## Tuning while it runs
 

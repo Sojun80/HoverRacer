@@ -84,17 +84,19 @@ namespace HoverRacer
                 .Tube(m.Bend2End + 4.0f, 4.0f, both, high)
                 .Tube(m.Bend3 + 8.0f, 4.0f, high, both)
                 .Tube(m.Bend3 + 40.0f, 4.0f, high, low)
-                .Tube(m.ChuteEnd + 25.0f, 4.0f, high, low)
-                .Tube(m.ChuteEnd + 75.0f, 6.0f, 80.0f, 40.0f)
-                .Tube(m.ChuteEnd + 112.0f, 12.0f, 0.0f, 0.0f);
+                .Tube(m.ChuteEnd + 40.0f, 4.0f, high, low)
+                .Tube(m.ChuteEnd + 80.0f, 4.0f, 88.0f, 40.0f)
+                .Tube(m.ChuteEnd + 106.0f, 5.0f, 45.0f, 40.0f)
+                .Tube(m.ChuteEnd + 130.0f, 12.0f, 0.0f, 0.0f);
 
             // The Bowl: one wall, all the way round the outside.
             b.Tube(m.Bowl - 62.0f, 11.0f, 0.0f, 0.0f)
                 .Tube(m.Bowl - 14.0f, 6.0f, 65.0f, 12.0f)
                 .Tube(m.Bowl + 22.0f, 5.5f, high, 12.0f)
-                .Tube(m.BowlEnd + 25.0f, 5.5f, high, 12.0f)
-                .Tube(m.BowlEnd + 80.0f, 9.0f, 70.0f, 8.0f)
-                .Tube(m.BowlEnd + 122.0f, 13.0f, 0.0f, 0.0f);
+                .Tube(m.BowlEnd + 40.0f, 5.5f, high, 12.0f)
+                .Tube(m.BowlEnd + 80.0f, 5.5f, 82.0f, 10.0f)
+                .Tube(m.BowlEnd + 124.0f, 5.5f, 45.0f, 30.0f)
+                .Tube(m.End - 12.0f, 13.0f, 0.0f, 0.0f);
 
             b.Ledge(lip, landing, 190.0f, m.Hairpin2End + 6.0f, 130);
 
@@ -176,8 +178,10 @@ namespace HoverRacer
                 .Tube(a[4], 3.5f, both, high)
                 .Tube(a[5] + 6.0f, 3.5f, high, both)
                 .Tube(a[6] + 6.0f, 3.5f, high, low)
-                .Tube(a[6] + 40.0f, 4.5f, 75.0f, 12.0f)
-                .Tube(a[6] + 78.0f, width * 0.5f, 0.0f, 0.0f);
+                .Tube(a[6] + 26.0f, 3.5f, high, 25.0f)
+                .Tube(a[6] + 52.0f, 3.5f, 85.0f, 20.0f)
+                .Tube(a[7] - 32.0f, 3.5f, 40.0f, 20.0f)
+                .Tube(a[7] - 4.0f, width * 0.5f, 0.0f, 0.0f);
             TrackPath cave = branch.Build("The Glacier Cave", width, 0.0f, 1);
             cave.Snow = true;
             path.AttachBranch(cave);
