@@ -15,6 +15,7 @@ namespace HoverRacer
         private Vector3 _lastTargetPosition;
         private Vector3 _direction = Vector3.Forward;
         private bool _hasPosition;
+        private float _boostView; // 0 to 1, how far the view has widened for the energy boost
 
         public override void _Ready()
         {
@@ -32,7 +33,10 @@ namespace HoverRacer
             }
 
             CraftTuning t = Target.Tuning;
-            Fov = t.CameraFov;
+            // The view widens fast as the energy boost comes on and settles back slower.
+            bool boosting = Target.Energy.Boosting;
+            _boostView = Mathf.Lerp(_boostView, boosting ? 1.0f : 0.0f, 1.0f - Mathf.Exp(-(boosting ? 7.0f : 3.0f) * (float)delta));
+            Fov = Mathf.Min(t.CameraFov + t.Energy.FovKick * _boostView, 130.0f);
 
             Transform3D craft = Target.GetGlobalTransformInterpolated();
             Vector3 nose = Flatten(-craft.Basis.Z, Vector3.Forward);

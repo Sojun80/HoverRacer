@@ -1,0 +1,64 @@
+using Godot; using HoverRacer; using System; using System.Reflection;
+// Energy boost rules, in the test space: godot --headless --path . --fixed-fps 120 res://NRG.tscn
+public partial class Nrg : Node3D
+{
+    Main _m; HoverCraft _c; double _t; int _step; double _mark; float _a, _b; int _bad;
+    public override void _Ready() { ProcessMode = ProcessModeEnum.Always; ProcessPhysicsPriority = -10; _m = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); GetTree().Paused = false; _m.SetMode(0); _c = _m.GetNode<HoverCraft>("HoverCraft"); }
+    void Say(bool ok, string s) { if (!ok) _bad++; GD.Print($"{(ok ? "ok  " : "FAIL")} {s}"); }
+    void Next() { _step++; _mark = _t; }
+    static void Hold(string a, bool on) { if (on) Input.ActionPress(a); else Input.ActionRelease(a); }
+    void Empty() { typeof(EnergyTank).GetProperty("Level").SetValue(_c.Energy, 0.05f); }
+    // A clear runway: start each run back in the middle, pointing down it.
+    void Run(float kmh) { _c.RequestTeleport(new Transform3D(Basis.Identity, new Vector3(0, 1.3f, 1500))); _v = kmh; _set = 3; }
+    float _v; int _set;
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d; double s = _t - _mark; float L = _c.Energy.Level, k = _c.SpeedKmh;
+        if (_set > 0 && --_set == 0) _c.LinearVelocity = new Vector3(0, 0, -_v / 3.6f);
+        switch (_step)
+        {
+            case 0: if (s > 0.5) { Buttons(); Say(L == 1, $"starts full ({L:0.00})"); Hold(InputSetup.Throttle, true); Run(270); Next(); } break;
+            case 1: if (s > 1.5) { _a = k; Hold(InputSetup.Boost, true); Next(); } break;
+            case 2:
+                if (s > 1.0 && _b == 0) _b = k;
+                if (!_c.Energy.Boosting && s > 0.1) { Say(Math.Abs(s - 4) < 0.1, $"full bar lasts {s:0.00} s"); GD.Print($"     {_a:0} km/h before, {_b:0} after 1 s, {k:0} at the end"); Next(); } break;
+            case 3: if (s > 6) { Say(!_c.Energy.Boosting && L > 0.13f && L < 0.17f, $"held on empty: stays off, refilled to {L:0.00} in 6 s"); Hold(InputSetup.Boost, false); Next(); } break;
+            case 4: if (s > 0.1) { Hold(InputSetup.Boost, true); Next(); } break;
+            case 5: if (s > 0.1) { Say(_c.Energy.Boosting, "let go and press again: boosts"); Hold(InputSetup.Boost, false); Empty(); Next(); } break;
+            case 6: if (s > 0.1) { _a = _c.Energy.Refusals; Hold(InputSetup.Boost, true); Next(); } break;
+            case 7: if (s > 0.2) { Say(!_c.Energy.Boosting && _c.Energy.Refusals == _a + 1, "nearly empty: refused once"); Hold(InputSetup.Boost, false); _c.Energy.Earn(1); Run(200); Next(); } break;
+            case 8: if (s > 0.3) { Hold(InputSetup.Boost, true); Hold(InputSetup.Brake, true); Next(); } break;
+            case 9: if (s > 0.2) { Say(!_c.Energy.Boosting && L > 0.99f, "braking: no boost, nothing spent"); Hold(InputSetup.Brake, false); Hold(InputSetup.Boost, false); Next(); } break;
+            case 10: if (s > 0.1) { _c.LinearVelocity += Vector3.Up * 12; Hold(InputSetup.Boost, true); _a = -1; Next(); } break;
+            case 11: if (_c.GroundedRays == 0 && _a < 0) _a = L; if (_a >= 0 && s > 0.5 && _b != -1) { _b = -1; Say(_c.GroundedRays == 0 && _c.Energy.Boosting && Math.Abs(L - _a) < 0.001f, $"in the air: lit, nothing spent ({_a:0.00} to {L:0.00})"); Hold(InputSetup.Boost, false); Next(); } break;
+            case 12: if (s > 1.5) { Hold(InputSetup.Boost, true); GetTree().Paused = true; Next(); } break;
+            case 13: if (s > 0.2) { GetTree().Paused = false; Next(); } break;
+            case 14: if (s > 0.2) { Say(!_c.Energy.Boosting, "button still down from the pause menu: ignored"); Hold(InputSetup.Boost, false); Empty(); _c.RequestTeleport(new Transform3D(Basis.Identity, new Vector3(0, 1.3f, 1500))); Next(); } break;
+            case 15: if (s > 0.2) { Say(L < 0.07f, $"put back after a fall: energy kept ({L:0.00})"); _m.RestartRun(); Next(); } break;
+            case 16: if (s > 0.2) { Say(L == 1, $"restart: full again ({L:0.00})"); Slide(0.9f); Next(); } break;
+            case 17: if (Slid(s)) Next(); break;
+            case 18: if (s > 0.2) { Slide(2.2f); Next(); } break;
+            case 19: if (Slid(s)) Next(); break;
+            case 20: GD.Print(_bad == 0 ? "NRG all good" : $"NRG {_bad} FAILED"); GetTree().Quit(); _step++; break;
+        }
+    }
+    void Buttons()
+    {
+        bool Is(InputEvent e, string a) => InputMap.EventIsAction(e, a);
+        InputEventKey K(Key k, bool ctrl) => new InputEventKey { PhysicalKeycode = k, Keycode = k, Pressed = true, CtrlPressed = ctrl };
+        Say(Is(K(Key.Ctrl, true), InputSetup.Boost) && Is(K(Key.Enter, false), InputSetup.Boost) && Is(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true }, InputSetup.Boost), "Ctrl, Enter and A boost");
+        Say(Is(K(Key.W, true), InputSetup.Throttle) && Is(K(Key.A, true), InputSetup.SteerLeft) && Is(K(Key.Right, true), InputSetup.SteerRight) && Is(K(Key.Space, true), InputSetup.Drift) && Is(K(Key.Shift, true), InputSetup.Drift), "with Ctrl down, throttle, steering and drift keys still work");
+    }
+    float _slideTime; bool _paid;
+    void Slide(float time) { _slideTime = time; _paid = false; Hold(InputSetup.Throttle, true); Run(180); }
+    bool Slid(double s)
+    {
+        if (s < 0.3) { Empty(); return false; }
+        if (_c.Energy.Level < 0.05f) return false;
+        Hold(InputSetup.SteerLeft, s < 0.3 + _slideTime); Hold(InputSetup.Drift, s < 0.3 + _slideTime);
+        if (_c.IsDrifting) { _a = _c.Energy.Level; _b = _c.BoostChargeLevel; }
+        if (_c.IsDriftBoosting && !_paid) { _paid = true; float got = _c.Energy.Level - _a, want = _b == 2 ? 0.25f : 0.10f; Say(Math.Abs(got - want) < 0.01f, $"slide level {_b:0} paid {got:0.00}"); }
+        if (s < 0.3 + _slideTime + 0.5) return false;
+        if (!_paid) Say(false, "slide paid nothing"); return true;
+    }
+}

@@ -10,6 +10,7 @@ namespace HoverRacer
             "S / Down / LT  brake, then reverse\n" +
             "A D / Left Right / left stick  steer\n" +
             "Space / Shift / LB RB  hold to drift\n" +
+            "Ctrl / Enter / A  hold to boost (uses energy)\n" +
             "R / Back  restart (track: back to the start line)\n" +
             "1 2 3 4 / Tab / Y  quick switch: oval, figure 8, Riviera Keys, Midnight Skyway  (`  test space)\n" +
             "T  reload tuning (it also reloads on save)\n" +
@@ -55,7 +56,7 @@ namespace HoverRacer
             _map.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
             _map.OffsetLeft = 24.0f; _map.OffsetRight = 264.0f; _map.OffsetTop = -100.0f; _map.OffsetBottom = 140.0f;
             AddChild(_map);
-            _energy = new EnergyBar { Name = "Energy", MouseFilter = Control.MouseFilterEnum.Ignore };
+            _energy = new EnergyBar { Name = "Energy", Craft = Craft, MouseFilter = Control.MouseFilterEnum.Ignore };
             _energy.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
             _energy.OffsetLeft = 24.0f; _energy.OffsetRight = 264.0f; _energy.OffsetTop = 148.0f; _energy.OffsetBottom = 182.0f;
             AddChild(_energy);

@@ -8,7 +8,7 @@ namespace HoverRacer
     /// Colour zones along each one let you read the range at a glance. On the
     /// speed gauge, pink marks the momentum built above your normal top speed
     /// and a white tick marks your current top speed. On the power gauge,
-    /// orange past 100% is a drift boost firing, and the charge level of a drift
+    /// orange past 100% is a boost firing, and the charge level of a drift
     /// shows in the jets' colours (orange, then pink). Size and see-through
     /// amount come from [hud] in craft.cfg.
     /// </summary>

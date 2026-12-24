@@ -13,6 +13,7 @@ namespace HoverRacer
         public const string SteerLeft = "steer_left";
         public const string SteerRight = "steer_right";
         public const string Drift = "drift";
+        public const string Boost = "boost";
         public const string Restart = "restart";
         public const string ReloadTuning = "reload_tuning";
         public const string ToggleHelp = "toggle_help";
@@ -69,6 +70,8 @@ namespace HoverRacer
             AddAction(SteerLeft, 0.15f, Key(Godot.Key.A), Key(Godot.Key.Left), Axis(JoyAxis.LeftX, -1.0f));
             AddAction(SteerRight, 0.15f, Key(Godot.Key.D), Key(Godot.Key.Right), Axis(JoyAxis.LeftX, 1.0f));
             AddAction(Drift, 0.5f, Key(Godot.Key.Space), Key(Godot.Key.Shift), Button(JoyButton.RightShoulder), Button(JoyButton.LeftShoulder));
+            // Ctrl sits by Shift and Space for one hand, Enter is for the other; A is under the free thumb.
+            AddAction(Boost, 0.5f, Key(Godot.Key.Ctrl), Key(Godot.Key.Enter), Button(JoyButton.A));
             AddAction(Restart, 0.5f, Key(Godot.Key.R), Button(JoyButton.Back));
             AddAction(ReloadTuning, 0.5f, Key(Godot.Key.T));
             AddAction(ToggleHelp, 0.5f, Key(Godot.Key.H));

@@ -42,6 +42,7 @@ CONTROLS
   Brake / reverse .... S, Down arrow, or left trigger
   Steer .............. A D, Left Right, or left stick
   Drift .............. hold Space or Shift, or LB / RB, while steering
+  Boost .............. hold Ctrl or Enter, or A (uses energy)
   Restart ............ R, or Back/View (on a track: back to the start line)
   Top speed +/- 10 ... = and - keys, or D-pad up / down
   Top speed normal ... 0 key, or D-pad left (changes last until you quit)
@@ -56,7 +57,7 @@ Mirror across the top (M turns it off). See-through gauges either side
 of the car: speed on the left (blue, green, yellow, then pink above
 your normal top speed), engine power on the right (orange past 100% in a
 boost; a band inside shows the drift charge). Minimap and energy bar at
-the middle of the left edge (energy isn't used yet).
+the middle of the left edge.
 If the frame rate drops on a slower PC, turn the mirror off or lower
 [hud] mirror_resolution in craft.cfg.
 
@@ -72,6 +73,14 @@ jet circles turn orange (small boost); keep it going about 1.8 s and they
 turn pink (big boost). Swapping sides starts the charge again. On the
 throttle a slide keeps your speed but can't add to it; the reward is the
 boost when you let go.
+
+ENERGY BOOST
+Hold Ctrl or Enter (A on a controller) to spend energy on speed: up to
+45 km/h past your top speed, and about 4 seconds from a full bar. The bar
+refills by itself in about 40 seconds, and slides fill it faster: a small
+drift boost gives back a tenth, a big one a quarter. You start full. With
+the bar almost empty (under the small mark) it won't start. Nothing is
+spent in the air. Settings: [energy] in craft.cfg.
 
 THE TRACKS
 Oval: about 970 m, two straights and two banked left turns.
@@ -124,6 +133,7 @@ TUNING (craft.cfg next to the .exe, saves apply live)
   More or less slide ............. [steering] grip, [drift] grip
   Drift boost strength ........... [boost] push_1, push_2, time_1, time_2
   Drift boost charge times ....... [boost] charge_time_1, charge_time_2
+  Energy boost and refill ........ [energy] boost_time, push, refill_time, slide_gain_1, slide_gain_2
   Slide speed loss on throttle ... [steering] slide_speed_loss
   Size of the drift pop .......... [drift] hop, bump_height
   Momentum climb and ceiling ..... [momentum] climb_rate, max_extra

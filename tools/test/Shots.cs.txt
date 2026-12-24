@@ -1,5 +1,5 @@
 using Godot; using HoverRacer; using System; using System.Reflection;
-// Pictures at chosen samples (args: mode index:side:speed ...). Side is metres right of the centre line.
+// Pictures at chosen samples (args: mode index:side:speed ...). Side is metres right of the centre line. BOOST=1 holds the energy boost.
 public partial class Shots : Node3D
 {
     Main _m; HoverCraft _c; TrackPath _p; string[] _a; int _k = 1, _wait = -1; double _t;
@@ -25,7 +25,7 @@ public partial class Shots : Node3D
         }
         if (_wait == 0 && _t > 0.05) {
             _c.LinearVelocity = _pendingV; _wait = 1; _t = 0; }
-        if (_wait == 1) { var s4p = _a[_k].Split(':'); double s4 = s4p.Length > 3 ? double.Parse(s4p[3]) : 1.0; Input.ActionPress(InputSetup.Throttle); if (Mathf.Abs(_t % 0.5) < 0.009) GD.Print($"  t{_t:0.0} {_c.SpeedKmh:0} km/h {_c.SurfaceName}"); if (_t > s4) { GetViewport().GetTexture()?.GetImage()?.SavePng($"/tmp/frames_out/off_{_a[_k].Replace(':', '_')}.png"); var info = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); var dc = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); GD.Print($"SHOT {_a[_k]} detail {SceneryDetail.Level:0.00} tris {info / 1000}k draws {dc} {_c.SpeedKmh:0} km/h surface '{_c.SurfaceName}' off {_c.OffRoadShare:0.00} water {_c.WaterShare:0.00} sand {_c.SandShare:0.00}"); _k++; _wait = -1; } }
+        if (_wait == 1) { var s4p = _a[_k].Split(':'); double s4 = s4p.Length > 3 ? double.Parse(s4p[3]) : 1.0; Input.ActionPress(InputSetup.Throttle); if (OS.GetEnvironment("BOOST") != "") Input.ActionPress(InputSetup.Boost); if (Mathf.Abs(_t % 0.5) < 0.009) GD.Print($"  t{_t:0.0} {_c.SpeedKmh:0} km/h {_c.SurfaceName}"); if (_t > s4) { GetViewport().GetTexture()?.GetImage()?.SavePng($"/tmp/frames_out/off_{_a[_k].Replace(':', '_')}.png"); var info = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); var dc = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); GD.Print($"SHOT {_a[_k]} detail {SceneryDetail.Level:0.00} tris {info / 1000}k draws {dc} {_c.SpeedKmh:0} km/h surface '{_c.SurfaceName}' off {_c.OffRoadShare:0.00} water {_c.WaterShare:0.00} sand {_c.SandShare:0.00}"); _k++; _wait = -1; } }
     }
     Vector3 _pendingV; int _ci;
 }
