@@ -48,7 +48,7 @@ flut = np.clip(ring_noise(N, lambda f: band(f, 5, 40), 6), -2, 2)
 crk = ring_noise(N, lambda f: band(f, 400, 5000), 7) * np.maximum(0, ring_noise(N, lambda f: band(f, 8, 60), 8)) ** 2
 turbine = lambda a: tw + 0.7 * buzz / rms(buzz) * rms(tw) * 0.5 + a * air * rms(tw)
 thrust = lambda flutter, crackle, hiss: tame(roar, hiss, 1100) * (1 + flutter * flut) + crackle * crk
-# The first version was turbine(0.16) and thrust(0.22, 0.16, 0): Sojun liked it but heard a rasp, "like a radio not
+# The first version was turbine(0.16) and thrust(0.22, 0.16, 0): it was liked, but had a rasp, "like a radio not
 # tuned in". classic is that engine with the hiss, flutter and crackle turned down; classic_soft goes a step further.
 for name, a, flutter, crackle, hiss in (('classic', 0.07, 0.09, 0.04, -9), ('classic_soft', 0.03, 0.05, 0.015, -16)):
     as_loud(f'engine_{name}_turbine', turbine(a), turbine(0.16)); as_loud(f'engine_{name}_thrust', thrust(flutter, crackle, hiss), thrust(0.22, 0.16, 0))

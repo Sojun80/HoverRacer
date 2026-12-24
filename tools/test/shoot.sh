@@ -1,7 +1,7 @@
 #!/bin/bash
 # shoot.sh projectdir outdir mode spec...   one process per picture, Forward+ on software Vulkan, 4 at a time
 P=$1; O=$2; M=$3; shift 3
-G=/opt/godot-editor/Godot_v4.8-stable_mono_linux_x86_64/Godot_v4.8-stable_mono_linux.x86_64
+G=${GODOT:-/opt/godot-editor/Godot_v4.8-stable_mono_linux_x86_64/Godot_v4.8-stable_mono_linux.x86_64}
 mkdir -p $O
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json
 for spec in "$@"; do
