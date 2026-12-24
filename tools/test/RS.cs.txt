@@ -1,0 +1,28 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// A race with sound, one car driven as if by a player. -- mode=5 cars=8 secs=80 rec=name (stems per bus) offat=sample offlen=samples offsteer=1 me=heavy|light|car_1 level=1
+public partial class RS : Node
+{
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v) : d;
+    Main _m; Race _r; double _t; readonly Dictionary<string, AudioEffectRecord> _rec = new(); System.Text.StringBuilder _log = new(); bool _done; GameAudio _ga; double _cost; int _n;
+    object Au(string n) => typeof(GameAudio).GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_ga);
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
+        if (A.ContainsKey("nohelp")) _m.GetNode<Hud>("Hud").ToggleHelp(); _ga = _m.GetNode<GameAudio>("Audio");
+        int n = (int)F("cars", 8), at = (int)F("spot", n - 1); var grid = new List<Entrant>(); string[] names = { "Ada", "Bo", "Cleo", "Dev", "Eli", "Fay", "Gus", "You" };
+        for (int i = 0; i < n; i++) grid.Add(new Entrant(i == at ? "You" : names[i], i == at ? Driver.Player : Driver.Computer, i, i == at ? S("me", "car_1") : CarProfile.All[(i + 1) % 3].Id));
+        _r = _m.StartRace(new RaceSetup((int)F("mode", 5), (int)F("laps", 4), grid) { Level = (AiLevel)(int)F("level", 1) });
+        _r.Player.Craft.Controls = new Me(new ComputerDriver(_r, _r.Player), this);
+        if (A.ContainsKey("rec")) foreach (var b in new[] { "Music", "Car", "Rivals", "Master" }) { var e = new AudioEffectRecord(); int i = AudioServer.GetBusIndex(b); AudioServer.AddBusEffect(i, e); e.SetRecordingActive(true); _rec[b] = e; }
+    }
+    public float Off; int Ix => _r.Player.Laps.OnAlternateRoute ? -1 : _r.Player.Laps.Index;
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d; if (_done) return; var c = _r.Player.Craft; int a = (int)F("offat", -100); Off = Ix >= a && Ix < a + F("offlen", 20) ? F("offsteer", 1) : 0;
+        var rl = (RivalCars)Au("_rivals"); float near = _r.Racers.Where(q => q != _r.Player).Select(q => q.Craft.GlobalPosition.DistanceTo(c.GlobalPosition)).DefaultIfEmpty(999).Min();
+        _log.AppendLine(FormattableString.Invariant($"{_t:0.000},{Ix},{c.SpeedKmh:0.0},{c.Controls.Throttle:0.00},{c.SlipAngleDeg:0.0},{c.IceShare:0.00},{c.RunShare:0.00},{c.OffRoadShare:0.00},{c.GroundedRays},{near:0.0},{_r.Player.Place},{(c.IsBoosting ? 1 : 0)}"));
+        if (_t > F("secs", 80) || (F("end", -1) >= 0 && _t > 20 && Ix >= F("end", -1) && Ix < F("end", -1) + 20)) { _done = true; foreach (var e in _rec) { e.Value.SetRecordingActive(false); e.Value.GetRecording()?.SaveToWav($"/tmp/rs_{S("rec", "r")}_{e.Key}.wav"); } System.IO.File.WriteAllText($"/tmp/rs_{S("rec", S("log", "r"))}.csv", _log.ToString()); GD.Print($"DONE {_t:0.0}s place {_r.Player.Place} fps {Engine.GetFramesPerSecond()}"); GameAudio.QuitGame(GetTree()); }
+    }
+    class Me : CarControls { readonly CarControls _d; readonly RS _o; public Me(CarControls d, RS o) { _d = d; _o = o; } public override void Update(HoverCraft c, double dt) { _d.Update(c, dt); Throttle = _d.Throttle; Brake = _d.Brake; Drift = _d.Drift; Boost = _d.Boost; Steer = _d.Steer; if (_o.Off != 0) { Steer = _o.Off; Throttle = 1; Brake = 0; Drift = false; } } }
+}

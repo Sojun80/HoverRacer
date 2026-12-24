@@ -392,10 +392,17 @@ and are saved between runs.
 - **The rest:** wind, side jets, brakes, wall knocks by how hard you hit, scraping,
   landings, water, sand, rough ground, start lights, laps, best laps, wrong way
   and being put back on the road.
+- **Icefall Pass:** sheets of ice ring, and sing as you run on to them; sideways there the
+  car carves like a skate instead of tearing the air. The ice runs rumble and echo, more
+  the higher up the wall you are. Deep snow takes you with a whump, then crunches.
+- **Other cars:** in a race you hear their engines from where they are, a little higher
+  coming at you than going away. All together they are never louder than one car beside you.
 - **Music:** Riviera Keys is sunny and quick (D major, 132 beats a minute, steel pan
-  and electric piano). Midnight Skyway is dark drum and bass (D minor, 174). The oval,
+  and electric piano). Midnight Skyway is dark drum and bass (D minor, 174). Icefall Pass is
+  fast and cold (B minor, 150, ice bells and a far-off choir). The oval,
   figure 8 and test space share a bouncy electro piece (138), and the menu has a calm
-  one (96). All four use the same short tune. The big moment lands on GO, music carries
+  one (96). Their tunes share one
+  rhythm. The big moment lands on GO, music carries
   on through a restart, and it sits back, muffled, while paused.
 
 `[sound]` in craft.cfg sets how loud each kind of sound is against the rest, and

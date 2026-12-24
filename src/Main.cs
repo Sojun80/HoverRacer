@@ -262,6 +262,7 @@ namespace HoverRacer
                 start = _track.SpawnTransform(-6);
             }
 
+            _audio.Snow = _track != null && _track.Snow;
             SetLight(_track != null && _track.NightCity, _track != null && _track.Coast, _track != null && _track.Snow);
             _hud.SetTrack(_track);
             _craft.SetStartTransform(start);

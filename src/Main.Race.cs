@@ -1,4 +1,5 @@
 using Godot;
+using System.Linq;
 
 namespace HoverRacer
 {
@@ -24,6 +25,7 @@ namespace HoverRacer
             _hud.ApplyTuning(_craft.Tuning); // it may be another car than the one picked in the menu
             _audio.SetEngine(_craft.Profile.Engine.Voice);
             AddChild(_race);
+            _audio.SetRivals(_race.Racers.Where(r => r != _race.Player).Select(r => r.Craft).ToList());
             _race.PlayerPutBack += why =>
             {
                 _audio.PutBack(why.StartsWith("Splash"));
@@ -59,6 +61,7 @@ namespace HoverRacer
                 return;
             }
 
+            _audio.SetRivals(null);
             _race.QueueFree();
             _race = null;
             CarPaint.Apply(_craft, 0);

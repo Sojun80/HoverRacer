@@ -7,7 +7,8 @@ namespace HoverRacer
     /// <summary>
     /// All the game's sound. It watches the craft, the lap timer, the countdown and the
     /// menu and plays to match, so none of them need to know about sound. Buses:
-    /// Master (with a limiter, so nothing can clip) > Music, and Effects > Car.
+    /// Master (with a limiter, so nothing can clip) > Music, and Effects > Car and Rivals
+    /// (the other cars in a race, see RivalCars).
     /// The car's loops run all the time and only their level and pitch move, so nothing
     /// clicks on or off. Balance is in [sound] in craft.cfg, volumes are in the menus.
     /// The sounds and music are made by the scripts in tools/sound (nothing sampled).
@@ -18,11 +19,14 @@ namespace HoverRacer
         private const string MusicFolder = "res://audio/music/";
         private const int LoopPad = 64;              // samples of run-up and run-on in every loop's file
         private const float CarTrimDb = -5.0f;       // the whole car against everything else
+        private const float RivalsTrimDb = -6.5f;    // one other car right alongside, on the same scale
         private const float PausedMusicDb = -7.0f;
         private const float PausedMusicCutoff = 900.0f;
 
         public HoverCraft Craft { get; set; }
         public MainMenu Menu { get; set; }
+        /// <summary>The ground off this track's road is deep snow.</summary>
+        public bool Snow { get; set; }
 
         private static GameAudio _current;
         private bool _quitting; // set by QuitGame: no new sound starts after that
@@ -40,15 +44,18 @@ namespace HoverRacer
         private readonly List<Loop> _loops = new List<Loop>();
         private readonly Loop[] _engine = new Loop[4];
         private EngineVoice _voice;
-        private Loop _wind, _slide, _jets, _charge1, _charge2, _brake, _scrape, _water, _sand, _ground;
+        private Loop _wind, _slide, _jets, _charge1, _charge2, _brake, _scrape, _water, _sand, _ground, _snow, _ice, _iceSlide, _tube;
         private readonly Dictionary<string, AudioStreamPlayer> _shots = new Dictionary<string, AudioStreamPlayer>();
         private readonly Dictionary<string, ulong> _lastPlayed = new Dictionary<string, ulong>();
         private readonly RandomNumberGenerator _random = new RandomNumberGenerator();
 
         // [sound] in craft.cfg, 1 = as made.
-        private float _engineLevel = 1, _windLevel = 1, _slideLevel = 1, _chargeLevel = 1, _boostLevel = 1, _brakeLevel = 1, _hitLevel = 1, _surfaceLevel = 1, _raceLevel = 1;
+        private float _engineLevel = 1, _windLevel = 1, _slideLevel = 1, _chargeLevel = 1, _boostLevel = 1, _brakeLevel = 1, _hitLevel = 1, _surfaceLevel = 1, _raceLevel = 1, _rivalsLevel = 1;
 
-        private int _musicBus, _effectsBus, _carBus;
+        private int _musicBus, _effectsBus, _carBus, _rivalsBus;
+        private AudioEffectReverb _tubeEcho;
+        private RivalCars _rivals;
+        private float _echo;
         private AudioEffectLowPassFilter _musicFilter;
         private readonly AudioStreamPlayer[] _music = new AudioStreamPlayer[2];
         private readonly float[] _musicFade = new float[2];
@@ -60,11 +67,11 @@ namespace HoverRacer
 
         // What the car was doing last tick, to notice changes.
         private Vector3 _velocity, _position;
-        private bool _wasDrifting, _wasBoosting, _wasWet;
+        private bool _wasDrifting, _wasBoosting, _wasWet, _wasInSnow, _wasOnIce;
         private int _refusals;
         private int _chargeWas;
         private float _chargeAmount;
-        private float _slipWas, _sinceSwap, _sinceWall = 1.0f, _sinceSplash = 9.0f;
+        private float _slipWas, _sinceSwap, _sinceWall = 1.0f, _sinceSplash = 9.0f, _sinceSnow = 9.0f, _sinceIce = 9.0f;
         private float _airTime, _fallSpeed, _landing;
         private float _load, _rev = 0.1f, _boost;
         private bool _skip = true;
@@ -98,8 +105,14 @@ namespace HoverRacer
             _water = AddLoop("water", 0.03f, 0.15f);
             _sand = AddLoop("sand", 0.05f, 0.15f);
             _ground = AddLoop("ground", 0.05f, 0.15f);
+            _snow = AddLoop("snow", 0.04f, 0.18f);
+            _ice = AddLoop("ice", 0.12f, 0.30f);
+            _iceSlide = AddLoop("ice_slide", 0.05f, 0.14f);
+            _tube = AddLoop("tube", 0.10f, 0.25f);
+            _rivals = new RivalCars { Name = "Rivals" };
+            AddChild(_rivals);
 
-            foreach (string name in new[] { "drift_in", "drift_swap", "level_1", "level_2", "boost_1", "boost_2", "charge_lost", "wall_hard_1", "wall_hard_2", "wall_hard_3", "wall_soft_1", "wall_soft_2", "land", "splash", "splash_big" })
+            foreach (string name in new[] { "drift_in", "drift_swap", "level_1", "level_2", "boost_1", "boost_2", "charge_lost", "wall_hard_1", "wall_hard_2", "wall_hard_3", "wall_soft_1", "wall_soft_2", "land", "splash", "splash_big", "snow_hit", "ice_sing" })
             {
                 AddShot(name, "Car");
             }
@@ -126,6 +139,7 @@ namespace HoverRacer
             }
 
             // Stop everything before the game closes, so no sound is still in use as it goes.
+            _rivals.Silence();
             foreach (Node child in GetChildren())
             {
                 if (child is AudioStreamPlayer player)
@@ -157,6 +171,7 @@ namespace HoverRacer
                 return;
             }
 
+            _current._rivals.Silence();
             foreach (Node child in _current.GetChildren())
             {
                 if (child is AudioStreamPlayer player)
@@ -179,6 +194,14 @@ namespace HoverRacer
             _musicBus = AddBus("Music", "Master");
             _effectsBus = AddBus("Effects", "Master");
             _carBus = AddBus("Car", "Effects");
+            _rivalsBus = AddBus(RivalCars.Bus, "Effects");
+            _tubeEcho = new AudioEffectReverb { RoomSize = 0.42f, Damping = 0.45f, Spread = 0.7f, Hipass = 0.12f, PredelayMsec = 18.0f, PredelayFeedback = 0.25f, Dry = 1.0f, Wet = 0.0f };
+            if (AudioServer.GetBusEffectCount(_carBus) == 0)
+            {
+                AudioServer.AddBusEffect(_carBus, _tubeEcho);
+                AudioServer.SetBusEffectEnabled(_carBus, 0, false);
+            }
+
             if (AudioServer.GetBusEffectCount(0) == 0)
             {
                 AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -0.8f, Release = 0.15f });
@@ -204,6 +227,9 @@ namespace HoverRacer
             AudioServer.SetBusSend(bus, sendTo);
             return bus;
         }
+
+        /// <summary>The other cars in the race to hear, or null for none.</summary>
+        public void SetRivals(IReadOnlyList<HoverCraft> cars) => _rivals.Follow(cars);
 
         /// <summary>Give the car this engine sound. Fine to call while driving.</summary>
         public void SetEngine(EngineVoice voice)
@@ -255,7 +281,7 @@ namespace HoverRacer
             loop.Level = loop.Target = 0.0f;
         }
 
-        private static AudioStreamWav LoadLoop(string name)
+        internal static AudioStreamWav LoadLoop(string name)
         {
             var stream = name == null ? null : GD.Load<AudioStreamWav>(SfxFolder + name + ".wav");
             if (stream != null)
@@ -313,6 +339,7 @@ namespace HoverRacer
             _hitLevel = Get("hits");
             _surfaceLevel = Get("surfaces");
             _raceLevel = Get("race");
+            _rivalsLevel = Get("rivals");
         }
 
         // ---------------------------------------------------------------- volume
@@ -563,9 +590,9 @@ namespace HoverRacer
             for (int i = 0; i < contacts; i++)
             {
                 Vector3 normal = state.GetContactLocalNormal(i);
-                if (Mathf.Abs(normal.Y) > 0.7f)
+                if (Mathf.Abs(normal.Y) > 0.7f || state.GetContactColliderObject(i) is IceRun)
                 {
-                    continue; // the ground, not a wall
+                    continue; // the ground (or the ice of a run, which it is riding), not a wall
                 }
 
                 float into = Mathf.Max(0.0f, -_velocity.Dot(normal));
@@ -592,6 +619,38 @@ namespace HoverRacer
             }
 
             _wasWet = wet;
+
+            // Into deep snow beside the road.
+            _sinceSnow += dt;
+            bool inSnow = Snow && grounded && Craft.OffRoadShare > 0.3f;
+            if (inSnow && !_wasInSnow && speed > 12.0f && _sinceSnow > 0.7f)
+            {
+                Play("snow_hit", (0.4f + 0.6f * Mathf.Clamp(speed / 70.0f, 0.0f, 1.0f)) * _surfaceLevel, 1.0f, 0.08f);
+                _sinceSnow = 0.0f;
+            }
+
+            _wasInSnow = inSnow;
+
+            // On to a sheet of ice: it sings.
+            _sinceIce += dt;
+            bool onIce = Craft.IceShare - Craft.RunShare > 0.6f;
+            if (onIce && !_wasOnIce && speed > 20.0f && _sinceIce > 5.0f)
+            {
+                Play("ice_sing", 0.55f * _surfaceLevel, 1.0f, 0.02f);
+                _sinceIce = 0.0f;
+            }
+
+            _wasOnIce = onIce;
+        }
+
+        /// <summary>
+        /// Engine revs, 0 to about 1.3. They follow speed, and jump a little with the throttle, so the
+        /// engine never sounds stuck. On the start line the throttle revs it.
+        /// </summary>
+        internal static float Revs(HoverCraft craft, float throttle, float boost)
+        {
+            float f = craft.LinearVelocity.Length() / Mathf.Max(craft.BaseTopSpeed, 1.0f);
+            return craft.Held ? 0.10f + 0.42f * throttle : 0.08f + 0.12f * throttle + 0.72f * f + 0.10f * boost + (craft.GroundedRays > 0 ? 0.0f : 0.06f * throttle);
         }
 
         /// <summary>Set every loop's level and pitch from what the car is doing now.</summary>
@@ -605,11 +664,9 @@ namespace HoverRacer
             float throttle = Craft.Controls.Throttle;
             float brake = Craft.Held ? 0.0f : Craft.Controls.Brake;
 
-            // Engine: pitch follows speed, and jumps a little with the throttle, so it
-            // never sounds stuck. On the start line the throttle revs it.
             _load = Mathf.Lerp(_load, throttle, 1.0f - Mathf.Exp(-dt / 0.07f));
             _boost = Craft.IsBoosting ? 1.0f : Mathf.Max(0.0f, _boost - dt / 0.35f);
-            float rev = Craft.Held ? 0.10f + 0.42f * throttle : 0.08f + 0.12f * throttle + 0.72f * f + 0.10f * _boost + (grounded ? 0.0f : 0.06f * throttle);
+            float rev = Revs(Craft, throttle, _boost);
             _rev = Mathf.Lerp(_rev, rev, 1.0f - Mathf.Exp(-dt / (rev > _rev ? 0.12f : 0.22f)));
 
             var engine = new EngineNow(_rev, _load, _boost);
@@ -620,9 +677,11 @@ namespace HoverRacer
 
             Set(_wind, Mathf.Clamp(0.62f * f * f * (grounded ? 1.0f : 1.35f), 0.0f, 1.1f) * _windLevel, 0.70f + 0.45f * f);
 
-            // Slide: louder the wider it is.
+            // Slide: louder the wider it is. On ice the edge carves instead.
+            float ice = Craft.IceShare, run = Craft.RunShare, sheet = Mathf.Max(0.0f, ice - run);
             float slip = Mathf.SmoothStep(4.0f, 24.0f, Mathf.Abs(Craft.SlipAngleDeg)) * Mathf.Clamp(speed / 20.0f, 0.0f, 1.0f) * touching;
-            Set(_slide, 0.75f * slip * _slideLevel, 0.80f + 0.30f * f + 0.12f * slip);
+            Set(_slide, 0.75f * slip * (1.0f - 0.85f * ice) * _slideLevel, 0.80f + 0.30f * f + 0.12f * slip);
+            Set(_iceSlide, 0.70f * slip * ice * _slideLevel, 0.85f + 0.25f * f + 0.10f * slip);
             float jets = 0.0f; // while they show a charge or a boost they aren't pushing
             if (!Craft.IsBoosting && Craft.BoostChargeLevel == 0)
             {
@@ -648,7 +707,20 @@ namespace HoverRacer
             float moving = Mathf.Clamp(speed / 28.0f, 0.0f, 1.0f) * touching;
             Set(_water, 0.70f * Craft.WaterShare * moving * _surfaceLevel, 0.80f + 0.35f * f);
             Set(_sand, 0.75f * Craft.SandShare * moving * _surfaceLevel, 0.75f + 0.40f * f);
-            Set(_ground, 0.80f * Craft.OffRoadShare * moving * _surfaceLevel, 0.75f + 0.50f * f);
+            Set(Snow ? _snow : _ground, (Snow ? 0.62f : 0.80f) * Craft.OffRoadShare * moving * _surfaceLevel, 0.75f + (Snow ? 0.35f : 0.50f) * f);
+            Set(Snow ? _ground : _snow, 0.0f, 1.0f);
+
+            // Ice: a sheet of it rings, always on the same notes, which fit the music. In a run the
+            // trough rumbles, deeper and louder the higher up the wall the car is.
+            float wall = Mathf.Clamp(1.0f - Craft.GlobalBasis.Y.Y, 0.0f, 1.0f);
+            Set(_ice, (0.34f * sheet + 0.10f * run) * moving * _surfaceLevel, 1.0f);
+            Set(_tube, (0.84f + 0.46f * wall) * run * moving * _surfaceLevel, 0.72f + 0.34f * f + 0.12f * wall);
+            _echo = Mathf.Lerp(_echo, run, 1.0f - Mathf.Exp(-dt / 0.15f));
+            bool echoing = _echo > 0.01f;
+            _tubeEcho.Wet = 0.20f * _echo;
+            if (AudioServer.IsBusEffectEnabled(_carBus, 0) != echoing) AudioServer.SetBusEffectEnabled(_carBus, 0, echoing);
+
+            _rivals.Tick(velocity, _rivalsLevel, dt);
 
             foreach (Loop loop in _loops)
             {
@@ -702,10 +774,17 @@ namespace HoverRacer
         {
             { "riviera_keys", 48 * 240.0f / 132.0f },
             { "midnight_skyway", 16 * 240.0f / 174.0f },
+            { "icefall_pass", 24 * 240.0f / 150.0f },
             { "practice", 32 * 240.0f / 138.0f },
         };
 
-        private static string MusicFor(int mode) => mode == 4 ? "riviera_keys" : (mode == 3 ? "midnight_skyway" : "practice");
+        private static string MusicFor(int mode) => mode switch
+        {
+            3 => "midnight_skyway",
+            4 => "riviera_keys",
+            5 => "icefall_pass",
+            _ => "practice",
+        };
 
         public override void _Process(double delta)
         {
@@ -718,7 +797,9 @@ namespace HoverRacer
             // pause and carry on from the same spot, so coming back doesn't click.)
             _carFade = Mathf.MoveToward(_carFade, driving ? 1.0f : 0.0f, dt / (driving ? 0.25f : 0.08f));
             AudioServer.SetBusVolumeDb(_carBus, Db(_carFade) + CarTrimDb);
+            AudioServer.SetBusVolumeDb(_rivalsBus, Db(_carFade) + RivalsTrimDb);
             bool run = driving || _carFade > 0.0f;
+            _rivals.Run(run);
             foreach (Loop loop in _loops)
             {
                 if (loop.Player.Stream == null) continue;

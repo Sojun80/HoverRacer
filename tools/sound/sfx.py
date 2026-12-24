@@ -115,6 +115,29 @@ loop('sand', sd / rms(sd) + 0.5 * ring_noise(M, lambda f: band(f, 250, 1200, 1),
 rg = ring_noise(M, lambda f: band(f, 40, 420, 1), 48) * (0.55 + np.maximum(0, ring_noise(M, lambda f: band(f, 9, 30), 49)))
 loop('ground', rg / rms(rg) + 0.45 * sd / rms(sd))
 
+# Icefall Pass. Smooth ice: hardly any hiss, mostly the ice itself ringing under the pads, slow and glassy.
+Q = 4 * SR
+def rings(n, fs, seed, q=60):
+    """noise heard through a row of very narrow filters: long, wavering rings"""
+    return sum(a * ring_noise(n, lambda f, c=c: 1 / (1 + (q * (f / c - c / f)) ** 2), seed + i) for i, (c, a) in enumerate(fs))
+glassy = rings(Q, ((587, .8), (880, 1.0), (1318, .8), (1760, .55), (2349, .38), (3520, .18)), 300, 90)   # D, A and E, like every other pitched sound
+skim = ring_noise(Q, lambda f: band(f, 900, 3000, 1) * f ** -.5, 310)
+loop('ice', glassy / rms(glassy) + .30 * skim / rms(skim) + .45 * ring_noise(Q, lambda f: band(f, 90, 380), 311))
+# Sideways on ice: a skate's edge carving. Fine grains pushed through a couple of moving resonances.
+g1 = grains(M, 3000, 312, (1500, 3800), (.002, .010), .35); edge = ring_filter(g1, lambda f: band(f, 700, 4200) * peak(f, 1500, 5, 3.2) * peak(f, 2750, 7, 2.2))
+cut_ = rings(M, ((740, .9), (1110, 1.0), (1650, .7), (2480, .4)), 314, 22) * (1 + .35 * np.clip(ring_noise(M, lambda f: band(f, 3, 14), 318), -2, 2))
+loop('ice_slide', edge / rms(edge) + .75 * cut_ / rms(cut_) + .5 * ring_noise(M, lambda f: band(f, 110, 480), 319) * (1 + .3 * ring_lfo(M, 2 * 19)))
+# The ice runs: a bobsled in its trough. A low hollow rumble with the bumps of the ice in it, and a tube's own notes.
+bumps = 1 + .55 * np.clip(ring_noise(Q, lambda f: band(f, 7, 22), 320), -1.6, 2.4)
+low = ring_noise(Q, lambda f: band(f, 48, 230, 2) * peak(f, 92, 2.5, 2.0), 321) * bumps
+hollow = rings(Q, ((147, 1.0), (294, .9), (440, .7), (587, .45), (881, .25)), 322, 9)
+chat = ring_filter(grains(Q, 900, 330, (300, 1100), (.006, .02), .5), lambda f: band(f, 200, 1500))
+loop('tube', low / rms(low) + .62 * hollow / rms(hollow) + .28 * chat / rms(chat) * bumps + .10 * skim / rms(skim))
+# Deep snow: soft and packed, with the crunch well down and nothing sharp on top.
+soft = ring_noise(M, lambda f: band(f, 60, 520, 1), 331) * (.7 + .5 * np.maximum(0, ring_noise(M, lambda f: band(f, 6, 20), 332)))
+crunch = ring_filter(grains(M, 1500, 333, (500, 1500), (.006, .022), .25), lambda f: band(f, 320, 1900))
+loop('snow', soft / rms(soft) + .52 * crunch / rms(crunch) + .16 * ring_noise(M, lambda f: band(f, 1500, 4200, 1) * f ** -.5, 334))
+
 # ===== one-shots =====
 def noise(n, seed): return rng(seed).normal(size=n)
 def ex(n, d): return np.exp(-np.arange(n) / SR / d)
@@ -172,6 +195,16 @@ def splash(sec, lo, seed, body):
     d = grains(n, int(260 * sec), seed + 1, (500, 2400), (.01, .05), .9) * np.exp(-t / (sec * .3)); y += .5 * d / rms(d) * rms(y)
     return y + body * np.sin(TAU * np.cumsum(55 + 120 * np.exp(-t / .06)) / SR) * np.exp(-t / .16)
 shot('splash', splash(.55, 900, 86, .2), -6, b=.08); shot('splash_big', room(splash(1.4, 500, 88, 1.0), .6, .2), -2, b=.2)
+# Into deep snow: a heavy, soft whump and a spray falling back.
+n = int(1.0 * SR); t = np.arange(n) / SR; fl_ = ring_filter(grains(n, 900, 340, (500, 1700), (.005, .02), .2), lambda f: band(f, 350, 2300))
+whump = 1.1 * np.sin(TAU * np.cumsum(44 + 70 * np.exp(-t / .05)) / SR) * np.exp(-t / .13) + 1.0 * bp(noise(n, 341), 260 + 900 * np.exp(-t / .05), .7) * (1 - np.exp(-t / .006)) * np.exp(-t / .11) + .42 * fl_ / rms(fl_) * (1 - np.exp(-t / .05)) * np.exp(-t / .22) * .35
+shot('snow_hit', whump, -3, b=.2)
+# On to the lake: a frozen lake sings when something heavy hits it, a note that drops away very fast, high part first.
+n = int(1.3 * SR); t = np.arange(n) / SR; y = np.zeros(n)
+for d, g in ((0, 1.0), (.09, .45), (.21, .28), (.37, .16)):
+    u = np.maximum(t - d, 0); f = 170 + 2900 * np.exp(-u / .028) + 420 * np.exp(-u / .16); y += g * (t > d) * np.sin(TAU * np.cumsum(f * (t > d)) / SR) * np.exp(-u / .15) * (1 - np.exp(-u / .001))
+y += .35 * sum(np.sin(TAU * hz(note(m)) * t) * np.exp(-t / .3) * a for m, a in (('D5', 1), ('A5', .6), ('E6', .35)))
+shot('ice_sing', room(lp(y, 6500), .9, .45, hi=4200), -6, b=.25)
 # Back on the track: a quick upward shimmer.
 n = int(.7 * SR); t = np.arange(n) / SR
 sh = sum(np.sin(TAU * np.cumsum(hz(m) * 2 ** (-1.0 * np.exp(-t / .09))) / SR) / (i + 1) ** .5 for i, m in enumerate((62, 69, 74, 76, 81))) * (1 - np.exp(-t / .05)) * np.exp(-t / .17)

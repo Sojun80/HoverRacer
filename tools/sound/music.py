@@ -1,4 +1,4 @@
-"""The four pieces of music. python3 music.py outdir [name...]
+"""The five pieces of music. python3 music.py outdir [name...]
 Everything wraps round: a note or echo that runs past the last bar lands on the first, so each piece loops with no seam.
 They share one six-note tune (long, long, short, long, long, short) and all sit on D, so the chimes in sfx.py fit over any of them."""
 import sys, os, functools, subprocess
@@ -363,6 +363,118 @@ def practice(out):
     s.reverb(dict(stab=.35, pad=.4, lead=.35, harm=.5, snare=.15, crash=.35), 1.4)
     finish(s, dict(kick=-4, snare=-7, hats=-12.5, bass=-8, stab=-6.5, pad=-16, lead=-10, harm=-11.5, crash=-9, reverb=-14.5), out, 'practice', shelf(3.5))
 
+# ================================================================ ICEFALL PASS: cold, wide and fast. B minor leaning on D, 150.
+@C
+def sleigh(v=0):
+    """a shake of sleigh bells: a dozen tiny bells that don't quite hit together"""
+    n = ln(.2); t = T(n); r = rng(120 + v); y = np.zeros(n)
+    for _ in range(12): o = r.uniform(0, .022); u = np.maximum(t - o, 0); y += np.sin(TAU * r.uniform(4300, 9200) * u) * np.exp(-u / r.uniform(.02, .055)) * (t > o) * r.uniform(.4, 1)
+    return fade(y * .11, .0008, .04)
+@C
+def glass(m, sec=.5, v=0):
+    """struck ice: a clear note with a few high, uneven overtones, a little apart in each ear"""
+    n = ln(sec); t = T(n); f = hz(m); out = []
+    for d in (-1.5, 1.5):
+        g = f * 2 ** (d / 1200); out.append(np.sin(TAU * g * t) * np.exp(-t / .20) + .34 * np.sin(TAU * g * 2.76 * t + v) * np.exp(-t / .07) * (g * 2.76 < 9000) + .13 * np.sin(TAU * g * 5.40 * t) * np.exp(-t / .03) * (g * 5.4 < 13000) + .25 * np.sin(TAU * g * .5 * t) * np.exp(-t / .12))
+    return fade(np.array(out) * (1 - np.exp(-t / .0012)) * .42, 0, .06)
+@C
+def choir(m, sec, bright=1.0):
+    """a far-off choir: detuned voices through the shape of an open "ah" """
+    n = ln(sec + 1.0); t = T(n); f = hz(m); e = adsr(n, .45, .8, .9, .35, sec); out = []
+    for c in (0, 1):
+        r = rng(m * 11 + c); y = np.zeros(n)
+        for d in (-13, -5, 3, 11): y += saw(f * 2 ** (d / 1200) * (1 + .0035 * np.sin(TAU * r.uniform(4.6, 5.6) * t + r.random() * 6) * np.clip(t / .7, 0, 1)), n, r.random())
+        y = lp(y, 5200); out.append((1.0 * bp(y, 690, 4.5) + .62 * bp(y, 1120, 6) + .20 * bright * bp(y, 2650, 7) + .35 * lp(y, 380)) * e)
+    return fade(np.array(out) * .30, .002, .05)
+@C
+def drum(f, v=0):
+    """a big tom, for the fills"""
+    n = ln(.7); t = T(n); y = np.sin(TAU * np.cumsum(f * (1 + .7 * np.exp(-t / .03))) / SR) * np.exp(-t / .16) + .22 * bp(rng(130 + v).normal(size=n), 900, .8) * np.exp(-t / .03)
+    return fade(np.tanh(1.5 * y) * .6, .0006, .1)
+@C
+def wide(m, sec, cut=4200, prev=None):
+    """the big lead: seven saws and an octave below, sliding in from the note before"""
+    n = ln(sec + .3); t = T(n); f = hz(m) * np.ones(n)
+    if prev is not None: f = f * 2 ** ((prev - m) / 12 * np.exp(-t / .014))
+    f = f * (1 + .005 * np.sin(TAU * 5.2 * t) * np.clip((t - .25) / .25, 0, 1)); e = adsr(n, .008, .45, .78, .08, sec); out = []
+    for c in (0, 1):
+        y = sum(saw(f * 2 ** (d / 1200), n, (.13 * k + .47 * c) % 1) * g for k, (d, g) in enumerate(((-19, .5), (-11, .7), (-4, .8), (0, 1), (5, .8), (12, .7), (18, .5)))) / 2.6 + .5 * pulse(f * .5, n, .4)
+        out.append(lp(y, cut * (.6 + .4 * np.exp(-t / .25)), .8) * e)
+    return fade(np.array(out) * .33, 0, .04)
+
+def icefall(out):
+    s = Song(150, 64, 23)
+    # bars: 0-7 intro, 8-23 verse, 24-39 chorus, 40-47 the frozen bit, 48-63 chorus again, bigger
+    V = [('B1', 'F#3 B3 C#4 F#4'), ('B1', 'F#3 A3 D4 F#4'), ('G1', 'F#3 B3 D4 A4'), ('G1', 'G3 B3 D4 F#4'), ('D2', 'F#3 A3 E4 A4'), ('D2', 'F#3 A3 D4 F#4'), ('A1', 'E3 A3 B3 E4'), ('A1', 'E3 A3 C#4 E4')]
+    H = [('B1', 'F#3 B3 D4 F#4'), ('G1', 'G3 B3 D4 A4'), ('D2', 'F#3 A3 D4 F#4'), ('A1', 'E3 A3 C#4 E4'), ('G1', 'G3 B3 D4 A4'), ('A1', 'E3 A3 C#4 E4'), ('F#1', 'F#3 A3 C#4 E4'), ('B1', 'F#3 B3 D4 F#4')]
+    H2 = H[:4] + [('G1', 'G3 B3 D4 A4'), ('A1', 'E3 A3 C#4 E4'), ('E2', 'G3 B3 D4 E4'), ('B1', 'F#3 B3 D4 F#4')]
+    B = [('C2', 'E3 G3 B3 F#4'), ('C2', 'E3 G3 B3 D4'), ('G1', 'F#3 B3 D4 F#4'), ('G1', 'G3 B3 D4 F#4'), ('E2', 'G3 B3 D4 E4'), ('E2', 'G3 B3 D4 E4'), ('A1', 'E3 A3 B3 E4'), ('A1', 'E3 A3 C#4 E4')]
+    ch = V + V * 2 + H + H2 + B + H + H2; run = (0, 2, 1, 3, 4, 2, 5, 3, 6, 4, 5, 3, 7, 5, 6, 4)
+    for b, (root, c) in enumerate(ch):
+        c = chord(c); rt = note(root); s.ch[b] = c + (rt,); br = 40 <= b < 48; cho = 24 <= b < 40 or b >= 48; big = b >= 48; fill = b % 8 == 7; r = s.r
+        for k, m in enumerate(c):
+            s.add('pad', b, 0, pad(m + (12 if k < 2 else 0), round(15.8 * s.b16, 4), 1300 if cho else 900, .10 if cho else .35), .8)
+            if (br or cho or b < 8) and (b < 8 or k > 0): s.add('choir', b, 0, choir(m + (12 if big and k == 3 else 0), round(15.6 * s.b16, 4)), .9 if br else .6, (-.4, -.15, .15, .4)[k])
+        # ice arpeggio: runs up and tumbles back
+        tones = sorted(set(m + 12 for m in c) | set(m + 24 for m in c))
+        for p in range(16):
+            if (b < 4 and p % 2) or (br and p % 4 == 3): continue
+            m = tones[run[p] % len(tones)]; s.add('ice', b, p, glass(m, .42, p % 3), (1, .5, .72, .6)[p % 4] * (.62 if cho else 1) * (1 if b >= 4 else .7), (-.55, .2, .55, -.2)[p % 4])
+        # bass: three quick notes between the kicks
+        lo = rt if rt >= 29 else rt + 12
+        if b >= 8 and not br:
+            for p in range(16):
+                if p % 4 == 0: continue
+                up = 12 if (p in (7, 15) and b % 2) else (7 if p == 14 and b % 4 == 3 else 0); s.add('bass', b, p, bass(lo + up, round(.86 * s.b16, 4), 780 if cho else 520, 1.5, .05, 1.6), (0, .8, .9, 1.0)[p % 4])
+        if (br or b < 8) and b % 2 == 0: s.add('sub', b, 0, reese(lo, 31 * s.b16, (170, 300 if b != 46 else 900)), .75)
+        if cho: s.add('sub', b, 0, reese(lo, 15.6 * s.b16, (420, 700)), .8)
+        if cho:
+            for p in ((0, 3, 6, 10, 12) if b % 2 == 0 else (0, 3, 6, 9, 12, 14)): s.add('stab', b, p, stab(tuple(m + 12 for m in c), round(1.5 * s.b16, 4), 3400 if big else 2600), .75 if p else .9)
+        # drums
+        if b >= 4 and not br and not (fill and b in (23, 63)):
+            for p in (0, 4, 8, 12): s.add('kick', b, p, kick('house')); s.kicks.append(s.at(b, p))
+        if br and b < 46:
+            s.add('kick', b, 0, kick('dnb'), .9); s.kicks.append(s.at(b, 0)); s.add('snare', b, 8, snare('dnb', 1), .7)
+        if b >= 8 and not br:
+            for p in (4, 12): s.add('clap', b, p, clap(b % 3), 1, .05); s.add('snare', b, p, snare('dnb', b % 3), .55 if cho else .35)
+            if cho:
+                for p, v in ((7, .25), (10, .2), (15, .28)) if b % 2 else ((3, .2), (9, .25), (14, .2)): s.add('snare', b, p, snare('soft', p % 3), v, .1)
+        for p in range(0, 16, 2): s.add('sleigh', b, p, sleigh(p // 2 % 5), (1, .42, .7, .42)[p // 2 % 4] * (1 if b >= 8 else .7), .3)
+        if b >= 8 and not br:
+            for p in range(16):
+                if p % 4 == 2: s.add('hats', b, p, hat(True, b % 2), .8, -.15)
+                elif cho or b >= 16: s.add('hats', b, p, hat(False, p % 4), .5 if p % 2 == 0 else .32, -.25)
+        if big:
+            for p in range(0, 16, 4): s.add('hats', b, p, ride(p // 4 % 3), .55, -.35)
+        if b in (7, 15, 23, 31, 39, 55, 63):
+            for i, (p, f) in enumerate(((8, 150), (10, 150), (11, 118), (12, 118), (14, 92), (15, 92)) if b in (23, 39, 63) else ((12, 150), (13, 118), (14, 92))): s.add('toms', b, p, drum(f, i % 3), .85 + .05 * i, -.4 + .2 * i if i < 5 else .3)
+        if b in (46, 47):
+            for p in range(0, 16, 2 if b == 46 else 1): s.add('toms', b, p, drum(110 + 2.5 * ((b - 46) * 16 + p), p % 3), .25 + .65 * ((b - 46) * 16 + p) / 32, 0)
+        if b in (8, 24, 40, 48, 56): s.add('crash', b, 0, crash(), .85)
+    s.add('crash', 22, 0, riser(32 * s.b16), .7); s.add('crash', 44, 0, riser(64 * s.b16, 9), .95); s.add('crash', 6, 0, riser(32 * s.b16, 6), .4)
+    # verse: a falling line in struck ice, answered the second time round
+    F = ['F#6:3 D6:3 C#6:2 B5:3 F#5:5', '-:4 A5:2 B5:2 D6:4 C#6:4', 'B5:3 A5:3 F#5:2 D5:8', '-:8 B5:4 D6:4', 'A6:3 F#6:3 E6:2 D6:3 A5:5', '-:4 F#5:2 A5:2 D6:4 F#6:4', 'E6:3 C#6:3 B5:2 A5:8', '-:4 A5:4 B5:4 C#6:4']
+    G = ['F#6:3 D6:3 C#6:2 B5:3 F#5:5', '-:4 F#5:2 B5:2 D6:4 F#6:4', 'A6:3 F#6:3 D6:2 B5:8', '-:8 D6:4 B5:4', 'A5:3 D6:3 E6:2 F#6:3 A6:5', '-:4 F#6:2 E6:2 D6:4 A5:4', 'C#6:3 B5:3 A5:2 E5:8', '-:16']
+    for i, l in enumerate(['F#5:12 E5:4', 'C#5:16', 'B4:12 A4:4', 'D5:16', 'A5:12 F#5:4', 'E5:16', 'A4:12 B4:4', 'C#5:16']): tune(s, 'bell', lambda m, sec: bell_(m, 1.8), i, l, .8, .15)
+    # chorus: the tune
+    M = ['F#5:6 D5:6 C#5:4', 'B4:6 D5:6 F#5:4', 'A5:6 F#5:6 E5:4', 'E5:8 C#5:4 E5:4', 'B5:6 A5:6 G5:4', 'A5:6 E5:6 C#5:4', 'F#5:4 A5:6 C#6:6', 'B5:10 -:6']
+    M2 = ['F#5:6 D5:6 C#5:4', 'B4:6 D5:6 F#5:4', 'A5:6 F#5:6 E5:4', 'E5:6 A5:6 C#6:4', 'D6:6 B5:6 G5:4', 'C#6:6 A5:6 E5:4', 'G5:6 F#5:6 E5:4', 'F#5:4 D5:4 B4:6 -:2']
+    K = ['D5:6 B4:6 F#4:4', 'G4:6 B4:6 D5:4', 'F#5:6 D5:6 A4:4', 'C#5:8 A4:4 C#5:4', 'G5:6 D5:6 B4:4', 'E5:6 C#5:6 A4:4', 'C#5:4 E5:6 A5:6', 'F#5:10 -:6']
+    K2 = K[:3] + ['C#5:6 E5:6 A5:4', 'B5:6 G5:6 D5:4', 'A5:6 E5:6 C#5:4', 'E5:6 D5:6 B4:4', 'D5:4 B4:4 F#4:6 -:2']
+    for st in (24, 48):
+        for i in range(8):
+            tune(s, 'lead', wide, st + i, M[i], 1.0, slide=True); tune(s, 'lead', wide, st + 8 + i, M2[i], 1.0, slide=True)
+            if st == 48: tune(s, 'harm', lead, st + i, K[i], .8, -.35, slide=True, cut=2400)
+            tune(s, 'harm', lead, st + 8 + i, K2[i], .8 if st == 48 else .55, .35, slide=True, cut=2400)
+    for b0, L, g in ((8, F, 1), (16, G, 1), (48, M, .5), (56, M2, .5)):
+        for i in range(8): tune(s, 'bell', lambda m, sec: bell_(m, 1.1), b0 + i, L[i], g, -.1, up=12 if b0 >= 48 else 0)
+    # the frozen bit: the tune in slow bells
+    for b, l in ((40, 'F#5:12 D5:12 B4:8'), (42, 'D6:12 B5:12 F#5:8'), (44, 'G5:12 E5:12 B4:8'), (46, 'E5:8 A5:8 B5:8 C#6:8')): tune(s, 'bell', lambda m, sec: bell_(m, 2.0), b, l, 1.0, 0)
+    s.echo('ice', 3, .45, .32, 6000); s.echo('bell', 6, .45, .4, 5000); s.echo('lead', 6, .34, .2); s.echo('stab', 3, .3, .2)
+    for k, d, t in (('pad', .6, .28), ('choir', .4, .25), ('sub', .8, .22), ('ice', .3, .15), ('stab', .35, .16), ('lead', .15, .1), ('bass', .3, .06)): s.duck(k, d, t)
+    s.reverb(dict(ice=.45, bell=.7, choir=.8, pad=.4, lead=.4, harm=.45, stab=.35, clap=.3, snare=.15, toms=.45, sleigh=.25, crash=.4), 2.8, 7500)
+    finish(s, dict(kick=-3.5, sub=-13, bass=-5, clap=-9, snare=-10, hats=-12, sleigh=-13, toms=-7, crash=-10, pad=-16, choir=-9, stab=-9, ice=-15, bell=-9.5, lead=-7, harm=-14, reverb=-17), out, 'icefall_pass', shelf(3.5))
+
 # ================================================================ MENU: calm, a slow version of the tune. D major, 96.
 def menu(out):
     s = Song(96, 32, 17); P = [('G1', 'B3 D4 F#4 A4'), ('D2', 'A3 D4 E4 F#4'), ('E2', 'G3 B3 D4 F#4'), ('A1', 'A3 B3 D4 E4')]; Q = [('B1', 'A3 D4 F#4 A4'), ('G1', 'B3 D4 F#4 A4'), ('E2', 'G3 B3 D4 F#4'), ('A1', 'A3 C#4 E4 G4')]
@@ -387,5 +499,5 @@ def menu(out):
     finish(s, dict(kick=-7, snare=-9, hats=-13, bass=-7, pad=-14, ep=-11.5, arp=-15, bell=-7, reverb=-15), out, 'menu', shelf(4), lufs=-17.0)
 
 if __name__ == '__main__':
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True); which = sys.argv[2:] or ['riviera', 'skyway', 'practice', 'menu']
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); which = sys.argv[2:] or ['riviera', 'skyway', 'icefall', 'practice', 'menu']
     for w in which: globals()[w](out)
