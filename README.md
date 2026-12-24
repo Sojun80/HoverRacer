@@ -269,7 +269,8 @@ leaves you slow.
   arrow and the start line in red. Not shown on the open floor.
   `[hud]` map_opacity.
 - **Energy bar:** under the minimap. Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills
-  by itself and slides fill it faster; the numbers are in `[energy]` in craft.cfg.
+  by itself, faster from slides and at 90% of the car's full speed or more (the cyan mark inside the speed
+  gauge; arrows run along the bar meanwhile); the numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
   graphics card took to draw the last frame) beside it. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).

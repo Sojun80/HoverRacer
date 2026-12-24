@@ -106,7 +106,11 @@ ENERGY BOOST
 Hold Ctrl or Enter (A on a controller) to spend energy on speed: up to
 45 km/h past your top speed, and about 4 seconds from a full bar. The bar
 refills by itself in about 40 seconds, and slides fill it faster: a small
-drift boost gives back a tenth, a big one a quarter. You start full. With
+drift boost gives back a tenth, a big one a quarter. Speed fills it too: at
+90% of your car's full speed or more (Swift 279 km/h, Kingfisher 288,
+Condor 301; the cyan mark inside the speed gauge) arrows run along the bar
+and it fills in about 9 seconds (Swift 12, Condor 7). Not while you boost.
+You start full. With
 the bar almost empty (under the small mark) it won't start. Nothing is
 spent in the air. Settings: [energy] in craft.cfg.
 
@@ -171,7 +175,7 @@ TUNING (craft.cfg next to the .exe, saves apply live)
   More or less slide ............. [steering] grip, [drift] grip
   Drift boost strength ........... [boost] push_1, push_2, time_1, time_2
   Drift boost charge times ....... [boost] charge_time_1, charge_time_2
-  Energy boost and refill ........ [energy] boost_time, push, refill_time, slide_gain_1, slide_gain_2
+  Energy boost and refill ........ [energy] boost_time, push, refill_time, fast_share, fast_refill_time, slide_gain_1, slide_gain_2
   Slide speed loss on throttle ... [steering] slide_speed_loss
   Size of the drift pop .......... [drift] hop, bump_height
   Momentum climb and ceiling ..... [momentum] climb_rate, max_extra
