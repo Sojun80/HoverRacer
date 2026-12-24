@@ -33,6 +33,11 @@ namespace HoverRacer
                 SnowScenery.Build(root, path, surfaces); // first too: it opens the edges
             }
 
+            if (path.Forest)
+            {
+                ForestScenery.Build(root, path, surfaces); // and here
+            }
+
             var body = new StaticBody3D { Name = "TrackBody", PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.15f, Bounce = 0.0f } };
             body.AddToGroup(TrackGroup);
             root.AddChild(body);
@@ -102,12 +107,13 @@ namespace HoverRacer
             };
 
             road.GenerateTangents();
-            var roadNode = new MeshInstance3D { Name = "Road", Mesh = road.Commit(), MaterialOverride = path.NightCity ? CityScenery.RoadMaterial() : (path.Coast ? CoastScenery.RoadMaterial() : (path.Snow ? SnowScenery.RoadMaterial() : roadMat)) };
+            var roadNode = new MeshInstance3D { Name = "Road", Mesh = road.Commit(), MaterialOverride = path.NightCity ? CityScenery.RoadMaterial() : (path.Coast ? CoastScenery.RoadMaterial() : (path.Snow ? SnowScenery.RoadMaterial() : (path.Forest ? ForestScenery.RoadMaterial() : roadMat))) };
             root.AddChild(roadNode);
             if (path.NightCity) surfaces.Swap(roadNode, CityScenery.FineRoadMaterial());
             if (path.Coast) surfaces.Swap(roadNode, CoastScenery.FineRoadMaterial());
             if (path.Snow) surfaces.Swap(roadNode, SnowScenery.FineRoadMaterial());
-            if (!path.NightCity && !path.Coast && !path.Snow) // these draw their own barriers
+            if (path.Forest) surfaces.Swap(roadNode, ForestScenery.FineRoadMaterial());
+            if (!path.NightCity && !path.Coast && !path.Snow && !path.Forest) // these draw their own barriers
             {
                 root.AddChild(new MeshInstance3D { Name = "Walls", Mesh = walls.Commit(), MaterialOverride = wallMat });
             }
@@ -188,7 +194,7 @@ namespace HoverRacer
                 var node = new MeshInstance3D { Name = water ? "Puddles" : (ice ? "Ice" : "DriftedSand"), Mesh = st.Commit(), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
                 root.AddChild(node);
                 if (ice) surfaces.Follow((ShaderMaterial)mat);
-                else surfaces.Swap(node, water ? CoastScenery.PuddleMaterial() : CoastScenery.SandPatchMaterial());
+                else surfaces.Swap(node, water ? (path.Forest ? ForestScenery.PuddleMaterial() : CoastScenery.PuddleMaterial()) : CoastScenery.SandPatchMaterial());
                 var body = new StaticBody3D { Name = water ? "PuddleBody" : (ice ? "IceBody" : "SandBody"), CollisionMask = 0 };
                 body.AddToGroup(water ? WaterGroup : (ice ? IceGroup : SandGroup));
                 var shape = new ConcavePolygonShape3D { BackfaceCollision = true };

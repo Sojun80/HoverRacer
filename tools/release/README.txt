@@ -9,7 +9,8 @@ Windows may show "Windows protected your PC": click "More info", then
 
 MAIN MENU
 The game opens on the main menu. Time Trial > pick a track (1 Oval,
-2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass).
+2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass,
+6 Redbark Hollow).
 Test Space (under Developer) is the open floor with pillars and turn poles.
 Move with arrows, D-pad or left stick; pick with Enter, Space or A;
 back with Esc or B. The mouse works too.
@@ -33,9 +34,10 @@ QUICK SWITCH (while driving, same numbers as the menu)
   3 ........ Riviera Keys
   4 ........ Midnight Skyway
   5 ........ Icefall Pass
+  6 ........ Redbark Hollow
   ` ........ test space (the key left of 1)
   Tab ...... next one, in the menu's order: oval, figure 8, Riviera Keys,
-             Icefall Pass, Midnight Skyway, test space (gamepad: Y)
+             Icefall Pass, Midnight Skyway, Redbark Hollow, test space (gamepad: Y)
 
 CONTROLS
   Throttle ........... W, Up arrow, or right trigger
@@ -159,10 +161,20 @@ The last corner is the Bowl, one tall ice wall in front of the crowd.
   Blue shiny patches on the road are slick: the car slides wide on them.
   Snow beside the road slows you down like sand; you can cut across it.
   Trees and rocks close to the road are solid.
+Redbark Hollow: about 3,600 m through a forest of giant redwoods. Four
+linked slides uphill, a drive through a hollow log, then a fork: the creek
+road, with water on it (main route), or on the right the High Walk, a
+narrow wooden road up in the treetops. The High Walk is about a second
+quicker, but its edges are open: fall off and you're put back up on it.
+Then two hairpins, a jump over a gully (about 130 km/h clears it), the long
+drop back to the sawmill and one long slide round the mill pond.
+  You can cut the corners over the forest floor, which slows you down.
+  Mind the lone giant trees standing in the cuts: they are solid.
 On every track, holding the throttle against a wall for 2 seconds
 without moving puts you back at the last checkpoint.
 Leave the road for a second and you're put back at the last checkpoint
-(except on Riviera Keys and Icefall Pass, where you can drive off it).
+(except on Riviera Keys, Icefall Pass and Redbark Hollow, where you can
+drive off it).
 Top left: FPS, then GPU (milliseconds the graphics card took per frame).
 Lap times show top right.
 

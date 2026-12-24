@@ -28,7 +28,7 @@ public partial class Stuck : Node3D
     {
         foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
         InputSetup.EnsureActions(); int mode = (int)F("mode", 5);
-        _p = mode == 3 ? TrackDefinitions.MidnightSkyway() : mode == 4 ? TrackDefinitions.RivieraKeys() : TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
+        _p = mode == 3 ? TrackDefinitions.MidnightSkyway() : mode == 4 ? TrackDefinitions.RivieraKeys() : mode == 6 ? TrackDefinitions.RedbarkHollow() : TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
         CarProfile car = Array.Find(CarProfile.All, q => q.Id == S("car", CarProfile.All[1].Id)); _tune = new CraftTuning(); _tune.Load("res://tuning/craft.cfg", out _, car.Id); _car = car;
         TrackPath r = S("road", "m") == "a" ? _p.Branch : _p; var part = S("part", "0/1").Split('/').Select(int.Parse).ToArray(); int n = 0; float outBy = F("out", 6);
         for (int i = (int)F("from", 0); i <= (int)F("to", r.Count - 1); i += (int)F("step", 4))

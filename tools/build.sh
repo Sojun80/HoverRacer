@@ -4,7 +4,7 @@
 #
 #   tools/build.sh                 dev build: compile, quick start check, both zips in dist/
 #   tools/build.sh --check-only    compile and quick start check, no zips
-#   tools/build.sh --laps "3 4"    also robot laps on those maps (1 oval, 2 figure 8, 3 Skyway, 4 Riviera, 5 Icefall)
+#   tools/build.sh --laps "3 4"    also robot laps on those maps (1 oval, 2 figure 8, 3 Skyway, 4 Riviera, 5 Icefall, 6 Redbark)
 #   tools/build.sh --check-only --test "RC mode=1 cars=8 laps=1 secs=60"
 #                                  also run one scene from tools/test/ with those settings
 #   tools/build.sh --release       the next numbered build: tag build-N, push (only one side does this: tools/WORKFLOW.md)

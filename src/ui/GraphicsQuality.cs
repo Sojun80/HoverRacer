@@ -25,8 +25,8 @@ namespace HoverRacer
             return "MAX";
         }
 
-        /// <summary>Applies the level to the sun, the three skies and the window.</summary>
-        public static void Apply(float level, DirectionalLight3D sun, Viewport viewport, Environment day, Environment night, Environment coast, Environment snow)
+        /// <summary>Applies the level to the sun, the skies and the window.</summary>
+        public static void Apply(float level, DirectionalLight3D sun, Viewport viewport, Environment day, Environment night, Environment coast, Environment snow, Environment forest)
         {
             // Sun shadows: further out, softer, and split blending to hide the seams.
             sun.DirectionalShadowMaxDistance = Mathf.Lerp(BaseShadowDistance, 400.0f, level);
@@ -36,7 +36,7 @@ namespace HoverRacer
 
             // Ambient occlusion: darker corners where buildings meet the ground.
             RenderingServer.EnvironmentSetSsaoQuality(level >= 0.95f ? RenderingServer.EnvironmentSsaoQuality.Medium : RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, 2, 50.0f, 300.0f);
-            foreach (Environment env in new[] { day, night, coast, snow })
+            foreach (Environment env in new[] { day, night, coast, snow, forest })
             {
                 env.SsaoEnabled = level >= 0.75f;
                 env.SsaoRadius = 1.6f;
@@ -55,6 +55,8 @@ namespace HoverRacer
                 env.GlowHdrThreshold = 1.05f;
                 env.GlowBlendMode = Environment.GlowBlendModeEnum.Softlight;
             }
+
+            ForestScenery.SetLight(level, forest, sun);
 
             // Night city: a touch more neon bloom.
             night.GlowIntensity = Mathf.Lerp(0.6f, 0.8f, level);

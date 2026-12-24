@@ -18,7 +18,7 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Forest map, track 6: its own `TrackDefinitions` file and scenery folder. No sound, it uses the practice music | `cc/forest-map` | Sojun's OK on the plan (layout, routes, look) before it's built |
+| Redbark Hollow, the forest map, track 6: built and tested. `TrackDefinitions.RedbarkHollow.cs`, `src/track/forest/`. No sound of its own yet, it uses the practice music | `cc/forest-map` | Sojun to drive it and say yes, then the cloud side merges it into a numbered build |
 
 ## Free, and a good fit for Claude Code on a Windows PC
 
@@ -27,7 +27,8 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
 1. **Try `tuning.html` on Windows.** Open it in Edge and Chrome, open `craft.cfg`, change a number, save, and
    see that a running game picks it up. Fix what breaks. Files: `tools/tuning-page/`.
 2. **Frame rate on real graphics cards.** FPS and GPU milliseconds on each big track at each DETAIL step, with
-   the mirror on and off, on the fastest and the slowest PC around. Then make the worst spot cheaper.
+   the mirror on and off, on the fastest and the slowest PC around. `tools/test/Fps.cs.txt` measures it; Redbark
+   Hollow and Icefall Pass are done on a Radeon RX 9070 XT (never below 400 FPS), the others and a slow PC aren't. Then make the worst spot cheaper.
    Files: `src/detail/`, `src/ui/GraphicsQuality.cs`, `src/ui/RearMirror.cs`.
 3. **A network race between two real PCs.** Only copies on one machine have been tested. Check the firewall
    question, finding the host, a rematch, and one PC dropping out. Files: `src/net/`, `tools/release/RACE-ONLINE.txt`.

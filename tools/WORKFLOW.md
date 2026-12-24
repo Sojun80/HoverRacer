@@ -27,7 +27,7 @@ new files (C# `partial` classes make that easy, as in `HoverCraft.Ice.cs`).
     tools/build.sh                  compile, quick start check, both zips in dist/
     tools/build.sh --check-only     compile and quick start check only
     tools/build.sh --laps "4"       add robot laps, only on maps whose geometry you changed
-                                    (1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys, 5 Icefall Pass)
+                                    (1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys, 5 Icefall Pass, 6 Redbark Hollow)
     tools/build.sh --check-only --test "RC mode=1 cars=8 laps=1 secs=60"
                                     add one scene from tools/test/ with its settings
 
@@ -71,7 +71,8 @@ The shared folder's `HoverRacer/` is a plain copy refreshed at each release, for
 
 `tools/test/` holds the robot driver and checks as `.cs.txt` (so they never go into the game):
 T (laps), Edge (open road edges), Road (road under every point), Holes and Drop (Riviera Keys
-ground), SnowHoles (Icefall Pass ground),
+ground), SnowHoles (Icefall Pass ground, or Redbark Hollow with `mode=6`),
+Fps (frame rate at each DETAIL step, needs a real graphics card),
 Stuck (hundreds of cars dropped crooked on a stretch of any track: does each get going again?), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
 Nrg (energy boost rules), Pads (boost pads on flat road and ice), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
 for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
