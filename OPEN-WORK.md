@@ -7,14 +7,11 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Slide boosts: the first one 33% sooner, to pay off in small turns | `slide-charge` | Sojun: smaller first boost, or the big one sooner too? |
+| Slide boosts: the first one 33% sooner and 33% smaller, to pay off in small turns | `slide-charge` | Nothing: ready for build 5 |
 | Boost pads (`>>>`) on the Icefall Pass ice banks | `boost-pads` | Sojun's word on the clip |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 | Riviera Keys: a beach drop, a bridge gap, more linked slides | none yet | Sojun's pick of what to build first |
 | Build 5 | main | the first two rows |
-
-Don't merge `slide-charge` as it is: with only the time changed, wiggling down a straight is faster than driving
-it. The fix for that is ready and depends on Sojun's answer.
 
 Busy files: `src/vehicle/HoverCraft.cs`, `src/vehicle/CraftTuning.cs`, `src/race/ComputerDriver.cs`,
 `src/audio/GameAudio.cs`, `src/track/TrackDefinitions.IcefallPass.cs`, `[boost]` in `tuning/craft.cfg`.
