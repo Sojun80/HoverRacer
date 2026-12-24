@@ -44,6 +44,7 @@ namespace HoverRacer
             List<Block> blocks = BuildFeatures(city, roads, shops);
             BuildSkyline(city, path, roads, blocks, shops);
             BuildFoodCourt(city, path);
+            BuildTrain(city, path, roads);
         }
 
         // ---- The sky -----------------------------------------------------

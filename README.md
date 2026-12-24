@@ -382,14 +382,21 @@ layout is in `src/track/TrackDefinitions.RivieraKeys.cs` and the scenery in
 `src/track/coast/`. The land shapes itself round the road, so the layout can be
 changed without redrawing the island.
 
-**Midnight Skyway (4)** (4.2 km, night city) is the hard one. The road drops from
-the start to street level, runs between buildings, climbs round the Halo tower
-and over the rooftops, then plunges to a fork.
+**Midnight Skyway (4)** (4.4 km, night city) is the hard one. The road drops from
+the start to street level, swings through five linked slides between the buildings,
+climbs round the Halo tower and forks on the rooftops. After the routes meet come
+the arcade, the big jump, the esses, a hall to drive through and the last corner.
 
-- **Main route:** a tight left and a hairpin.
-- **Alternate route (green, on the right):** three switchbacks inside a parking
+- **Main route:** past the open edge, off the last roof and down through a hotel,
+  four linked slides over the plaza, a tight left and the food court hairpin, then
+  four more slides out of it.
+- **Alternate route, the High Line (green, on the right):** it stays up on the roofs,
+  up to about 80 m above the main road, with four linked slides and a penthouse to drive
+  through. Then it falls through four more slides and turns down through a parking
   garage. It is narrower, and about half a second quicker if you drive it clean.
   The top right shows your best lap by each route.
+- **The city:** buildings stand close along most of the slides and the start straight,
+  and lit trains cross over the road on a raised line.
 - **Rooftop bend:** the outside edge is open. You can slide onto the roof beside
   it and drive back, but past the red lip you fall.
 

@@ -8,7 +8,6 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | What | Branch | Waits for |
 | --- | --- | --- |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
-| Riviera Keys: a beach drop, a bridge gap, more linked slides | none yet | Sojun's pick of what to build first |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.
@@ -17,6 +16,8 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
+| Riviera Keys: the beach drop, the bridge gap, linked slides in the old town and under the lagoon, places to drive through | `cc/riviera-upgrade` | Sojun to drive it |
+| Midnight Skyway: linked slides, a second route at a very different height, a denser city | `cc/skyway-upgrade` | Sojun to drive it |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7.
 
@@ -40,6 +41,9 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
 6. **A car can drop through the ground at a lone giant** on Redbark Hollow. Clip the third one in `AddGiants` (the first
    bend of the weave) on its left at 150 km/h: the car tips over and falls through beside the trunk. The
    `cut` runs of `tools/test/Trunks.cs.txt` show it. It was already so in build 6.
+7. **A rare crash inside .NET.** A run of the game now and then stops with "internal error in the .NET Runtime"
+   (exit code 0xc000001d) in the Windows event log. Once it named `GodotObject.Finalize`. Seen in several test runs on
+   December 24, one of them while the frame rate test switched DETAIL to HIGH; the next 10 runs of that test were clean.
 
 ## Ask Sojun before starting
 

@@ -105,14 +105,15 @@ namespace HoverRacer
         }
 
         /// <summary>
-        /// Midnight Skyway: a 4.1 km clockwise night-city circuit for drivers who
+        /// Midnight Skyway: a 4.4 km clockwise night-city circuit for drivers who
         /// already know the car. In order: main straight through the Gate tower,
-        /// a banked plunge to street level, a narrow run between buildings, a
-        /// 270-degree climb round a tower that crosses back over the street, a
-        /// rooftop bend with an open edge, a steep drop, then a fork. The main
-        /// route brakes for a tight left and a hairpin; the alternate route
-        /// switchbacks down through a parking garage. They meet again before the
-        /// arcade, a big jump, a pair of esses and the last corner.
+        /// a banked plunge to street level, five linked slides between buildings, a
+        /// 270-degree climb round a tower that crosses back over the street, then a
+        /// fork on the rooftops. The main route takes a bend with an open edge, a
+        /// steep drop through a hotel, four linked slides, a tight left, the food
+        /// court hairpin and four more slides. The alternate route stays up on the
+        /// roofs and comes down last, through a parking garage. They meet again
+        /// before the arcade, a big jump, a pair of esses and the last corner.
         /// </summary>
         public static TrackPath MidnightSkyway()
         {
@@ -141,12 +142,12 @@ namespace HoverRacer
                 .Grade(m.Climb, street + 51.0f, 60.0f)
                 .Grade(m.ClimbEnd + 10.0f, roof, 110.0f)
                 .Grade(m.Drop + 45.0f, roof, 72.0f)
-                .Grade(m.Drop + 240.0f, plaza, 130.0f)
-                .Grade(m.Brake + 40.0f, plaza, 50.0f)
+                .Grade(m.Drop + 236.0f, plaza, 160.0f)
+                .Grade(m.Plaza[3], plaza, 50.0f)
                 .Grade(m.Tight, plaza - 4.0f, 50.0f)
                 .Grade(m.Hairpin, plaza + 5.0f, 50.0f)
                 .Grade(m.HairpinEnd + 20.0f, plaza + 5.0f, 60.0f)
-                .Grade(m.Bend + 40.0f, back, 90.0f)
+                .Grade(m.MarketEnd[2], back, 90.0f)
                 .Grade(m.ArcadeEnd + 15.0f, back, 70.0f)
                 .Grade(lip - 45.0f, back + 40.0f - kick * 45.0f, 60.0f)
                 .Grade(lip, back + 40.0f, 0.0f)
@@ -160,14 +161,14 @@ namespace HoverRacer
             // Widths: roomy where you pass or land, tight between buildings.
             b.RoadWidth(0.0f, 26.0f).RoadWidth(m.Plunge - 60.0f, 26.0f)
                 .RoadWidth(m.Plunge + 40.0f, 22.0f).RoadWidth(m.PlungeEnd - 40.0f, 22.0f)
-                .RoadWidth(m.PlungeEnd + 50.0f, 14.0f).RoadWidth(m.Cork - 90.0f, 14.0f)
+                .RoadWidth(m.Alley[0] - 10.0f, 19.0f).RoadWidth(m.AlleyEnd[4], 19.0f)
                 .RoadWidth(m.Cork - 20.0f, 20.0f).RoadWidth(m.CorkEnd, 20.0f)
                 .RoadWidth(m.CorkEnd + 60.0f, 16.0f).RoadWidth(m.Climb + 20.0f, 16.0f)
-                .RoadWidth(m.ClimbEnd, 20.0f).RoadWidth(m.Edge + 30.0f, 22.0f).RoadWidth(m.Drop, 22.0f)
-                .RoadWidth(m.Drop + 80.0f, 17.0f).RoadWidth(m.Fork - 75.0f, 17.0f)
-                .RoadWidth(m.Fork, 30.0f).RoadWidth(m.Fork + 20.0f, 30.0f).RoadWidth(m.Fork + 90.0f, 20.0f)
-                .RoadWidth(m.HairpinStart, 20.0f).RoadWidth(m.HairpinStart + 40.0f, 24.0f).RoadWidth(m.HairpinEnd, 24.0f)
-                .RoadWidth(m.HairpinEnd + 60.0f, 17.0f).RoadWidth(m.Join - 85.0f, 17.0f)
+                .RoadWidth(m.Fork - 75.0f, 17.0f).RoadWidth(m.Fork, 30.0f).RoadWidth(m.Fork + 20.0f, 30.0f)
+                .RoadWidth(m.Fork + 85.0f, 22.0f).RoadWidth(m.Drop, 22.0f)
+                .RoadWidth(m.Drop + 80.0f, 17.0f).RoadWidth(m.Plaza[0] - 60.0f, 18.0f).RoadWidth(m.Plaza[0], 21.0f)
+                .RoadWidth(m.HairpinStart, 21.0f).RoadWidth(m.HairpinStart + 40.0f, 24.0f).RoadWidth(m.HairpinEnd, 24.0f)
+                .RoadWidth(m.HairpinEnd + 60.0f, 20.0f).RoadWidth(m.Join - 85.0f, 19.0f)
                 .RoadWidth(m.Join - 15.0f, 28.0f).RoadWidth(m.Join, 28.0f).RoadWidth(m.Join + 70.0f, 18.0f)
                 .RoadWidth(m.ArcadeEnd - 10.0f, 18.0f).RoadWidth(m.ArcadeEnd + 60.0f, 22.0f)
                 .RoadWidth(lip, 22.0f).RoadWidth(landing - 2.0f, 34.0f).RoadWidth(landing + 20.0f, 34.0f).RoadWidth(lip + 174.0f, 26.0f)
@@ -175,14 +176,14 @@ namespace HoverRacer
                 .RoadWidth(m.Last - 10.0f, 22.0f).RoadWidth(m.LastEnd, 22.0f).RoadWidth(m.End - 60.0f, 26.0f).RoadWidth(m.End + 10.0f, 26.0f);
 
             BankCorner(b, m.Plunge, m.PlungeEnd, -16.0f, 55.0f);
-            BankCorner(b, m.Kink1, m.Kink1End, 7.0f, 20.0f);
-            BankCorner(b, m.Kink2, m.Kink2End, -7.0f, 20.0f);
+            for (int k = 0; k < 5; k++) BankCorner(b, m.Alley[k], m.AlleyEnd[k], k % 2 == 0 ? 7.0f : -7.0f, 11.0f);
             BankCorner(b, m.Cork, m.CorkEnd, 14.0f, 35.0f);
             BankCorner(b, m.Climb, m.ClimbEnd, 12.0f, 40.0f);
             BankCorner(b, m.Edge, m.Drop, -4.0f, 40.0f);
-            BankCorner(b, m.Tight, m.TightEnd, 7.0f, 22.0f);
+            for (int k = 0; k < 4; k++) BankCorner(b, m.Plaza[k], m.PlazaEnd[k], k % 2 == 0 ? 8.0f : -8.0f, 12.0f);
+            BankCorner(b, m.Tight, m.TightEnd, 7.0f, 16.0f);
             BankCorner(b, m.Hairpin, m.HairpinEnd, -11.0f, 34.0f);
-            BankCorner(b, m.Bend, m.BendEnd, -8.0f, 40.0f);
+            for (int k = 0; k < 4; k++) BankCorner(b, m.Market[k], m.MarketEnd[k], k % 2 == 0 ? 8.0f : -8.0f, 12.0f);
             BankCorner(b, m.Ess, m.EssEnd, 12.0f, 30.0f);
             BankCorner(b, m.Ess2, m.Ess2End, -12.0f, 30.0f);
             BankCorner(b, m.Last, m.LastEnd, -14.0f, 40.0f);
@@ -193,8 +194,7 @@ namespace HoverRacer
             float openFrom = m.Edge + 20.0f, openTo = m.Drop - 6.0f;
             b.Fence(0.0f, m.End - 1.0f, 8.0f)
                 .Fence(m.Cork - 30.0f, m.CorkEnd + 60.0f, 11.0f)
-                .Fence(m.Drop + 20.0f, m.Fork - 40.0f, 12.0f)
-                .Fence(m.Tight - 40.0f, m.HairpinEnd + 40.0f, 13.0f)
+                .Fence(m.Drop + 20.0f, m.HairpinEnd + 40.0f, 13.0f)
                 .Fence(lip - 70.0f, lip, 11.0f)
                 .Fence(landing, lip + 234.0f, 22.0f)
                 .Ledge(lip, landing, 230.0f, m.Join - 90.0f, 200)
@@ -205,24 +205,23 @@ namespace HoverRacer
             path.NightCity = true;
             path.Checkpoints = new[]
             {
-                0, At(m.Plunge + 60.0f), At(m.PlungeEnd + 30.0f), At(m.Cork - 40.0f), At(m.CorkEnd + 30.0f), At(m.ClimbEnd),
-                At(m.Drop - 10.0f), At(m.Fork - 40.0f), At(m.HairpinStart - 30.0f), At(m.HairpinEnd + 15.0f), At(m.Join + 60.0f),
+                0, At(m.Plunge + 60.0f), At(m.PlungeEnd + 30.0f), At(m.AlleyEnd[2]), At(m.Cork - 40.0f), At(m.CorkEnd + 30.0f), At(m.ClimbEnd),
+                At(m.Fork - 20.0f), At(m.Drop - 10.0f), At(m.Plaza[0] - 20.0f), At(m.PlazaEnd[2]), At(m.HairpinEnd + 15.0f), At(m.Join + 60.0f),
                 At(m.ArcadeEnd + 30.0f), At(m.Ess - 20.0f), At(m.Last - 40.0f),
             };
             AddCorner(path, m.Plunge, m.PlungeEnd, right, false);
-            AddCorner(path, m.Kink1, m.Kink1End, left, false);
-            AddCorner(path, m.Kink2, m.Kink2End, right, false);
+            for (int k = 0; k < 5; k++) AddCorner(path, m.Alley[k], m.AlleyEnd[k], k % 2 == 0 ? left : right, false);
             AddCorner(path, m.Cork, m.CorkEnd, left, true);
             AddCorner(path, m.Climb, m.ClimbEnd, left, false);
             AddCorner(path, m.Edge, openFrom, right, false);
+            for (int k = 0; k < 4; k++) AddCorner(path, m.Plaza[k], m.PlazaEnd[k], k % 2 == 0 ? left : right, false);
             AddCorner(path, m.Tight, m.TightEnd, left, true);
             AddCorner(path, m.Hairpin, m.HairpinEnd, right, true);
-            AddCorner(path, m.Bend, m.BendEnd, right, false);
+            for (int k = 0; k < 4; k++) AddCorner(path, m.Market[k], m.MarketEnd[k], k % 2 == 0 ? left : right, false);
             AddCorner(path, m.Ess, m.EssEnd, left, false);
             AddCorner(path, m.Ess2, m.Ess2End, right, false);
             AddCorner(path, m.Last, m.LastEnd, right, false);
             path.BrakeBoards.Add(At(m.Cork));
-            path.BrakeBoards.Add(At(m.Tight));
 
             path.Aprons.Add(new TrackApron { From = At(openFrom) - 2, To = At(openTo) + 2, Side = left, Width = 9.0f, Drop = 0.25f });
             AddFeature(path, CityFeatureKind.Passage, "MERIDIAN", m.Gate, m.Gate + 44.0f, 4.0f, 13.0f, 95.0f, 20.0f);
@@ -235,63 +234,81 @@ namespace HoverRacer
             arcade.Shops = true;
             AddFeature(path, CityFeatureKind.Canyon, "", m.Ess - 40.0f, m.Ess2End + 20.0f, 5.0f, 0.0f, 90.0f, 0.0f);
 
-            AddStacks(path, b, m, plaza, back);
+            // More of the city to drive through: a hotel on the way down, and a hall before the last corner.
+            AddFeature(path, CityFeatureKind.Passage, "LUMA HOTEL", m.Drop + 142.0f, m.Drop + 190.0f, 4.0f, 14.0f, 60.0f, 14.0f);
+            CityFeature market = AddFeature(path, CityFeatureKind.Canyon, "", m.Plaza[0] - 40.0f, m.Tight - 12.0f, 3.5f, 0.0f, 80.0f, 0.0f);
+            market.Shops = true;
+            AddFeature(path, CityFeatureKind.Canyon, "", m.HairpinEnd + 60.0f, m.BendEnd, 4.0f, 0.0f, 75.0f, 0.0f);
+            AddFeature(path, CityFeatureKind.Passage, "VERTEX HALL", m.Ess2End + 44.0f, m.Last - 34.0f, 5.0f, 14.0f, 70.0f, 18.0f);
+            AddFeature(path, CityFeatureKind.Canyon, "", m.LastEnd + 30.0f, m.End - 40.0f, 9.0f, 0.0f, 95.0f, 0.0f);
+
+            AddStacks(path, b, m, roof, back);
             return path;
         }
 
         /// <summary>
-        /// The alternate route: right at the fork, into a parking garage, and down
-        /// three tight switchbacks to street side of the arcade. Narrower than the
-        /// main route, with no room to recover a bad slide.
+        /// The alternate route, the High Line: right at the fork on the roofs, and it
+        /// stays up there while the main road falls to the plaza. Four linked slides
+        /// from roof to roof, through a penthouse, then a long fall and a tight turn
+        /// down through a parking garage to the arcade. Narrower than the main route,
+        /// with no room to recover a bad slide.
         /// </summary>
         private static void AddStacks(TrackPath path, TrackPathBuilder main, SkywayMarks m, float top, float bottom)
         {
-            const float width = 13.0f;
-            const float leg = 148.0f; // length of the first switchback leg; longer makes the whole route slower
+            const float width = 14.0f, link = 8.0f, peak = 8.0f; // the High Line rises a little above the fork
             (Vector2 start, float startHeading) = main.Pose(m.Fork + 6.0f, 8.0f);
             (Vector2 end, float endHeading) = main.Pose(m.Join, 7.0f);
             float turn = Mathf.PosMod(endHeading - startHeading, 360.0f);
 
-            var a = new float[8];
+            const int garageTurn = 10;
+            float[] from = new float[garageTurn + 1], to = new float[garageTurn + 1]; // bends, right and left in turn: off the roof, four linked, the corner, four linked on the way down, the garage
+            float finish = 0.0f;
             TrackPathBuilder Layout(float x, float y)
             {
                 var b = new TrackPathBuilder(start, startHeading) { SmoothKeys = true, BankAboutCentre = true, Open = true };
-                b.Arc(140.0f, 22.0f).Straight(x);
-                a[0] = b.Distance;
-                a[1] = b.Arc(32.0f, 96.0f).Distance;
-                a[2] = b.Straight(leg).Distance;
-                a[3] = b.Arc(26.0f, -178.0f).Distance;
-                a[4] = b.Straight(y).Distance;
-                a[5] = b.Arc(26.0f, turn - 22.0f - 96.0f + 178.0f - 15.0f).Distance;
-                a[6] = b.Straight(60.0f).Distance;
-                b.Arc(140.0f, 15.0f).Straight(6.0f);
-                a[7] = b.Distance;
+                void Bend(int k, float straight, float radius, float degrees) { from[k] = b.Straight(straight).Distance; to[k] = b.Arc(radius, degrees).Distance; }
+                b.Arc(140.0f, 22.0f);
+                Bend(0, 6.0f, 46.0f, 113.0f);
+                Bend(1, 40.0f, 46.0f, -46.0f);
+                Bend(2, link, 46.0f, 92.0f);
+                Bend(3, link, 46.0f, -92.0f);
+                Bend(4, link, 46.0f, 46.0f);
+                Bend(5, y, 48.0f, -125.0f);
+                Bend(6, 24.0f, 50.0f, 38.0f);
+                Bend(7, link, 50.0f, -76.0f);
+                Bend(8, link, 50.0f, 76.0f);
+                Bend(9, link, 50.0f, -38.0f);
+                Bend(garageTurn, x, 32.0f, turn - 22.0f - 113.0f + 125.0f - 15.0f);
+                b.Straight(60.0f).Arc(140.0f, 15.0f).Straight(6.0f);
+                finish = b.Distance;
                 return b;
             }
 
             Vector2 solved = TrackPathBuilder.SolveLengths((x, y) => Layout(x, y).Position, end);
             TrackPathBuilder branch = Layout(solved.X, solved.Y);
-            branch.Grade(0.0f, top, 10.0f).Grade(a[1] - 15.0f, top, 40.0f)
-                .Grade(a[2] - 12.0f, top - 17.0f, 40.0f).Grade(a[3] + 12.0f, top - 17.0f, 40.0f)
-                .Grade(a[4] - 10.0f, bottom - 5.0f, 40.0f).Grade(a[5] - 25.0f, bottom - 5.0f, 40.0f)
-                .Grade(a[6] - 22.0f, bottom, 40.0f).Grade(a[7] + 5.0f, bottom, 10.0f);
-            branch.RoadWidth(0.0f, width).RoadWidth(a[0], width).RoadWidth(a[0] + 25.0f, 15.0f).RoadWidth(a[1], width)
-                .RoadWidth(a[2] - 10.0f, width).RoadWidth(a[2] + 25.0f, 16.0f).RoadWidth(a[3] - 10.0f, 16.0f).RoadWidth(a[3] + 25.0f, width)
-                .RoadWidth(a[4] - 10.0f, width).RoadWidth(a[4] + 25.0f, 16.0f).RoadWidth(a[5] - 10.0f, 16.0f).RoadWidth(a[5] + 30.0f, width)
-                .RoadWidth(a[7] + 5.0f, width);
-            BankCorner(branch, a[0], a[1], -8.0f, 20.0f);
-            BankCorner(branch, a[2], a[3], 8.0f, 20.0f);
-            BankCorner(branch, a[4], a[5], -8.0f, 20.0f);
-            branch.Bank(a[7] + 5.0f, 0.0f);
-            branch.Fence(0.0f, a[7] + 4.0f, 8.8f);
+            branch.Grade(0.0f, top, 10.0f).Grade(to[0], top, 60.0f)
+                .Grade(from[2], top + peak, 60.0f).Grade(from[5] - 30.0f, top + peak, 70.0f)
+                .Grade(from[garageTurn] - 20.0f, bottom + 5.0f, 90.0f).Grade(to[garageTurn] + 10.0f, bottom, 40.0f).Grade(finish + 5.0f, bottom, 10.0f);
+            branch.RoadWidth(0.0f, width).RoadWidth(from[0], width).RoadWidth(from[0] + 25.0f, 17.0f).RoadWidth(to[4], 17.0f)
+                .RoadWidth(to[4] + 30.0f, width).RoadWidth(from[6] - 20.0f, width).RoadWidth(from[6], 17.0f)
+                .RoadWidth(to[garageTurn] - 10.0f, 17.0f).RoadWidth(to[garageTurn] + 30.0f, width).RoadWidth(finish + 5.0f, width);
+            for (int k = 0; k <= garageTurn; k++)
+            {
+                bool right = k % 2 == 0, linked = (k >= 1 && k <= 4) || (k >= 6 && k <= 9);
+                BankCorner(branch, from[k], to[k], right ? -8.0f : 8.0f, linked ? 11.0f : 18.0f);
+            }
 
-            TrackPath stacks = branch.Build("The Stacks", width, 0.0f, 1);
-            stacks.NightCity = true;
-            path.AttachBranch(stacks);
-            AddCorner(stacks, a[0], a[1], 1, true);
-            AddCorner(stacks, a[2], a[3], -1, true);
-            AddCorner(stacks, a[4], a[5], 1, true);
-            CityFeature garage = AddFeature(stacks, CityFeatureKind.Passage, "THE STACKS", a[0] - 24.0f, a[5] - 27.0f, 1.6f, 9.0f, 26.0f, 12.0f);
+            branch.Bank(finish + 5.0f, 0.0f);
+            branch.Fence(0.0f, finish + 4.0f, 10.0f);
+
+            TrackPath high = branch.Build("The High Line", width, 0.0f, 1);
+            high.NightCity = true;
+            path.AttachBranch(high);
+            for (int k = 0; k <= garageTurn; k++) AddCorner(high, from[k], to[k], k % 2 == 0 ? 1 : -1, k == 0 || k == 5 || k == garageTurn);
+            AddFeature(high, CityFeatureKind.Rooftop, "", to[0] - 10.0f, to[4], 6.0f, 0.0f, 0.0f, 0.0f);
+            AddFeature(high, CityFeatureKind.Passage, "CLOUD NINE", to[4] + 14.0f, from[5] - 14.0f, 3.0f, 11.0f, 24.0f, 12.0f);
+            AddFeature(high, CityFeatureKind.Canyon, "", from[6] - 30.0f, to[9] + 4.0f, 3.5f, 0.0f, 60.0f, 0.0f);
+            CityFeature garage = AddFeature(high, CityFeatureKind.Passage, "THE STACKS", from[garageTurn] - 70.0f, to[garageTurn] + 20.0f, 1.6f, 9.0f, 26.0f, 12.0f);
             garage.Style = 1;
         }
 
@@ -300,8 +317,10 @@ namespace HoverRacer
         /// <summary>Distances round Midnight Skyway where each part starts and ends.</summary>
         private class SkywayMarks
         {
-            public float Gate, Plunge, PlungeEnd, Kink1, Kink1End, Kink2, Kink2End, Cork, CorkEnd, Climb, ClimbEnd, Edge, Drop, Fork, Brake;
-            public float Tight, TightEnd, HairpinStart, Hairpin, HairpinEnd, Bend, BendEnd, Join, Arcade, ArcadeEnd, Ess, EssEnd, Ess2, Ess2End, Last, LastEnd, End;
+            public float Gate, Plunge, PlungeEnd, Cork, CorkEnd, Climb, ClimbEnd, Edge, Drop, Fork;
+            public float Tight, TightEnd, HairpinStart, Hairpin, HairpinEnd, BendEnd, Join, Arcade, ArcadeEnd, Ess, EssEnd, Ess2, Ess2End, Last, LastEnd, End;
+            // The linked slides, one entry per bend: in the street, over the plaza, and out of the food court.
+            public readonly float[] Alley = new float[5], AlleyEnd = new float[5], Plaza = new float[4], PlazaEnd = new float[4], Market = new float[4], MarketEnd = new float[4];
         }
 
         private static TrackPathBuilder SkywayMain(float mainStraight, float backStraight, SkywayMarks m)
@@ -310,26 +329,47 @@ namespace HoverRacer
             m.Plunge = b.Straight(mainStraight).Distance;
             m.Gate = m.Plunge - 100.0f;
             m.PlungeEnd = b.Arc(150.0f, 90.0f).Distance;         // banked, falling to the street
-            m.Kink1 = b.Straight(120.0f).Distance;               // between the buildings
-            m.Kink1End = b.Arc(160.0f, -30.0f).Distance;
-            m.Kink2 = b.Straight(40.0f).Distance;
-            m.Kink2End = b.Arc(160.0f, 30.0f).Distance;
-            m.Cork = b.Straight(120.0f).Distance;                // round the Halo tower
+            float link = 8.0f;                                   // the alleys: five linked slides between the buildings
+            m.Alley[0] = b.Straight(75.0f).Distance;
+            m.AlleyEnd[0] = b.Arc(46.0f, -50.0f).Distance;
+            m.Alley[1] = b.Straight(link).Distance;
+            m.AlleyEnd[1] = b.Arc(46.0f, 80.0f).Distance;
+            m.Alley[2] = b.Straight(link).Distance;
+            m.AlleyEnd[2] = b.Arc(46.0f, -80.0f).Distance;
+            m.Alley[3] = b.Straight(link).Distance;
+            m.AlleyEnd[3] = b.Arc(46.0f, 80.0f).Distance;
+            m.Alley[4] = b.Straight(link).Distance;
+            m.AlleyEnd[4] = b.Arc(46.0f, -30.0f).Distance;
+            m.Cork = b.Straight(80.0f).Distance;                 // round the Halo tower
             m.CorkEnd = b.Arc(42.0f, -270.0f).Distance;
             m.Climb = b.Straight(100.0f).Distance;               // back over the street, still climbing
             m.ClimbEnd = b.Arc(110.0f, -110.0f).Distance;
-            m.Edge = b.Straight(90.0f).Distance;                 // across the roofs
+            m.Fork = m.ClimbEnd + 50.0f;
+            m.Edge = b.Straight(125.0f).Distance;                // across the roofs, where the routes part
             m.Drop = b.Arc(170.0f, 60.0f).Distance;
-            m.Fork = b.Straight(300.0f).Distance;                // off the last roof
-            m.Brake = b.Straight(90.0f).Distance;
-            m.Tight = b.Straight(105.0f).Distance;
+            m.Plaza[0] = b.Straight(250.0f).Distance;            // off the last roof, and four linked slides over the plaza
+            m.PlazaEnd[0] = b.Arc(62.0f, -32.0f).Distance;
+            m.Plaza[1] = b.Straight(link).Distance;
+            m.PlazaEnd[1] = b.Arc(62.0f, 64.0f).Distance;
+            m.Plaza[2] = b.Straight(link).Distance;
+            m.PlazaEnd[2] = b.Arc(62.0f, -64.0f).Distance;
+            m.Plaza[3] = b.Straight(link).Distance;
+            m.PlazaEnd[3] = b.Arc(62.0f, 32.0f).Distance;
+            m.Tight = b.Straight(34.0f).Distance;
             m.TightEnd = b.Arc(30.0f, -92.0f).Distance;
             m.HairpinStart = m.TightEnd;
             m.Hairpin = b.Straight(75.0f).Distance;
             m.HairpinEnd = b.Arc(34.0f, 197.0f).Distance;
-            m.Bend = b.Straight(190.0f).Distance;
-            m.BendEnd = b.Arc(220.0f, 35.0f).Distance;
-            m.Join = m.BendEnd + 90.0f;
+            m.Market[0] = b.Straight(66.0f).Distance;            // out of the food court: four more, swinging round to the west
+            m.MarketEnd[0] = b.Arc(60.0f, -30.0f).Distance;
+            m.Market[1] = b.Straight(link).Distance;
+            m.MarketEnd[1] = b.Arc(56.0f, 68.0f).Distance;
+            m.Market[2] = b.Straight(link).Distance;
+            m.MarketEnd[2] = b.Arc(56.0f, -64.0f).Distance;
+            m.Market[3] = b.Straight(link).Distance;
+            m.MarketEnd[3] = b.Arc(56.0f, 61.0f).Distance;
+            m.BendEnd = m.MarketEnd[3];
+            m.Join = m.BendEnd + 115.0f;
             m.Arcade = m.Join + 60.0f;
             m.ArcadeEnd = m.Arcade + 150.0f;
             m.Ess = b.Straight(backStraight).Distance;
