@@ -14,6 +14,12 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.
 
+## Taken by Claude Code (leave these files alone until it's merged)
+
+| What | Branch | Waits for |
+| --- | --- | --- |
+| Forest map, track 6: its own `TrackDefinitions` file and scenery folder. No sound, it uses the practice music | `cc/forest-map` | Sojun's OK on the plan (layout, routes, look) before it's built |
+
 ## Free, and a good fit for Claude Code on a Windows PC
 
 The cloud side has no Windows and no graphics card, so nothing here has been checked on a real PC by an agent.
