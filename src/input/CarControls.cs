@@ -18,6 +18,8 @@ namespace HoverRacer
         public float Steer { get; protected set; }
         /// <summary>Held to drift. Let go to be paid the boost.</summary>
         public bool Drift { get; protected set; }
+        /// <summary>Held to spend energy on speed.</summary>
+        public bool Boost { get; protected set; }
 
         /// <summary>
         /// Work out this tick's values. Called during the start countdown too, when the
@@ -39,6 +41,7 @@ namespace HoverRacer
             Brake = HandsOff ? 0.0f : Input.GetActionStrength(InputSetup.Brake);
             Steer = HandsOff ? 0.0f : steer;
             Drift = !HandsOff && Input.IsActionPressed(InputSetup.Drift);
+            Boost = !HandsOff && Input.IsActionPressed(InputSetup.Boost);
         }
     }
 

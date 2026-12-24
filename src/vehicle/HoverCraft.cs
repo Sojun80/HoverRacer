@@ -415,8 +415,8 @@ namespace HoverRacer
                 _boostTimer = Mathf.Max(0.0f, _boostTimer - dt);
             }
 
-            bool canBoost = !Held && OffRoadShare < 0.5f && Input.GetActionStrength(InputSetup.Brake) < 0.3f;
-            Energy.Step(t.Energy, Input.IsActionPressed(InputSetup.Boost), canBoost, grounded > 0, dt);
+            bool canBoost = !Held && OffRoadShare < 0.5f && Controls.Brake < 0.3f;
+            Energy.Step(t.Energy, Controls.Boost, canBoost, grounded > 0, dt);
 
             if (grounded == 0)
             {
