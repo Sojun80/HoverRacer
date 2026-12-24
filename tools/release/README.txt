@@ -262,13 +262,14 @@ drop the zip into the chat. The game never sends anything by itself.
 
 Three cars: pick one on the CAR row, on the title screen or the track list
 (left and right, controller too). It's remembered, and each car has its own
-best times and ghosts. Your times so far are the Kingfisher's.
-- Swift (light): quickest off the line, sharpest in turns, lowest top speed,
-  small slide boosts. Wall hits cost it the most.
+best times and ghosts. A new player starts in the Swift; a car you've
+picked stays picked.
+- Swift (light), the one to start with: quickest off the line, sharpest in
+  turns, lowest top speed, small slide boosts. Wall hits cost it the most.
 - Kingfisher: the all-rounder, unchanged.
-- Condor (heavy, big engines): slow to get going and turns wide, then the
-  highest top speed and the biggest slide boosts. Steadier over sand and
-  rough ground.
+- Condor (heavy, big engines), hard to handle: slow to get going and turns
+  wide, then the highest top speed and the biggest slide boosts. Steadier
+  over sand and rough ground.
 In craft.cfg the Swift's own numbers are in the [light.xxx] sections at the
 end and the Condor's in [heavy.xxx].
 

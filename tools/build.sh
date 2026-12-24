@@ -108,7 +108,7 @@ if [ -n "$laps$test" ]; then
   for m in $laps; do
     echo "== laps, map $m"
     route=""; [ "$m" -ge 3 ] && route="route=mix"
-    timeout 600 "$GODOT" --headless --path . res://T.tscn --fixed-fps 120 -- mode=$m $route laps=3 secs=250 >"$WORK/laps-$m.log" 2>&1 || true
+    timeout 600 "$GODOT" --headless --path . res://T.tscn --fixed-fps 120 -- mode=$m $route laps=3 secs=250 car=car_1 >"$WORK/laps-$m.log" 2>&1 || true
     grep -E "^LAP|^RESULT|Exception" "$WORK/laps-$m.log" | head -8 || true
   done
   if [ -n "$test" ]; then

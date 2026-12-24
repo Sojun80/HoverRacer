@@ -23,6 +23,7 @@ namespace HoverRacer
 
         private Label _stats;
         private Label _status;
+        private Label _where;
         private Label _help;
         private Label _notice;
         private double _noticeTimer;
@@ -67,6 +68,17 @@ namespace HoverRacer
 
             _stats = AddLabel(new Vector2(24, 16), 18);
             _status = AddLabel(new Vector2(24, 44), 18);
+            // Where the car is, just above the build number in the bottom left, for screenshots.
+            _where = new Label { Name = "Where", MouseFilter = Control.MouseFilterEnum.Ignore };
+            _where.AddThemeFontSizeOverride("font_size", 16);
+            _where.AddThemeColorOverride("font_color", new Color(1.0f, 1.0f, 1.0f, 0.85f));
+            _where.AddThemeColorOverride("font_outline_color", new Color(0.0f, 0.0f, 0.0f, 0.7f));
+            _where.AddThemeConstantOverride("outline_size", 4);
+            _where.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
+            _where.GrowVertical = Control.GrowDirection.Begin;
+            _where.OffsetLeft = 10.0f;
+            _where.OffsetBottom = -24.0f;
+            AddChild(_where);
             // Small enough to end above the minimap.
             _help = AddLabel(new Vector2(24, 76), 14);
             _help.Text = HelpText;
@@ -128,6 +140,12 @@ namespace HoverRacer
 
         private RacePlaces _places;
         private bool _inRace, _helpWasOn;
+
+        /// <summary>The track, route, distance along the lap, x y z and heading, in the bottom left.</summary>
+        public void ShowWhere(string text)
+        {
+            if (_where != null) _where.Text = text;
+        }
 
         public void ShowStatus(string message, bool isError = false)
         {

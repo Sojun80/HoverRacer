@@ -18,10 +18,10 @@ namespace HoverRacer
             new EngineChoice("Less hiss", EngineVoice.Classic),
             new EngineChoice("Even less hiss", EngineVoice.ClassicSoft));
 
-        public static readonly CarProfile Light = new CarProfile("light", "Swift", "Light. Quick off the line, sharp in turns. Wall hits hurt it more.", CarHulls.Kite,
+        public static readonly CarProfile Light = new CarProfile("light", "Swift", "The one to start with. Quick off the line, sharp in turns. Wall hits hurt it more.", CarHulls.Kite,
             new EngineChoice("Glide", EngineVoice.Glide));
 
-        public static readonly CarProfile Heavy = new CarProfile("heavy", "Condor", "Heavy, big engines. Slow to get going, then the fastest of all.", CarHulls.Barrels,
+        public static readonly CarProfile Heavy = new CarProfile("heavy", "Condor", "Heavy and hard to handle. Slow to get going and to turn, then the fastest of all.", CarHulls.Barrels,
             new EngineChoice("Deep", EngineVoice.Deep));
 
         /// <summary>Every car, in the order the menu goes through them.</summary>
@@ -31,7 +31,7 @@ namespace HoverRacer
         /// The car picked in this PC's menu, kept between runs. Only for the menus and for setting up
         /// the player's own car: every car on the track has its own HoverCraft.Profile.
         /// </summary>
-        public static CarProfile Current { get; private set; } = Find(GameSettings.LoadCar()) ?? First;
+        public static CarProfile Current { get; private set; } = Find(GameSettings.LoadCar()) ?? Light; // a new player starts in the Swift; a car picked before stays picked
 
         /// <summary>The car with this Id, or null.</summary>
         public static CarProfile Find(string id) => Array.Find(All, c => c.Id == id);

@@ -109,6 +109,59 @@ namespace HoverRacer
             return sb.ToString().Trim();
         }
 
+        /// <summary>Where the car is: the road it's on, the nearest sample and how far along the lap.</summary>
+        public struct Spot
+        {
+            public string Track, Route;
+            public TrackPath Road;
+            public int Sample;
+            public float Distance, Heading;
+            public Vector3 Position;
+            public bool WrongWay;
+        }
+
+        /// <summary>The spot as a mark saves it and the HUD shows it.</summary>
+        public Spot Where()
+        {
+            (TrackPath track, LapTimer timer, int mode) = Context();
+            var spot = new Spot { Track = track?.Name ?? "Test space", Route = "", Road = track, Sample = -1, Position = Craft.GlobalPosition };
+            Vector3 nose = -Craft.GlobalTransform.Basis.Z;
+            spot.Heading = Mathf.RadToDeg(Mathf.Atan2(nose.X, nose.Z)); // same as the marks have always saved
+            if (track == null) return spot;
+            TrackPath road = timer != null && timer.OnAlternateRoute && track.Branch != null ? track.Branch : track;
+            float best = float.MaxValue;
+            for (int i = 0; i < road.Count; i++)
+            {
+                float d = road.Points[i].DistanceSquaredTo(spot.Position);
+                if (d < best) { best = d; spot.Sample = i; }
+            }
+
+            spot.Road = road;
+            spot.Route = road == track ? "main" : "alternate";
+            spot.Distance = spot.Sample * TrackPath.Step;
+            spot.WrongWay = timer != null && timer.WrongWay;
+            return spot;
+        }
+
+        /// <summary>One line for the HUD, so a screenshot says where it was taken.</summary>
+        public static string Describe(Spot s)
+        {
+            var c = CultureInfo.InvariantCulture;
+            string along = s.Sample < 0 ? "" : string.Format(c, "   {0} route {1:0} m", s.Route, s.Distance);
+            return string.Format(c, "{0}   build {1}{2}   x {3:0.0}  y {4:0.0}  z {5:0.0}   heading {6:0}°{7}",
+                s.Track, BuildInfo.Number, along, s.Position.X, s.Position.Y, s.Position.Z, (s.Heading + 360.0f) % 360.0f, s.WrongWay ? "   WRONG WAY" : "");
+        }
+
+        private double _whereTimer;
+
+        public override void _Process(double delta)
+        {
+            _whereTimer -= delta;
+            if (Craft == null || Hud == null || Context == null || _whereTimer > 0.0) return;
+            _whereTimer = 0.1; // ten times a second is plenty to read
+            Hud.ShowWhere(Describe(Where()));
+        }
+
         private void Mark()
         {
             (TrackPath track, LapTimer timer, int mode) = Context();
@@ -116,34 +169,24 @@ namespace HoverRacer
             string trackName = track?.Name ?? "Test space";
             string fileName = $"mark-{stamp}-build{BuildInfo.Number.Split('+')[0]}-{trackName.Replace(" ", "")}.zip";
 
-            // Where on the track: nearest sample on the road being driven.
-            int sample = -1;
-            TrackPath road = track;
-            if (track != null)
-            {
-                road = timer != null && timer.OnAlternateRoute && track.Branch != null ? track.Branch : track;
-                float best = float.MaxValue;
-                for (int i = 0; i < road.Count; i++)
-                {
-                    float d = road.Points[i].DistanceSquaredTo(Craft.GlobalPosition);
-                    if (d < best) { best = d; sample = i; }
-                }
-            }
-
+            Spot here = Where();
+            int sample = here.Sample;
+            TrackPath road = here.Road;
             Vector3 v = Craft.LinearVelocity;
-            float heading = Mathf.RadToDeg(Mathf.Atan2(-Craft.GlobalTransform.Basis.Z.X, -Craft.GlobalTransform.Basis.Z.Z));
+            float heading = here.Heading;
             double gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
             var info = new Godot.Collections.Dictionary
             {
                 ["build"] = BuildInfo.Number,
                 ["time"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
                 ["track"] = trackName,
-                ["route"] = road == null ? "" : (road == track ? "main" : "alternate"),
+                ["route"] = here.Route,
                 ["lap"] = timer?.Lap ?? 0,
                 ["lap_time"] = Math.Round(timer?.CurrentLapTime ?? 0.0, 2),
                 ["position"] = new Godot.Collections.Array { Round(Craft.GlobalPosition.X), Round(Craft.GlobalPosition.Y), Round(Craft.GlobalPosition.Z) },
                 ["sample"] = sample,
-                ["distance_m"] = sample < 0 ? -1 : Math.Round(sample * TrackPath.Step, 1),
+                ["distance_m"] = sample < 0 ? -1 : Math.Round(here.Distance, 1),
+                ["wrong_way"] = here.WrongWay,
                 ["speed_kmh"] = Math.Round(Craft.SpeedKmh, 1),
                 ["heading_deg"] = Math.Round(heading, 1),
                 ["climb_ms"] = Round(v.Y),
