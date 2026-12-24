@@ -1,0 +1,17 @@
+using Godot; using HoverRacer; using System; using System.Reflection;
+// After a restart: does the track come up with its saved best time and ghost?
+public partial class Gr : Node3D
+{
+    Main _m; int _f, _mode;
+    public override void _Ready() { _mode = int.Parse(OS.GetCmdlineUserArgs()[0]); _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(_mode); }
+    public override void _Process(double d)
+    {
+        if (++_f != 30) return;
+        var lt = (LapTimer)typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        var g = (GhostRace)typeof(Main).GetField("_ghost", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        var track = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        var rec = g.RecordFor(track);
+        GD.Print($"GR mode {_mode}: timer best {lt.BestLapTime:0.00}, record best {rec?.Best:0.00} main {rec?.BestMain:0.00} alt {rec?.BestAlternate:0.00}, best lap ghost {(rec?.BestLap != null ? "yes" : "no")}, first lap ghost {(rec?.BestStart != null ? "yes" : "no")}, ghost on {g.On}, racing now {(g.Racing != null ? "yes" : "no")}");
+        GetTree().Quit();
+    }
+}

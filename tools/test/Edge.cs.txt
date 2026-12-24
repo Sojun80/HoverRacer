@@ -1,0 +1,98 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Edge check. Part 1 (every track): wherever a road edge has no barrier, look straight down just inside and
+// outside the edge, out over the painted strip and the concrete deck edge, and list where nothing solid
+// is within 1.5 m of the road. Part 2 (Riviera Keys bridge): drop, roll slowly along, and slide in at speed.
+public partial class Edge : Node3D
+{
+    Main _m; HoverCraft _c; TrackPath _p; int _mode; int _wait, _k = -1; double _t;
+    List<(TrackPath r, int i, int side, float off, string kind)> _runs = new(); Vector3 _start; float _minRel; bool _bad; List<string> _fails = new(); int _ok;
+    static readonly float[] Offs = { -0.1f, 0.1f, 0.3f, 0.6f, 1.0f, 1.4f };
+    public override void _Ready()
+    {
+        _mode = int.Parse(OS.GetCmdlineUserArgs()[0]);
+        _m = new Main { Name = "Main" }; AddChild(_m);
+        ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
+        _m.SetMode(_mode);
+        _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+    }
+    string Name(TrackPath r, int i) { var q = r.Places.FirstOrDefault(pl => i >= pl.From && i <= pl.To); return (r == _p ? "m" : "a") + i + (q != null ? "(" + q.Kind + ")" : ""); }
+    void Scan()
+    {
+        var space = GetWorld3D().DirectSpaceState; int open = 0, holes = 0; var list = new List<string>();
+        foreach (var r in _p.Branch != null ? new[] { _p, _p.Branch } : new[] { _p })
+            for (int i = 0; i < r.Count; i++)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float wall = side < 0 ? r.LeftWalls[i] : r.RightWalls[i]; if (wall != 0) continue; open++;
+                    Vector3 right = r.Rights[i] * side; string miss = "";
+                    foreach (float o in Offs)
+                    {
+                        // Three rays 0.25 m apart along the road: a gap counts only if all three miss.
+                        int misses = 0;
+                        foreach (float t in new[] { -0.25f, 0.0f, 0.25f })
+                        {
+                            Vector3 q = r.Points[i] + right * (r.HalfWidth(i) + o) + r.Tangents[i] * t;
+                            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(q + r.Ups[i] * 2.0f, q - r.Ups[i] * 1.5f, 1));
+                            if (hit.Count == 0) misses++;
+                        }
+                        if (misses == 3) miss += $"{o:+0.0;-0.0} ";
+                    }
+                    if (miss != "") { holes++; if (list.Count < 4000) list.Add($"{Name(r, i)}{(side < 0 ? "L" : "R")}:{miss.Trim()}"); }
+                }
+        GD.Print($"EDGESCAN mode {_mode}: open edge samples {open}, with nothing solid underneath somewhere {holes}");
+        // Group consecutive misses for readability.
+        string prev = ""; int run = 0; string first = "";
+        foreach (var s in list.Append("END"))
+        {
+            string key = s.Contains(':') ? s.Substring(s.IndexOf(':')) + (s.Contains("L:") ? "L" : "R") : "";
+            if (key == prev && s != "END") { run++; continue; }
+            if (run > 0) GD.Print($"  {first} .. x{run} {prev}");
+            prev = key; run = 1; first = s.Split(':')[0];
+        }
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_wait < 30) return;
+        var cd = (StartCountdown)typeof(Main).GetField("_countdown", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m); if (cd.Counting) return;
+        typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m, null);
+        if (_k == -1 && _runs.Count == 0)
+        {
+            Scan();
+            if (_mode != 4) { GetTree().Quit(); return; }
+            var br = _p.Places.First(q => q.Kind == CoastKind.Bridge);
+            for (int i = br.From - 6; i <= br.To + 6; i += 8)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float wall = side < 0 ? _p.LeftWalls[i] : _p.RightWalls[i]; if (wall != 0) continue;
+                    foreach (float o in new[] { 0.2f, 0.9f, 1.5f }) _runs.Add((_p, i, side, o, "drop"));
+                    if ((i - br.From) % 24 == 0) { _runs.Add((_p, i, side, 0.9f, "roll")); _runs.Add((_p, i, side, -2.5f, "slide")); }
+                }
+        }
+        _t += d;
+        if (_k >= 0)
+        {
+            var sp = _runs[_k];
+            // Height of the hull above the road surface level here, while the hull centre is still over the strip.
+            Vector3 pos = _c.GlobalPosition; int n = Near(sp.r, sp.i, pos);
+            Vector3 rel = pos - sp.r.Points[n]; float lat = Mathf.Abs(rel.Dot(sp.r.Rights[n])) - sp.r.HalfWidth(n); float up = rel.Dot(sp.r.Ups[n]);
+            if (lat < 1.2f) { _minRel = Mathf.Min(_minRel, up); if (up < -1.5f) _bad = true; }
+            double len = sp.kind == "drop" ? 1.5 : (sp.kind == "roll" ? 2.0 : 0.6);
+            if (sp.kind == "roll") { Input.ActionPress(InputSetup.Throttle, 0.15f); }
+            if (sp.kind == "slide") { Input.ActionPress(InputSetup.Throttle); Input.ActionPress(InputSetup.Drift); Input.ActionPress(sp.side > 0 ? InputSetup.SteerRight : InputSetup.SteerLeft); }
+            if (_t < len) return;
+            Input.ActionRelease(InputSetup.Throttle); Input.ActionRelease(InputSetup.Drift); Input.ActionRelease(InputSetup.SteerRight); Input.ActionRelease(InputSetup.SteerLeft);
+            if (_bad) _fails.Add($"{sp.kind} {Name(sp.r, sp.i)}{(sp.side < 0 ? "L" : "R")}+{sp.off:0.0} sank {-_minRel:0.0}"); else _ok++;
+        }
+        _k++; _t = 0; _bad = false; _minRel = 99;
+        if (_k >= _runs.Count) { GD.Print($"BRIDGE {_runs.Count} runs (drops at +0.2/+0.9/+1.5, slow rolls at +0.9, slides in at speed): ok {_ok}, fell through {_fails.Count}"); foreach (var f in _fails.Take(30)) GD.Print("  " + f); GetTree().Quit(); return; }
+        var s2 = _runs[_k]; var r = s2.r;
+        Vector3 rt = r.Rights[s2.i] * s2.side;
+        Vector3 q2 = r.Points[s2.i] + rt * (r.HalfWidth(s2.i) + s2.off) + r.Ups[s2.i] * (s2.kind == "drop" ? 2.5f : 1.0f);
+        var basis = new Basis(r.Rights[s2.i], r.Ups[s2.i], -r.Tangents[s2.i]).Orthonormalized();
+        _c.RequestTeleport(new Transform3D(basis, q2));
+        _vel = s2.kind == "roll" ? r.Tangents[s2.i] * 11.0f : (s2.kind == "slide" ? (r.Tangents[s2.i] * Mathf.Cos(0.12f) + rt * Mathf.Sin(0.12f)) * 55.0f : Vector3.Zero); _set = 2;
+    }
+    static int Near(TrackPath r, int from, Vector3 pos) { int best = from; float bd = 1e9f; for (int k = -40; k <= 40; k++) { int j = r.Wrap(from + k); float dd = r.Points[j].DistanceSquaredTo(pos); if (dd < bd) { bd = dd; best = j; } } return best; }
+    Vector3 _vel; int _set;
+    public override void _Process(double delta) { if (_set > 0 && --_set == 0) _c.LinearVelocity = _vel; }
+}

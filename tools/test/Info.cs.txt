@@ -1,0 +1,60 @@
+using Godot; using HoverRacer; using System.Linq; using System.Reflection;
+public partial class Info : Node3D
+{
+    public override void _Ready()
+    {
+        var t0 = Time.GetTicksMsec();
+        var m = new Main { Name = "Main" }; AddChild(m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m)).Show(MainMenu.Screen.Hidden);
+        var t1 = Time.GetTicksMsec(); m.SetMode(4); var t2 = Time.GetTicksMsec();
+        var p = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m);
+        int openL = p.LeftWalls.Count(w => w == 0), openR = p.RightWalls.Count(w => w == 0);
+        GD.Print($"INFO load Riviera {t2 - t1} ms; open samples left {openL} right {openR} of {p.Count}");
+        string runs = ""; for (int s = -1; s <= 1; s += 2) { var w = s < 0 ? p.LeftWalls : p.RightWalls; for (int i = 0; i < p.Count;) { if (w[i] <= 0) { i++; continue; } int a = i; while (i < p.Count && w[i] > 0) i++; runs += $" {(s < 0 ? "L" : "R")}{a}-{i}"; } }
+        GD.Print("INFO WALL runs:" + runs); GD.Print($"INFO checkpoints {string.Join(",", p.Checkpoints)}");
+        { var cs = typeof(Main).Assembly.GetType("HoverRacer.CoastScenery"); var fd = (System.Collections.IDictionary)cs.GetField("_fences", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null); var plan = (float[,])fd[p]; string fr = ""; for (int s = 0; s < 2; s++) for (int i = 0; i < p.Count;) { if (plan[s, i] <= 0) { i++; continue; } int a = i; float mn = 99, mx = 0; while (i < p.Count && plan[s, i] > 0) { mn = Mathf.Min(mn, plan[s, i]); mx = Mathf.Max(mx, plan[s, i]); i++; } fr += $" {(s == 0 ? "L" : "R")}{a}-{i}({mn:0}-{mx:0}m)"; } GD.Print("INFO fences" + fr); }
+        { var bp = p.Branch; string br = ""; for (int s = -1; s <= 1; s += 2) { var w = s < 0 ? bp.LeftWalls : bp.RightWalls; for (int i = 0; i < bp.Count;) { if (w[i] <= 0) { i++; continue; } int a = i; while (i < bp.Count && w[i] > 0) i++; br += $" {(s < 0 ? "L" : "R")}{a}-{i}"; } } string pl = ""; foreach (var q in bp.Places) pl += $" {q.Kind}:{q.From}-{q.To}"; GD.Print($"INFO branch walls ({bp.Count}):" + br + " places" + pl); }
+        { string pl = ""; foreach (var q in p.Places) pl += $" {q.Kind}:{q.From}-{q.To}"; GD.Print("INFO places" + pl); string cs = ""; foreach (var c in p.Corners) cs += $" {c.From}-{c.To}{(c.Direction > 0 ? "R" : "L")}{(c.Braking ? "!" : "")}"; GD.Print("INFO corners" + cs + $" fork {p.BranchFrom}/{p.SplitMain} join {p.MeetMain}/{p.BranchTo}"); }
+        { string wl = ""; for (int i = 270; i < 340; i += 5) wl += $" {i}:{p.LeftWalls[i]:0.0}/{p.RightWalls[i]:0.0}@({p.Points[i].X:0},{p.Points[i].Z:0})"; GD.Print("INFO walls" + wl); }
+        { string ps = ""; foreach (var q in p.Patches) ps += $" {q.From}-{q.To}@{q.Centre}w{q.Width}{(q.Water ? "W" : "S")}"; GD.Print("INFO patches" + ps); }
+        var world = (Node)typeof(Main).GetField("_world", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m); int faces = 0, boxes = 0;
+        foreach (var n in world.FindChildren("*", "", true, false)) { if (n.Name == "OffRoadGround") faces = (((n.GetChild(0) as CollisionShape3D).Shape) as ConcavePolygonShape3D).GetFaces().Length / 3; if (n.Name == "Buildings") boxes = n.GetChildCount(); if (n.Name == "TrackFenceBody") GD.Print($"INFO fence tris {(((n.GetChild(0) as CollisionShape3D).Shape) as ConcavePolygonShape3D).GetFaces().Length / 3}"); }
+        foreach (int di in new[] { 1310, 1360, 1450, 1740, 1800, 1870, 850, 520, 410, 1220 })
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                string hits = "";
+                foreach (var road in new[] { p, p.Branch })
+                    for (int k = 0; k < road.Count; k += 2)
+                    {
+                        var d = road.Points[k] - p.Points[di];
+                        if (d.Y < -3 && d.Y > -15 && d.Dot(p.Rights[di]) * side > 0 && new Vector2(d.X, d.Z).Length() < p.HalfWidth(di) + 10 + road.HalfWidth(k)) { hits += $" {(road == p ? "m" : "b")}{k}(dy{d.Y:0})"; break; }
+                    }
+                GD.Print($"DIAG {di} side {side} wall {(side < 0 ? p.LeftWalls[di] : p.RightWalls[di])} y{p.Points[di].Y:0}:{hits}");
+            }
+        }
+        {
+            var cs = typeof(Main).Assembly.GetType("HoverRacer.CoastScenery");
+            var rocks = (System.Collections.Generic.List<Transform3D>)cs.GetField("_rocks", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            var c = (Vector3?)cs.GetField("_lighthouse", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            var list = rocks.Select(r => (ang: Mathf.Atan2(r.Origin.Z - c.Value.Z, r.Origin.X - c.Value.X), pos: r.Origin, rad: r.Basis.X.Length() * 0.45f)).OrderBy(x => x.ang).ToList();
+            string g = "";
+            for (int k = 0; k < list.Count; k++) { var a = list[k]; var b = list[(k + 1) % list.Count]; float gap = new Vector2(a.pos.X - b.pos.X, a.pos.Z - b.pos.Z).Length() - a.rad - b.rad; g += $" {Mathf.RadToDeg(a.ang):0}@{new Vector2(a.pos.X - c.Value.X, a.pos.Z - c.Value.Z).Length():0}r{a.rad:0.0}|gap{gap:0.0}"; }
+            GD.Print("INFO rocks" + g);
+            var mid = p.Points[1907]; GD.Print($"INFO apex dir {Mathf.RadToDeg(Mathf.Atan2(mid.Z - c.Value.Z, mid.X - c.Value.X)):0} dist {new Vector2(mid.X - c.Value.X, mid.Z - c.Value.Z).Length():0}");
+        }
+        GD.Print($"INFO off-road ground triangles {faces}, building boxes {boxes}");
+        // Why each side stays closed, sampled every 10.
+        var landT = System.Type.GetType("HoverRacer.CoastTerrain, HoverRacer");
+        int[] why = new int[6];
+        GD.Print("INFO sample  roadY  left: h@3 h@10 h@20 | right: h@3 h@10 h@20");
+        var land = System.Activator.CreateInstance(landT, p, p.Branch != null ? new[] { p, p.Branch } : new[] { p });
+        var height = landT.GetMethod("Height"); var plain = landT.GetMethod("PlainGround");
+        for (int i = 0; i < p.Count; i += 60)
+        {
+            string row = $"INFO {i,5} {p.Points[i].Y,6:0.0} plain {plain.Invoke(land, new object[] { p, i })} ";
+            for (int s = -1; s <= 1; s += 2) { foreach (float d in new[] { 3f, 10f, 20f }) { var q = p.Points[i] + new Vector3(p.Rights[i].X, 0, p.Rights[i].Z).Normalized() * s * (p.HalfWidth(i) + d); row += $"{(float)height.Invoke(land, new object[] { q.X, q.Z }) - p.Points[i].Y,6:0.0}"; } row += " |"; }
+            GD.Print(row);
+        }
+        GetTree().Quit();
+    }
+}

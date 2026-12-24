@@ -110,6 +110,7 @@ namespace HoverRacer
 
             _hud = new Hud { Name = "Hud", Craft = _craft };
             AddChild(_hud);
+            AddChild(new BuildLabel { Name = "BuildLabel" });
             _hud.SetCountdown(_countdown);
 
             _audio = new GameAudio { Name = "Audio", Craft = _craft };

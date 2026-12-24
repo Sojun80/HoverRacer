@@ -1,0 +1,24 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Reflection;
+// Looks straight down across the road at every sample (5 points across, 8 m above to 8 m below) and lists any with no road under it.
+public partial class Road : Node3D
+{
+    Main _m; int _f, _mode;
+    public override void _Ready() { _mode = int.Parse(OS.GetCmdlineUserArgs()[0]); _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(_mode); }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_f != 20) return;
+        var p = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        var space = GetWorld3D().DirectSpaceState; int n = 0, miss = 0; var list = new List<string>();
+        foreach (var r in p.Branch != null ? new[] { p, p.Branch } : new[] { p })
+            for (int i = 0; i < r.Count; i++)
+                foreach (float t in new[] { -0.9f, -0.45f, 0f, 0.45f, 0.9f })
+                {
+                    n++;
+                    int m = 0;
+                    foreach (float a in new[] { -0.25f, 0f, 0.25f }) { Vector3 q = r.Points[i] + r.Rights[i] * (r.HalfWidth(i) * t) + r.Tangents[i] * a; if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(q + Vector3.Up * 8, q + Vector3.Down * 8, 1)).Count == 0) m++; }
+                    if (m == 3) { miss++; if (list.Count < 20) list.Add($"{(r == p ? "m" : "a")}{i}@{t:0.00}"); }
+                }
+        GD.Print($"ROADSCAN mode {_mode}: {n} points, {miss} with no road within 8 m: {string.Join(" ", list)}");
+        GetTree().Quit();
+    }
+}

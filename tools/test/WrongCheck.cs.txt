@@ -1,0 +1,17 @@
+using Godot; using HoverRacer; using System; using System.Reflection;
+// Counts WRONG WAY time while the forward robot drives (it must stay at zero).
+public partial class WrongCheck : Node
+{
+    Main _m; HoverCraft _c; int _ticks, _wrong; string _where = ""; float _gap;
+    object F(object o, string n) => o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o);
+    public override void _PhysicsProcess(double d)
+    {
+        _m ??= GetParent().GetNodeOrNull<Main>("Main"); if (_m == null) return; _c ??= _m.GetNode<HoverCraft>("HoverCraft");
+        var lt = F(_m, "_lapTimer") as LapTimer; if (lt == null) return;
+        _ticks++;
+        if (_ticks % 240 == 0) { long dc = (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), pr = (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); _maxDc = Math.Max(_maxDc, dc); _maxPr = Math.Max(_maxPr, pr); _sumDc += dc; _sumPr += pr; _n++; if (_ticks % 1200 == 0 && A) { GetViewport().GetTexture()?.GetImage()?.SavePng($"/tmp/frames_out/rk_{_ticks / 1200}.png"); } }
+        if (lt.WrongWay) { _wrong++; if (_where.Length < 300) _where += $" [{F(lt, "_index")}{((bool)F(lt, "_onBranch") ? " alt" : "")} {_c.SpeedKmh:0}km/h lap {lt.Lap}]"; }
+    }
+    long _maxDc, _maxPr, _sumDc, _sumPr; int _n; bool A => OS.GetCmdlineUserArgs().Length > 0 && string.Join(" ", OS.GetCmdlineUserArgs()).Contains("pics");
+    public override void _ExitTree() { if (_n > 0) GD.Print($"RENDER draw calls avg {_sumDc / _n} max {_maxDc}, triangles avg {_sumPr / _n / 1000}k max {_maxPr / 1000}k over {_n} samples"); GD.Print($"WRONGWAY forward run: {_wrong} of {_ticks} ticks showed WRONG WAY{_where}"); }
+}

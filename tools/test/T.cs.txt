@@ -1,0 +1,76 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq;
+// Test driver: godot --headless --path . res://T.tscn -- mode=3 route=main|alt|mix laps=3 style=race|flat|nodrift key=300 force noise=4 aggr=1 line=0.8
+public partial class T : Node3D
+{
+    Dictionary<string,string> A=new(); string S(string k,string d)=>A.TryGetValue(k,out var v)?v:d; float F(string k,float d)=>A.TryGetValue(k,out var v)?float.Parse(v):d;
+    Main _m; HoverCraft _c; TrackPath _p; object Priv(string n)=>typeof(Main).GetField(n,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(_m);
+    struct N{public Vector3 p,r,u,t;public float half,left;public string tag;public bool open;}
+    N[] _n; Vector3[] _L; float[] _v,_spd; int _i; string _route; int _lap; double _t,_lapT; int _resets; Vector3 _last; bool _drift; List<string> _log=new(); float _top,_minH=9; string _minAt=""; float _airT,_airMax; string _airAt=""; float _pv; Dictionary<string,int> _hits=new(); float _noise,_style; ChaseCamera _cam; Dictionary<string,float> _camLow=new(),_camHigh=new(),_camSide=new(); Dictionary<string,int> _spdSeg=new(); double _altT; double _forkT=-1; float _maxAbove=0; string _maxAt=""; int _launch=-1; float _launchV; float _off;
+    N Mk(TrackPath q,int i,string tag){i=q.Wrap(i);return new N{p=q.Points[i],r=q.Rights[i],u=q.Ups[i],t=q.Tangents[i],half=q.HalfWidth(i),left=q.LeftEdge[i],tag=tag+i,open=q.LeftWalls[i]==0||q.RightWalls[i]==0};}
+    void Route(string route){ var l=new List<N>(); if(route=="alt"&&_p.Branch!=null){for(int i=0;i<=_p.BranchFrom;i++)l.Add(Mk(_p,i,"m"));for(int k=1;k<_p.Branch.Count-1;k++)l.Add(Mk(_p.Branch,k,"a"));for(int i=_p.BranchTo+1;i<_p.Count;i++)l.Add(Mk(_p,i,"m"));}else for(int i=0;i<_p.Count;i++)l.Add(Mk(_p,i,"m"));
+        _n=l.ToArray(); int n=_n.Length; float line=F("line",0.6f); var o=new float[n]; for(int pass=0;pass<400;pass++)for(int i=0;i<n;i++){var a=_n[(i+n-3)%n];var b=_n[(i+3)%n];Vector3 pa=a.p+a.r*o[(i+n-3)%n],pb=b.p+b.r*o[(i+3)%n];float w=(((pa+pb)/2)-_n[i].p).Dot(_n[i].r);float lim=(_n[i].half-2.5f)*line;o[i]=Mathf.Clamp(Mathf.Lerp(o[i],w,0.5f),-lim,lim);}
+        _L=new Vector3[n];for(int i=0;i<n;i++)_L[i]=_n[i].p+_n[i].r*o[i]; _v=new float[n]; float lat=(S("style","race")=="nodrift"?33f:52f)*F("aggr",1),dec=F("dec",38);
+        for(int i=0;i<n;i++){var a=_L[(i+n-6)%n];var b=_L[i];var c=_L[(i+6)%n];float ang=Mathf.Abs(Flat(b-a).SignedAngleTo(Flat(c-b),Vector3.Up));float k=ang/(0.5f*((b-a).Length()+(c-b).Length()));_v[i]=k<1e-4f?200:Mathf.Sqrt(lat/k);}
+        for(int pass=0;pass<2;pass++)for(int i=n-1;i>=0;i--){float nx=_v[(i+1)%n];_v[i]=Mathf.Min(_v[i],Mathf.Sqrt(nx*nx+2*dec*2f));}
+        if(_spd==null||_spd.Length!=n){_spd=new float[n];} }
+    static Vector3 Flat(Vector3 v){v.Y=0;return v.Normalized();}
+    static void Act(string a,float v){if(v>0.001f)Input.ActionPress(a,v);else Input.ActionRelease(a);}
+    int Near(Vector3 pos,int from,int back,int ahead){float bd=1e9f;int best=from;int n=_n.Length;for(int k=-back;k<=ahead;k++){int i=((from+k)%n+n)%n;float q=_n[i].p.DistanceSquaredTo(pos);if(q<bd){bd=q;best=i;}}return best;}
+    public override void _Ready(){ foreach(var a in OS.GetCmdlineUserArgs()){var k=a.Split('=');A[k[0]]=k.Length>1?k[1]:"1";}
+        _m=new Main{Name="Main"};AddChild(_m);((MainMenu)Priv("_menu")).Show(MainMenu.Screen.Hidden);_m.SetMode((int)F("mode",3));_c=_m.GetNode<HoverCraft>("HoverCraft");_cam=_m.GetNode<ChaseCamera>("ChaseCamera");_p=(TrackPath)Priv("_track");if(A.ContainsKey("nohelp"))_m.GetNode<Hud>("Hud").ToggleHelp();_c.TopSpeedOffset=F("key",0)>0?(F("key",0)/3.6f-_c.Tuning.MaxSpeed):0;
+        if(A.ContainsKey("info")){Info();GetTree().Quit();return;}
+        _route=S("route","main");if(_route=="mix")_route="main";Route(_route);_i=_n.Length-6;_last=_c.GlobalPosition;_noise=F("noise",0);if(_p.Branch!=null)foreach(bool sp in new[]{true,false}){var q=_p.Nose(sp);GD.Print($"nose {(sp?1:0)} gap {q.main.DistanceTo(q.branch):0.0} height {q.height}");}ProcessPhysicsPriority=-10; if(A.ContainsKey("at"))_i=Array.FindIndex(_n,q=>q.tag==A["at"]); }
+    void Info(){ var f=FileAccess.Open("/root/w/out/path.csv",FileAccess.ModeFlags.Write); foreach(var q in _p.Branch!=null?new[]{_p,_p.Branch}:new[]{_p}){string tag=q==_p?"m":"a";for(int i=0;i<q.Count;i++){var w=q.Points[i];f.StoreLine(FormattableString.Invariant($"{tag},{i},{w.X},{w.Y},{w.Z},{q.HalfWidth(i)},{q.LeftWalls[i]},{q.RightWalls[i]},{q.Banks[i]*57.3}"));}} f.Close();
+        GD.Print($"count {_p.Count} len {_p.Length} close {_p.Points[^1].DistanceTo(_p.Points[0]):0.00} y {_p.Points.Min(q=>q.Y):0.0}..{_p.Points.Max(q=>q.Y):0.0} cps {string.Join(",",_p.Checkpoints)}");
+        float climb=0;for(int i=0;i<_p.Count;i++)climb+=Mathf.Max(0,_p.Point(i+1).Y-_p.Point(i).Y);GD.Print($"total climb {climb:0}");
+        if(_p.Branch!=null){var b=_p.Branch;GD.Print($"branch count {b.Count} len {b.Length} from {_p.BranchFrom} to {_p.BranchTo} split m{_p.SplitMain} a{_p.SplitBranch} meet m{_p.MeetMain} a{_p.MeetBranch} main leg {(_p.BranchTo-_p.BranchFrom)*2} endgap {b.Points[^1].DistanceTo(_p.Points[_p.BranchTo]):0.00}");}
+        foreach(var q in _p.Branch!=null?new[]{_p,_p.Branch}:new[]{_p}){foreach(var c in q.Features)GD.Print($"  {q.Name} {c.Kind} {c.Name} {c.From}-{c.To}");foreach(var c in q.Corners)GD.Print($"  corner {c.From}-{c.To} dir {c.Direction} braking {c.Braking}");
+            float ms=0;int mi=0;float mr=1e9f;int ri=0;for(int i=5;i<q.Count-5;i++){float g(int k)=>(q.Point(k+1).Y-q.Point(k-1).Y)/4f;if(Mathf.Abs(g(i))>ms){ms=Mathf.Abs(g(i));mi=i;}float cr=(g(i-4)-g(i+4))/16f;if(cr>1e-5f&&1/cr<mr){mr=1/cr;ri=i;}}GD.Print($"  max slope {ms*100:0}% at {mi}, tightest crest R {mr:0} at {ri}"); }
+        // blocks vs roads is guaranteed by Clear(); check vertical clearance where roads cross
+        var all=new List<(TrackPath q,int i)>();for(int i=0;i<_p.Count;i++)all.Add((_p,i));if(_p.Branch!=null)for(int i=0;i<_p.Branch.Count;i++)all.Add((_p.Branch,i));
+        float worst=1e9f;string w0="";foreach(var a in all)foreach(var b in all){if(a.q==b.q&&Mathf.Min(Mathf.Abs(a.i-b.i),a.q.Count-Mathf.Abs(a.i-b.i))<40)continue;if(a.q!=b.q){int k=a.q==_p?b.i:a.i;if(k<_p.SplitBranch+14||k>_p.MeetBranch-14)continue;}var P=a.q.Points[a.i];var Q=b.q.Points[b.i];float d=new Vector2(P.X-Q.X,P.Z-Q.Z).Length()-a.q.HalfWidth(a.i)-b.q.HalfWidth(b.i);float dy=Mathf.Abs(P.Y-Q.Y);if(dy<14&&d<worst){worst=d;w0=$"{(a.q==_p?"m":"a")}{a.i} vs {(b.q==_p?"m":"a")}{b.i} dy {dy:0.0}";}}GD.Print($"closest road edges at similar height: {worst:0.0} m {w0}"); }
+    public override void _PhysicsProcess(double d){ if(_n==null)return; _t+=d;_lapT+=d;var pos=_c.GlobalPosition;float sp=_c.LinearVelocity.Length();
+        if(A.ContainsKey("at")&&_t<0.05){var q=_n[_i];_c.RequestTeleport(new Transform3D(new Basis(q.r,q.u,-q.t).Orthonormalized(),q.p+q.u*1.3f+q.r*F("side",0)));_last=q.p;Sync();return;} if(A.ContainsKey("at")&&_t<0.3)return; if(A.ContainsKey("at")&&!_shot0){_shot0=true;_c.LinearVelocity=-_c.GlobalBasis.Z*F("v",270)/3.6f;}
+        if(pos.DistanceTo(_last)>12&&_t>0.6){_log.Add($"  jumped to {pos} ");_resets++;var lt0=(LapTimer)Priv("_lapTimer");_log.Add($"RESET lap {_lap} from {_n[_i].tag} t={_lapT:0.0} why {lt0.OffReason} / {lt0.LastEvent} at {_lastPos}");float b0=1e9f;for(int i=0;i<_n.Length;i++){float q=_n[i].p.DistanceSquaredTo(pos);if(q<b0){b0=q;_i=i;}}}
+        _lastPos=_last;_last=pos;int prev=_i;_i=Near(pos,_i,10,30);int n=_n.Length;var N=_n[_i];
+        if(_p.Branch!=null){int fk=_p.BranchFrom;if(prev<fk&&_i>=fk)_forkT=_t;string js="m"+(_p.BranchTo+4);if(_forkT>0&&_n[_i].tag[0]=='m'&&int.Parse(_n[_i].tag[1..])>=_p.BranchTo+4){_log.Add($"{_route} leg {_t-_forkT:0.00}s, {_c.SpeedKmh:0} km/h at the join");_forkT=-1;}}
+        if(prev>n*0.8&&_i<n*0.2&&_t>5){var lt=(LapTimer)Priv("_lapTimer");GD.Print($"LAP {_lap} route {_route} {_lapT:0.00}s (timer {lt.LastLapTime:0.00} alt laps {lt.AlternateLaps} bestM {lt.BestMainTime:0.00} bestA {lt.BestAlternateTime:0.00}) resets {_resets} momentum {_c.MomentumBonus*3.6f:0}");_lap++;_lapT=0;if(_lap>=F("laps",2)){Finish();return;} if(S("route","")=="mix"){_route=_route=="main"?"alt":"main";Route(_route);n=_n.Length;_i=Near(pos,0,10,30);N=_n[_i];}}
+        if(A.TryGetValue("end",out var en)&&_n[_i].tag==en){GD.Print($"END at {en}");Finish();return;} if(A.TryGetValue("throwat",out var ta)&&!_thrown&&_n[_i].tag==ta){_thrown=true;_c.RequestTeleport(new Transform3D(_c.GlobalBasis,pos+Vector3.Down*9));_log.Add($"thrown under the road at {ta} t={_lapT:0.0}");}
+        if(_t>F("secs",240)||_resets>F("maxresets",8)){Finish();return;}
+        if(A.ContainsKey("force"))typeof(HoverCraft).GetProperty("MomentumBonus").SetValue(_c,14f);
+        Vector3 fwd=-_c.GlobalBasis.Z;int look=5+(int)(sp*F("look",0.18f));int ti=(_i+look)%n;float o=_noise>0?_noise*Mathf.Sin((float)_t*1.3f)+_noise*0.6f*Mathf.Sin((float)_t*3.1f):0;Vector3 tgt=_L[ti]+_n[ti].r*Mathf.Clamp(o,-_n[ti].half+1,_n[ti].half-1);
+        Vector3 v=sp>5?_c.LinearVelocity.Normalized().Lerp(fwd,0.5f):fwd;var to=tgt-pos;to.Y=0;v.Y=0;float ang=v.SignedAngleTo(to,Vector3.Up);float steer=Mathf.Clamp(-ang*4f,-1,1);
+        float turn=Mathf.Abs(Flat(_L[(_i+4)%n]-_L[(_i+n-1)%n]).SignedAngleTo(Flat(_L[(_i+11)%n]-_L[(_i+6)%n]),Vector3.Up))/14f;float need=turn*sp*sp;float thr=1,brk=0;string st=S("style","race");
+        if(st!="flat"){float vt=_v[(_i+3)%n];if(sp>vt+2){thr=0;brk=Mathf.Clamp((sp-vt)/6f,0.2f,1);}}
+        if(st!="nodrift"){if(!_drift&&need>34&&sp>18&&Mathf.Abs(steer)>0.3f)_drift=true;else if(_drift&&need<14)_drift=false;}
+        if(A.TryGetValue("letgo",out var lg)&&_n[_i].tag==lg&&_t<F("resume",1e9f))_let=true; if(_t>F("resume",1e9f))_let=false; if(_let){steer=0;_drift=false;thr=1;brk=0;}
+        if(A.ContainsKey("cap")){float cap=F("cap",0)/3.6f;if(sp>cap){thr=0;} }
+        Act(InputSetup.Throttle,thr);Act(InputSetup.Brake,brk);Act(InputSetup.SteerLeft,Mathf.Max(0,-steer));Act(InputSetup.SteerRight,Mathf.Max(0,steer));Act(InputSetup.Drift,_drift?1:0);
+        _top=Mathf.Max(_top,_c.SpeedKmh);_spd[_i]=_c.SpeedKmh;if(_pv-sp>3&&_t>1&&brk==0){string h=N.tag[0]+(int.Parse(N.tag[1..])/20*20).ToString();_hits[h]=_hits.GetValueOrDefault(h)+1;}_pv=sp;
+        float above=(pos-N.p).Dot(N.u); if(_t>1&&above>_maxAbove){_maxAbove=above;_maxAt=N.tag;}
+        if(_c.GroundedRays==0){if(_airT==0){_airAt=$"{N.tag} at {_c.SpeedKmh:0} km/h";_airMax=0;}_airT+=(float)d;_airMax=Mathf.Max(_airMax,above);}
+        else{if(_airT>0.1f)_log.Add($"AIR {_airT:0.00}s from {_airAt} to {N.tag}, {_airMax:0.0} m up, side {(pos-N.p).Dot(N.r):0.0}, on road {_c.OnTrack}");_airT=0;
+            if(_c.OnTrack&&_t>2)foreach(float x in new[]{-1f,1f})foreach(float z in new[]{-2f,0f,2f}){var w=_c.GlobalTransform*new Vector3(x,-.25f,z);float al=(w-N.p).Dot(N.t);var M=_n[((_i+(al>0?1:-1))%n+n)%n];float f=Mathf.Clamp(Mathf.Abs(al)/2f,0,1.5f);float h=(w-N.p.Lerp(M.p,f)).Dot(N.u.Lerp(M.u,f).Normalized());if(h<_minH){_minH=h;_minAt=$"{N.tag} {_c.SpeedKmh:0} km/h";}}}
+    }
+    void Sync(){var lt=Priv("_lapTimer");void P(string f,object v)=>typeof(LapTimer).GetField(f,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(lt,v);string g=_n[_i].tag;int k=int.Parse(g[1..]);bool a=g[0]=='a';int mi=a?_p.BranchToMain(k):k;P("_onBranch",a);P("_branchIndex",a?k:0);P("_index",mi);int cp=0;for(int c=0;c<_p.Checkpoints.Length;c++)if(_p.Checkpoints[c]<=mi)cp=c;P("_lastCheckpoint",cp);P("_nextCheckpoint",(cp+1)%_p.Checkpoints.Length);P("_lastCheckpointOnBranch",a&&_p.HasBranchAt(_p.Checkpoints[cp]));}
+    Vector3 _lastPos; bool _let,_shot0,_thrown; int _wait=-1; string _cur=""; bool _busy; List<string> _shots;
+    void CamStats(){ // camera height over the road and sideways position, per 20 samples
+        if(_t<1||_n==null)return;var cp=_cam.GlobalPosition;int k=Near(cp,_i,14,6);var M=_n[k];float h=(cp-M.p).Dot(M.u),s=Mathf.Abs((cp-M.p).Dot(M.r))-M.half;string b=M.tag[0]+(int.Parse(M.tag[1..])/20*20).ToString("0000");
+        _camLow[b]=Mathf.Min(_camLow.GetValueOrDefault(b,99),h);_camHigh[b]=Mathf.Max(_camHigh.GetValueOrDefault(b,-99),h);_camSide[b]=Mathf.Max(_camSide.GetValueOrDefault(b,-99),s);}
+    public override async void _Process(double d){ CamStats(); if(_n==null)return; if(_shots==null)_shots=S("shots","").Split(",",StringSplitOptions.RemoveEmptyEntries).ToList();
+        if(A.ContainsKey("over")&&!_busy){_busy=true;await Over();GetTree().Quit();return;}
+        if(_busy||(_shots.Count==0&&_wait<0))return;
+        if(_wait<0){Vis(false);if(_t>1){string hit=_shots.FirstOrDefault(s=>{int k=Array.FindIndex(_n,q=>q.tag==s);return k>=0&&_i>=k&&_i<=k+12;});if(hit!=null){_cur=hit;_wait=3;_shots.Remove(hit);Vis(true);}}}
+        else if(_wait-->0){}else{_busy=true;await Snap("s_"+_cur);_busy=false;_wait=-1;if(_shots.Count==0)GetTree().Quit();} }
+    void Vis(bool on){((Node3D)Priv("_world")).Visible=on;RenderingServer.RenderLoopEnabled=on;}
+    async System.Threading.Tasks.Task Snap(string n){for(int i=0;i<2;i++)await ToSignal(GetTree(),"process_frame");await ToSignal(RenderingServer.Singleton,"frame_post_draw");GetViewport().GetTexture().GetImage().SavePng("/root/w/out/"+n+".png");GD.Print($"snap {n} {_c.SpeedKmh:0} km/h draws {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} prims {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");}
+    async System.Threading.Tasks.Task Over(){ _m.ProcessMode=ProcessModeEnum.Disabled;foreach(var c in _m.GetChildren())if(c is CanvasLayer l)l.Visible=false;var cam=new Camera3D{Far=6000,Near=1};AddChild(cam);cam.Current=true;var env=((WorldEnvironment)Priv("_worldEnvironment")).Environment;env.FogEnabled=false;
+        Vector2 mn=new(1e9f,1e9f),mx=-mn;foreach(var p in _p.Points){mn=mn.Min(new Vector2(p.X,p.Z));mx=mx.Max(new Vector2(p.X,p.Z));}var mid=(mn+mx)/2;
+        cam.Projection=Camera3D.ProjectionType.Orthogonal;cam.Size=F("size",960);cam.Position=new(mid.X,1200,mid.Y);cam.RotationDegrees=new(-90,0,0);GD.Print($"over mid {mid} size {cam.Size}");await Snap("over");
+        cam.Projection=Camera3D.ProjectionType.Perspective;cam.Fov=50;env.FogEnabled=true;env.FogDensity=0.00025f;
+        foreach(var q in S("cams","").Split(";",StringSplitOptions.RemoveEmptyEntries)){var a=q.Split(",").Skip(1).Select(float.Parse).ToArray();cam.LookAtFromPosition(new(a[0],a[1],a[2]),new(a[3],a[4],a[5]),Vector3.Up);await Snap(q.Split(",")[0]);} }
+    void Finish(){ GD.Print($"RESULT {S("style","race")} aggr {F("aggr",1)} key {F("key",0)} noise {_noise} force {A.ContainsKey("force")}: top {_top:0} km/h, resets {_resets}, min hull clearance {_minH:0.00} at {_minAt}, highest {_maxAbove:0.0} m at {_maxAt}");foreach(var l in _log)GD.Print("  "+l);
+        GD.Print("  hits "+string.Join(" ",_hits.Select(k=>k.Key+":"+k.Value)));string s="  speeds ";for(int i=0;i<_n.Length;i+=40)s+=$"{_n[i].tag}:{_spd[i]:0} ";GD.Print(s);
+        if(A.ContainsKey("cam")){GD.Print("  camera height low/high, metres past road edge");GD.Print("  "+string.Join(" | ",_camLow.OrderBy(k=>k.Key).Select(k=>$"{k.Key} {k.Value:0.0}/{_camHigh[k.Key]:0.0}/{_camSide[k.Key]:0.0}")));}
+        if(S("quit","")=="game")GameAudio.QuitGame(GetTree());else GetTree().Quit(); }
+}

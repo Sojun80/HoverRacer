@@ -1,0 +1,56 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Reflection;
+// Drops the car onto the ground beside the road all the way round, both sides and both routes, and checks it lands.
+public partial class Drop : Node3D
+{
+    Main _m; HoverCraft _c; TrackPath _p; int _wait, _k = -1; double _t; List<(TrackPath road, int i, int side, float d)> _spots = new(); Vector3 _start; int _ok, _fell, _wall; List<string> _bad = new();
+    public override void _Ready()
+    {
+        _m = new Main { Name = "Main" }; AddChild(_m);
+        ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
+        _m.SetMode(4);
+        _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        var cs = typeof(Main).Assembly.GetType("HoverRacer.CoastScenery");
+        var fences = (System.Collections.IDictionary)cs.GetField("_fences", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        foreach (var road in new[] { _p, _p.Branch })
+        {
+            var plan = (float[,])fences[road];
+            for (int i = 3; i < road.Count - 3; i += 12)
+                for (int s = 0; s < 2; s++)
+                {
+                    int side = s == 0 ? -1 : 1; float wall = side < 0 ? road.LeftWalls[i] : road.RightWalls[i];
+                    if (wall != 0) continue;
+                    if (road.Places.Exists(q => (q.Kind == CoastKind.Bridge || q.Kind == CoastKind.Lookout) && i >= q.From - 4 && i <= q.To + 4)) continue;
+                    float f = plan[s, i];
+                    _spots.Add((road, i, side, 2.0f));
+                    _spots.Add((road, i, side, f > 0 ? Math.Max(f - 1.2f, 1.0f) : 10.0f));
+                }
+        }
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_wait < 30) return;
+        var cd = (StartCountdown)typeof(Main).GetField("_countdown", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m); if (cd.Counting) return;
+        typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m, null);
+        _t += d;
+        if (_k >= 0 && _t < 1.6) return;
+        if (_k >= 0)
+        {
+            var sp = _spots[_k]; var land = CoastScenery.CurrentLand;
+            Vector3 pos = _c.GlobalPosition;
+            bool water = land.Height(_start.X, _start.Z) < land.Sea + 0.5f;
+            if (pos.Y < _start.Y - 6.0f && !water) { _fell++; _bad.Add($"{(sp.road == _p ? "m" : "a")}{sp.i}{(sp.side < 0 ? "L" : "R")}+{sp.d:0}fell{_start.Y - pos.Y:0}"); }
+            else if (_c.GroundedRays == 0 && !water) { _wall++; _bad.Add($"{(sp.road == _p ? "m" : "a")}{sp.i}{(sp.side < 0 ? "L" : "R")}+{sp.d:0}air"); }
+            else _ok++;
+        }
+        _k++; _t = 0;
+        if (_k >= _spots.Count) { GD.Print($"DROP {_spots.Count} drops: landed {_ok}, fell through {_fell}, not on ground {_wall}"); GD.Print("DROP bad: " + string.Join(" ", _bad)); GetTree().Quit(); return; }
+        var s2 = _spots[_k]; var r = s2.road;
+        Vector3 right = new Vector3(r.Rights[s2.i].X, 0, r.Rights[s2.i].Z).Normalized() * s2.side;
+        Vector3 q2 = r.Points[s2.i] + right * (r.HalfWidth(s2.i) + s2.d);
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(q2 + Vector3.Up * 4, q2 + Vector3.Down * 40, 1));
+        float gy = hit.Count > 0 ? ((Vector3)hit["position"]).Y : r.Points[s2.i].Y;
+        _start = new Vector3(q2.X, gy + 2.5f, q2.Z);
+        var basis = new Basis(r.Rights[s2.i], Vector3.Up, -r.Tangents[s2.i]).Orthonormalized();
+        _c.RequestTeleport(new Transform3D(basis, _start));
+    }
+}

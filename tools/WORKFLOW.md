@@ -1,0 +1,49 @@
+# Working on HoverRacer with git
+
+The game lives in one git repository, kept in the shared folder:
+`/mnt/project-files/racing-game/HoverRacer.git` (a bare repository; nothing to edit in there).
+The shared folder syncs slowly, so always work in a clone on local disk and push.
+
+## Start
+
+    git config --global --add safe.directory /mnt/project-files/racing-game/HoverRacer.git
+    git clone /mnt/project-files/racing-game/HoverRacer.git /tmp/hr-<your-topic>
+    cd /tmp/hr-<your-topic>
+    git switch -c <your-topic>          # e.g. riviera-jumps, engine-tweak
+
+Commit as you go. When it's ready, rebase on the latest main and push the branch:
+
+    git fetch origin && git rebase origin/main
+    git push origin <your-topic>
+
+Then hand over the **branch name** (not a patch) to the beta thread, with a few lines on what
+changed and what you checked. The beta thread merges it into main and releases the build.
+
+## Build and check
+
+    tools/build.sh                  compile, quick start check, both zips in dist/
+    tools/build.sh --check-only     compile and quick start check only
+    tools/build.sh --laps "4"       add robot laps, only on maps whose geometry you changed
+                                    (1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys)
+
+Only the beta thread runs `tools/build.sh --release`: it takes the next build number, tags
+`build-N`, pushes, and copies both zips to the shared folder. The number shows small in the
+game's bottom left, so a screenshot tells us which build it is. To go back to any build:
+`git checkout build-N`.
+
+## Test tools
+
+`tools/test/` holds the robot driver and checks as `.cs.txt` (so they never go into the game):
+T (laps), Edge (open road edges), Road (road under every point), Holes and Drop (Riviera Keys
+ground), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
+Shots + shoot.sh (pictures, software Vulkan). `tools/build.sh --laps` copies them in for you;
+for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
+project and run `godot --headless --path . res://X.tscn -- args`.
+
+## Rules of thumb
+
+- Small fixes go out in their own build; they don't wait for bigger work.
+- Lap a map only when its geometry changed, and only that map.
+- Keep build output and zips out of git (`.gitignore` does this).
+- `racing-game/HoverRacer/` in the shared folder is a plain copy refreshed at each release,
+  for reading only. Don't make patches against it any more.

@@ -1,0 +1,31 @@
+using Godot; using HoverRacer; using System; using System.Reflection;
+// Pictures at chosen samples (args: mode index:side:speed ...). Side is metres right of the centre line.
+public partial class Shots : Node3D
+{
+    Main _m; HoverCraft _c; TrackPath _p; string[] _a; int _k = 1, _wait = -1; double _t;
+    object F(object o, string n) => o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o);
+    public override void _Ready()
+    {
+        _a = OS.GetCmdlineUserArgs(); int mode = int.Parse(_a[0]);
+        _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)F(_m, "_menu")).Show(MainMenu.Screen.Hidden); if (mode != 3) _m.SetMode(mode);
+        string dl = OS.GetEnvironment("DETAIL"); if (dl != "") SceneryDetail.Level = float.Parse(dl, System.Globalization.CultureInfo.InvariantCulture);
+        _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)F(_m, "_track"); _m.GetNode<Hud>("Hud").ToggleHelp();
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_c == null) return; var cd = (StartCountdown)F(_m, "_countdown"); if (cd.Counting) return;
+        _t += d;
+        if (_wait < 0)
+        {
+            if (_k >= _a.Length) { GetTree().Quit(); return; }
+            var s = _a[_k].Split(':'); int i = int.Parse(s[0]); float side = float.Parse(s[1]); float v = float.Parse(s[2]) / 3.6f;
+            var basis = new Basis(_p.Rights[i], _p.Ups[i], -_p.Tangents[i]).Orthonormalized();
+            typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m, null); // no put-backs while posing
+            _c.RequestTeleport(new Transform3D(basis, _p.Points[i] + _p.Rights[i] * side + _p.Ups[i] * 1.3f)); _pendingV = _p.Tangents[i] * v; _ci = i; _wait = 0; _t = 0; return;
+        }
+        if (_wait == 0 && _t > 0.05) {
+            _c.LinearVelocity = _pendingV; _wait = 1; _t = 0; }
+        if (_wait == 1) { var s4p = _a[_k].Split(':'); double s4 = s4p.Length > 3 ? double.Parse(s4p[3]) : 1.0; Input.ActionPress(InputSetup.Throttle); if (Mathf.Abs(_t % 0.5) < 0.009) GD.Print($"  t{_t:0.0} {_c.SpeedKmh:0} km/h {_c.SurfaceName}"); if (_t > s4) { GetViewport().GetTexture()?.GetImage()?.SavePng($"/tmp/frames_out/off_{_a[_k].Replace(':', '_')}.png"); var info = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); var dc = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); GD.Print($"SHOT {_a[_k]} detail {SceneryDetail.Level:0.00} tris {info / 1000}k draws {dc} {_c.SpeedKmh:0} km/h surface '{_c.SurfaceName}' off {_c.OffRoadShare:0.00} water {_c.WaterShare:0.00} sand {_c.SandShare:0.00}"); _k++; _wait = -1; } }
+    }
+    Vector3 _pendingV; int _ci;
+}

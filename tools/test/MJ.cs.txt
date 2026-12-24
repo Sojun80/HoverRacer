@@ -1,0 +1,40 @@
+using Godot; using HoverRacer; using System; using System.Linq; using System.Reflection;
+// Skyway: drive at the gap too slow, check the put-back and its message, then the lap number, board and sounds.
+public partial class MJ : Node3D
+{
+    Main _m; HoverCraft _c; TrackPath _p; int _f; double _t; int _phase; float _speed; string _seen = "";
+    public override void _Ready() { _speed = float.Parse(OS.GetCmdlineUserArgs()[0]); _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(3); _c = _m.GetNode<HoverCraft>("HoverCraft"); }
+    LapTimer LT => (LapTimer)typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+    public override void _PhysicsProcess(double d)
+    {
+        _f++;
+        var cd = (StartCountdown)typeof(Main).GetField("_countdown", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m); if (cd.Counting) return;
+        _p = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        var lip = _p.Ledges[0];
+        if (_phase == 0)
+        {
+            // Drive through checkpoints honestly is slow; put the timer's progress just before the lip by teleporting from the run-up.
+            int at = _p.Wrap(lip.Lip - 25);
+            var b = new Basis(_p.Rights[at], _p.Ups[at], -_p.Tangents[at]).Orthonormalized();
+            _c.RequestTeleport(new Transform3D(b, _p.Points[at] + _p.Ups[at] * 1.0f)); _phase = 1; _t = 0; return;
+        }
+        if (_phase == 1)
+        {
+            var lt = LT; var ty = typeof(LapTimer); int at2 = _p.Wrap(lip.Lip - 25); int k = 1; while (k < _p.Checkpoints.Length && _p.Checkpoints[k] <= at2) k++;
+            void Set(string f, object v) => ty.GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(lt, v);
+            Set("_index", at2); Set("_safeIndex", at2 - 5); Set("_safeOnBranch", false); Set("_nextCheckpoint", k % _p.Checkpoints.Length); Set("_lastCheckpoint", k - 1); Set("_onBranch", false); Set("_started", true);
+            _c.LinearVelocity = _p.Tangents[_p.Wrap(lip.Lip - 25)] * (_speed / 3.6f); _phase = 2; return; }
+        _t += d; Input.ActionPress(InputSetup.Throttle, _speed < 200 ? 0.0f : 1.0f);
+        if (LT != null && LT.LastEvent != null && LT.LastEvent != _seen) { _seen = LT.LastEvent; int n = 0; float bd = 1e9f; for (int k = 0; k < _p.Count; k++) { float q = _p.Points[k].DistanceSquaredTo(_c.GlobalPosition); if (q < bd) { bd = q; n = k; } } GD.Print($"MJ t={_t:0.00} event '{_seen}' car near m{n} {_c.SpeedKmh:0} km/h"); }
+        if (_t > 6.0)
+        {
+            int n = 0; float bd = 1e9f; for (int k = 0; k < _p.Count; k++) { float q = _p.Points[k].DistanceSquaredTo(_c.GlobalPosition); if (q < bd) { bd = q; n = k; } }
+            var hud = _m.GetNode("Hud"); var badge = hud.FindChildren("LapBadge", "", true, false).FirstOrDefault() as Control;
+            var board = (LapBoard)typeof(Main).GetField("_lapBoard", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+            var audio = _m.GetNode("Audio"); int loaded = audio.FindChildren("*", "AudioStreamPlayer", true, false).Cast<AudioStreamPlayer>().Count(a => a.Stream != null);
+            int playing = audio.FindChildren("*", "AudioStreamPlayer", true, false).Cast<AudioStreamPlayer>().Count(a => a.Playing);
+            GD.Print($"MJ lip m{lip.Lip} land m{lip.Land} at {_speed} km/h: after 6 s car near m{n}, lap {LT?.Lap}, badge {(badge != null ? (badge.Visible ? "shown" : "hidden") : "MISSING")}, board {(board != null && board.IsInsideTree() ? "in the world" : "MISSING")}, sounds loaded {loaded}, playing {playing}");
+            GetTree().Quit();
+        }
+    }
+}

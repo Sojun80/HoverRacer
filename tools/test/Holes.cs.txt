@@ -1,0 +1,84 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Reflection;
+// Sweeps the ground beside the road on Riviera Keys for places a car could drop into.
+public partial class Holes : Node3D
+{
+    Main _m; int _wait;
+    public override void _Ready()
+    {
+        _m = new Main { Name = "Main" }; AddChild(_m);
+        ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
+        _m.SetMode(4);
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_wait < 5) return;
+        var p = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        var land = CoastScenery.CurrentLand;
+        var cs = typeof(Main).Assembly.GetType("HoverRacer.CoastScenery");
+        var fences = (System.Collections.IDictionary)cs.GetField("_fences", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        var space = GetWorld3D().DirectSpaceState;
+        int slits = 0, deep = 0, planned = 0, probes = 0; var spots = new List<string>();
+        float lowestTop = 99; string lowestAt = "";
+        foreach (var road in new[] { p, p.Branch })
+        {
+            var plan = (float[,])fences[road];
+            string tag = road == p ? "m" : "a";
+            for (int i = 0; i < road.Count; i++)
+            {
+                for (int s = 0; s < 2; s++)
+                {
+                    int side = s == 0 ? -1 : 1;
+                    float wall = side < 0 ? road.LeftWalls[i] : road.RightWalls[i];
+                    if (wall != 0) continue;
+                    bool onBridge = road.Places.Exists(q => q.Kind == CoastKind.Bridge && i >= q.From && i <= q.To);
+                    float fence = plan[s, i];
+                    float limit = fence > 0 ? fence - 0.3f : 40.0f;
+                    Vector3 roadP = road.Points[i];
+                    Vector3 right = new Vector3(road.Rights[i].X, 0, road.Rights[i].Z).Normalized() * side;
+                    float edge = road.HalfWidth(i);
+                    if (fence > 0)
+                    {
+                        var fq = roadP + right * (edge + fence); float ground = land.Height(fq.X, fq.Z); float roadEdgeY = (roadP + road.Rights[i] * side * edge).Y;
+                        float topAbove = Mathf.Max(ground, roadEdgeY) + 2.6f - roadEdgeY; if (topAbove < lowestTop) { lowestTop = topAbove; lowestAt = $"{tag}{i}{(side < 0 ? "L" : "R")}"; }
+                    }
+                    if (false)
+                    {
+                        // Fence top above the road edge.
+                        var tq = roadP + right * (edge + fence);
+                        var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(tq.X, roadP.Y + 20, tq.Z), new Vector3(tq.X, roadP.Y - 30, tq.Z), 2));
+                        if (hit.Count > 0) { float top = ((Vector3)hit["position"]).Y - (roadP.Y); if (top < lowestTop) { lowestTop = top; lowestAt = $"{tag}{i}{(side < 0 ? "L" : "R")}"; } }
+                    }
+                    float prevY = (roadP + road.Rights[i] * side * edge).Y;
+                    for (float dd = 0.25f; dd <= limit; dd += 0.5f)
+                    {
+                        probes++;
+                        Vector3 q = roadP + right * (edge + dd);
+                        var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(q.X, prevY + 3.0f, q.Z), new Vector3(q.X, roadP.Y - 60, q.Z), 3)); // from just above the ground here, so a road overhead doesn't hide a hole
+                        if (hit.Count > 0 && ((GodotObject)hit["collider"]) is CollisionObject3D co && (co.CollisionLayer & 2) != 0 && (co.CollisionLayer & 1) == 0) break; // a wall, fence or building: stop
+                        float hy = hit.Count > 0 ? ((Vector3)hit["position"]).Y : float.NegativeInfinity;
+                        if (hit.Count > 0 && hy >= prevY - 2.0f) { prevY = hy; continue; } // ground, joined to the last probe
+                        float h = land.Height(q.X, q.Z);
+                        bool water = h < land.Sea + 0.5f || (hit.Count > 0 && hy < land.Sea + 3.0f);
+                        bool cliff = road.Places.Exists(q2 => (q2.Kind == CoastKind.Lookout || q2.Kind == CoastKind.Bridge) && i >= q2.From - 4 && i <= q2.To + 4);
+                        if (cliff) { planned++; break; }
+                        if (water || onBridge) { planned++; break; }
+                        if (hit.Count == 0) slits++; else deep++;
+                        spots.Add($"{tag}{i}{(side < 0 ? "L" : "R")}+{dd:0.0}{(hit.Count == 0 ? "slit" : $"step{prevY - hy:0}")}");
+                        break;
+                    }
+                }
+            }
+        }
+        {
+            var br = p.Branch; int i0 = 430; var rp = br.Points[i0]; var rr = new Vector3(br.Rights[i0].X, 0, br.Rights[i0].Z).Normalized() * -1;
+            string o = ""; for (float dd = 20; dd <= 28; dd += 1) { var q = rp + rr * (br.HalfWidth(i0) + dd); var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(q.X, rp.Y + 12, q.Z), new Vector3(q.X, rp.Y - 60, q.Z), 3)); o += $" {dd:0}:{(hit.Count > 0 ? ((Vector3)hit["position"]).Y - rp.Y : -99):0.0}/land{land.Height(q.X, q.Z) - rp.Y:0.0}/{(hit.Count > 0 ? ((Node)hit["collider"]).Name : "-")}"; }
+            GD.Print("DIAG a430L" + o + $" wall {br.LeftWalls[i0]} sea {land.Sea - rp.Y:0.0}");
+        }
+        GD.Print($"HOLES probes {probes}: slits {slits}, deep drops {deep}, planned drops {planned}; lowest fence top above road {lowestTop:0.0} m at {lowestAt}");
+        // Group nearby spots.
+        string last = ""; int run = 0; var groups = new List<string>();
+        foreach (var sp in spots) { string key = sp.Substring(0, 1) + (sp.Contains("L+") ? "L" : "R"); int idx = int.Parse(System.Text.RegularExpressions.Regex.Match(sp, @"\d+").Value); groups.Add($"{sp}"); }
+        GD.Print("HOLES at: " + string.Join(" ", groups.GetRange(0, Math.Min(groups.Count, 400))));
+        GetTree().Quit();
+    }
+}

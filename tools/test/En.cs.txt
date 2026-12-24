@@ -1,0 +1,20 @@
+using Godot; using HoverRacer; using System; using System.Reflection;
+// Drives Riviera Keys, presses E once, prints the engine before/after and what's saved; also that steering/top speed keys didn't change.
+public partial class En : Node3D
+{
+    Main _m; HoverCraft _c; int _f; string _before;
+    public override void _Ready() { _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(4); _c = _m.GetNode<HoverCraft>("HoverCraft"); }
+    public override void _PhysicsProcess(double d)
+    {
+        _f++;
+        if (_f == 5) GD.Print($"EN start: {CarProfile.Current.Name}, engine {CarProfile.Current.EngineIndex} '{CarProfile.Current.Engine.Label}'");
+        if (_f == 600) { _before = $"{_c.CurrentTopSpeed * 3.6f:0}"; var e = new InputEventKey { Keycode = Key.E, PhysicalKeycode = Key.E, Pressed = true }; Input.ParseInputEvent(e); }
+        if (_f == 604) { Input.ParseInputEvent(new InputEventKey { Keycode = Key.E, PhysicalKeycode = Key.E, Pressed = false }); }
+        if (_f == 640)
+        {
+            var cfg = new ConfigFile(); cfg.Load("user://settings.cfg");
+            GD.Print($"EN after pressing E while driving: engine {CarProfile.Current.EngineIndex} '{CarProfile.Current.Engine.Label}', saved {cfg.GetValue("car_1", "engine", -1)}, top speed {_before} -> {_c.CurrentTopSpeed * 3.6f:0}");
+            GetTree().Quit();
+        }
+    }
+}

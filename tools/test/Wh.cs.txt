@@ -1,0 +1,30 @@
+using Godot; using HoverRacer; using System; using System.Reflection;
+// Wall hits: on Riviera Keys (main road, a walled stretch) and the oval, aim at the wall at 200 km/h, 15 and 35 degrees; speed 0.6 s later.
+public partial class Wh : Node3D
+{
+    Main _m; HoverCraft _c; TrackPath _p; int _mode, _k = -1, _set; double _t; Vector3 _v; string _out = "";
+    (int i, float ang)[] _runs;
+    public override void _Ready() { _mode = int.Parse(OS.GetCmdlineUserArgs()[0]); _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); _m.SetMode(_mode); _c = _m.GetNode<HoverCraft>("HoverCraft"); }
+    public override void _PhysicsProcess(double d)
+    {
+        var cd = (StartCountdown)typeof(Main).GetField("_countdown", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m); if (cd.Counting) return;
+        typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m, null);
+        _p = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        if (_runs == null)
+        {
+            var list = new System.Collections.Generic.List<(int, float)>();
+            for (int i = 40; i < _p.Count - 40 && list.Count < 8; i += 37) if (_p.RightWalls[i] > 0.5f && _p.RightWalls[i + 10] > 0.5f && _p.RightWalls[i + 30] > 0.5f) { list.Add((i, 15f)); list.Add((i, 35f)); }
+            _runs = list.ToArray();
+        }
+        if (_set > 0) return;
+        _t += d;
+        if (_k >= 0) { Input.ActionPress(InputSetup.Throttle); if (_t < 0.9) return; _out += $" {_runs[_k].ang:0}deg:{_c.SpeedKmh:0}"; }
+        _k++; _t = 0;
+        if (_k >= _runs.Length) { GD.Print($"WALLHIT mode {_mode} from 200 km/h, speed 0.9 s later:{_out}"); GetTree().Quit(); return; }
+        var r = _runs[_k]; int at = r.i; float off = _p.HalfWidth(at) - 8f;
+        var b = new Basis(_p.Rights[at], _p.Ups[at], -_p.Tangents[at]).Orthonormalized();
+        _c.RequestTeleport(new Transform3D(b, _p.Points[at] + _p.Rights[at] * off + _p.Ups[at] * 1.0f));
+        float a = Mathf.DegToRad(r.ang); _v = (_p.Tangents[at] * Mathf.Cos(a) + _p.Rights[at] * Mathf.Sin(a)) * 55.6f; _set = 2;
+    }
+    public override void _Process(double delta) { if (_set > 0 && --_set == 0) { _c.LinearVelocity = _v; _t = 0; } }
+}
