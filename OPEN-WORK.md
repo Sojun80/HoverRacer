@@ -1,7 +1,7 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 7 merged.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 8.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
@@ -40,6 +40,8 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
 6. **A car can drop through the ground at a lone giant** on Redbark Hollow. Clip the third one in `AddGiants` (the first
    bend of the weave) on its left at 150 km/h: the car tips over and falls through beside the trunk. The
    `cut` runs of `tools/test/Trunks.cs.txt` show it. It was already so in build 6.
+   Since build 8 a car that ends up under the land is put back at once (LapTimer), so it no longer drives about
+   under the forest, but the gap beside the trunk itself is not fixed. Not rechecked with the `cut` runs (they need a window).
 
 ## Ask Sojun before starting
 
