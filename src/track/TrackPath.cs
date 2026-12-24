@@ -9,7 +9,7 @@ namespace HoverRacer
     /// the path. Change a track's shape by editing its segment list in
     /// TrackDefinitions.cs.
     /// </summary>
-    public class TrackPath
+    public partial class TrackPath
     {
         public const float Step = 2.0f; // metres between samples
 
@@ -354,7 +354,7 @@ namespace HoverRacer
     }
 
     /// <summary>Builds a TrackPath. Heading 0 points along -Z (straight ahead of the camera).</summary>
-    public class TrackPathBuilder
+    public partial class TrackPathBuilder
     {
         private readonly List<Vector2> _flat = new List<Vector2>(); // (x, z)
         private Vector2 _pos;
@@ -577,6 +577,8 @@ namespace HoverRacer
                 path.Widths.Add(w0);
                 path.LeftEdge.Add(w0 * 0.5f);
             }
+
+            AddTubes(path, startIndex, n);
 
             // Banking: raise the outside edge so the inside edge never dips below the base height.
             var banks = new float[n];

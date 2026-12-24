@@ -15,6 +15,8 @@ namespace HoverRacer
         /// <summary>Patches lying on the road: water is slippery, sand drags.</summary>
         public const string WaterGroup = "surface_water";
         public const string SandGroup = "surface_sand";
+        /// <summary>Slick ice: patches on the road, and the ice runs.</summary>
+        public const string IceGroup = "surface_ice";
 
         public static Node3D Build(TrackPath path)
         {
@@ -122,6 +124,7 @@ namespace HoverRacer
                 root.AddChild(apronBody);
             }
 
+            IceRun.AddBody(root, path);
             AddStartLine(root, path);
             if (path.NightCity)
             {
@@ -191,6 +194,12 @@ namespace HoverRacer
             for (int i = 0; i < path.Segments; i++)
             {
                 int j = path.Wrap(i + 1);
+                if (path.HasTube(i) || path.HasTube(j))
+                {
+                    v += TrackPath.Step;
+                    continue; // an ice run is a surface of its own (IceRun)
+                }
+
                 if (path.Gap[i] || path.Gap[j])
                 {
                     v += TrackPath.Step;

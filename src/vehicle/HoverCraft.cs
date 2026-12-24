@@ -159,7 +159,7 @@ namespace HoverRacer
         public float SandShare { get; private set; }
 
         /// <summary>The surface under the craft, for the HUD: "", "OFF ROAD", "WATER" or "SAND".</summary>
-        public string SurfaceName => OffRoadShare > 0.5f ? "OFF ROAD" : (WaterShare > 0.5f ? "WATER" : (SandShare > 0.5f ? "SAND" : ""));
+        public string SurfaceName => OffRoadShare > 0.5f ? "OFF ROAD" : (WaterShare > 0.5f ? "WATER" : (SandShare > 0.5f ? "SAND" : (IceShare > 0.5f ? "ICE" : "")));
 
         /// <summary>Top speed, acceleration and grip multipliers for the surface under the craft.</summary>
         private (float top, float accel, float grip, float slowdown) SurfaceEffect(CraftTuning t)
@@ -168,6 +168,9 @@ namespace HoverRacer
             float accel = 1.0f - OffRoadShare * (1.0f - t.OffRoadAccel) - WaterShare * (1.0f - t.WaterAccel) - SandShare * (1.0f - t.SandAccel);
             float grip = 1.0f - OffRoadShare * (1.0f - t.OffRoadGrip) - WaterShare * (1.0f - t.WaterGrip) - SandShare * (1.0f - t.SandGrip);
             float slowdown = OffRoadShare * t.OffRoadSlowdown + WaterShare * t.WaterSlowdown + SandShare * t.SandSlowdown;
+            var ice = IceEffect(t);
+            accel *= ice.accel;
+            grip *= ice.grip;
             return (Mathf.Clamp(top, 0.1f, 1.0f), Mathf.Clamp(accel, 0.1f, 1.0f), Mathf.Clamp(grip, 0.05f, 1.0f), slowdown);
         }
 
@@ -231,7 +234,7 @@ namespace HoverRacer
                 MomentumBonus = 0.0f;
                 _pathTurnRate = 0.0f;
                 _velocityBefore = _spinBefore = Vector3.Zero;
-                OffRoadShare = WaterShare = SandShare = 0.0f;
+                OffRoadShare = WaterShare = SandShare = IceShare = RunShare = 0.0f;
                 ResetPhysicsInterpolation(); // Don't smear the craft across the map after a restart.
             }
 
@@ -277,7 +280,7 @@ namespace HoverRacer
             // 1. Hover: one spring-damper per corner ray.
             int grounded = 0;
             bool onTrack = false;
-            int offRoadRays = 0, waterRays = 0, sandRays = 0;
+            int offRoadRays = 0, waterRays = 0, sandRays = 0, iceRays = 0, runRays = 0;
             Vector3 normalSum = Vector3.Zero;
             for (int r = 0; r < _rays.Length; r++)
             {
@@ -294,7 +297,17 @@ namespace HoverRacer
                 normalSum += ray.GetCollisionNormal();
                 if (ray.GetCollider() is Node hit)
                 {
-                    if (hit.IsInGroup(TrackBuilder.TrackGroup))
+                    if (hit.IsInGroup(TrackBuilder.IceGroup))
+                    {
+                        onTrack = true;
+                        iceRays++;
+                        if (hit is IceRun run)
+                        {
+                            _run = run;
+                            runRays++;
+                        }
+                    }
+                    else if (hit.IsInGroup(TrackBuilder.TrackGroup))
                     {
                         onTrack = true;
                     }
@@ -329,6 +342,7 @@ namespace HoverRacer
                     Vector3 dn = (_smoothNormal - _prevSmoothNormal) / dt;
                     float curveLoad = -linearVelocity.Dot(dn);
                     _curveLoad = Mathf.Lerp(_curveLoad, curveLoad, 1.0f - Mathf.Exp(-dt / 0.05f));
+                    angularVelocity = TurnWithRun(t, dn, angularVelocity, dt);
                 }
                 else
                 {
@@ -356,7 +370,7 @@ namespace HoverRacer
                 Vector3 offset = origin - xf.Origin;
                 float distance = _rayDistance[r];
                 float compression = t.HoverHeight - distance;
-                Vector3 pointVelocity = linearVelocity + angularVelocity.Cross(offset);
+                Vector3 pointVelocity = linearVelocity + (angularVelocity - _runTurn).Cross(offset);
                 float velocityAlongUp = pointVelocity.Dot(up);
 
                 // Load share + spring - damper, as an acceleration. Never pull down.
@@ -402,6 +416,7 @@ namespace HoverRacer
                 OffRoadShare = Mathf.Lerp(OffRoadShare, offRoadRays * share, surfaceBlend);
                 WaterShare = Mathf.Lerp(WaterShare, waterRays * share, surfaceBlend);
                 SandShare = Mathf.Lerp(SandShare, sandRays * share, surfaceBlend);
+                UpdateIce(iceRays, runRays, share, surfaceBlend);
             }
             SpeedKmh = linearVelocity.Length() * 3.6f;
             _yawRate = angularVelocity.Dot(up);
@@ -736,6 +751,7 @@ namespace HoverRacer
                 float align = t.SlideAlign * (drift ? t.DriftAlignMultiplier : 1.0f);
                 float speedScale = Mathf.Clamp(planarSpeed / 10.0f, 0.0f, 1.0f);
                 targetYawRate -= align * slip * speedScale;
+                targetYawRate += FollowRun(t, fwd, groundNormal, drift) * speedScale;
                 float missing = holdSlip - slip;
                 if (missing * holdSlip > 0.0f)
                 {
@@ -752,6 +768,7 @@ namespace HoverRacer
             float newYawRate = Mathf.Lerp(_yawRate, targetYawRate, blend);
             AngularVelocity = angularVelocity + up * (newYawRate - _yawRate + kickYaw);
 
+            LinearVelocity = CarryAlong(t, LinearVelocity, groundNormal, dt);
             Vector3 vEnd = LinearVelocity;
             Vector3 planarEnd = vEnd - groundNormal * vEnd.Dot(groundNormal);
             _prevPlanarSpeed = planarEnd.Length();
