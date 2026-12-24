@@ -79,7 +79,7 @@ public partial class Stuck : Node3D
                 _log.Add($"HELD at {at} side {off.Dot(r.A.Road.Rights[r.A.I]):0.0}, {r.C.SpeedKmh:0} km/h, rays {r.C.GroundedRays}, moved {moved:0} m, tilt {Mathf.RadToDeg(r.C.GlobalBasis.Y.AngleTo(Vector3.Up)):0}, touching [{near.Trim()}]  <- {r.How}"); string key = at[0] + (r.A.I / 5 * 5).ToString("0000"); _where[key] = _where.GetValueOrDefault(key) + 1; Drop(r, k);
             }
         }
-        if (_runs.Count == 0 && _todo.Count == 0) { GD.Print($"STUCK {_all} starts, {_held} held up; near {string.Join(" ", _where.Select(w => $"{w.Key}:{w.Value}"))}"); foreach (var l in _log.Take((int)F("show", 25))) GD.Print("  " + l); foreach (var l in _slow.OrderByDescending(q => q.t).Take(_slow.Count == 0 ? 0 : (int)F("show", 12))) GD.Print("  " + l.s); GetTree().Quit(); }
+        if (_runs.Count == 0 && _todo.Count == 0) { GD.Print($"STUCK {_all} starts, {_held} held up; near {string.Join(" ", _where.Select(w => $"{w.Key}:{w.Value}"))}"); foreach (var l in _log.Take((int)F("show", 25))) GD.Print("  " + l); foreach (var l in _slow.OrderByDescending(q => q.t).Take(_slow.Count == 0 ? 0 : (int)F("show", 12))) GD.Print("  " + l.s); GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit(); }
     }
     void Drop(Run r, int k) { r.C.QueueFree(); _runs.RemoveAt(k); }
 }
