@@ -300,7 +300,7 @@ namespace HoverRacer
 
         public override void _Input(InputEvent e)
         {
-            if (Current != Screen.Hidden && StepChoice(e))
+            if (Current != Screen.Hidden && (TooSoon(e) || StepChoice(e)))
             {
                 GetViewport().SetInputAsHandled();
                 return;

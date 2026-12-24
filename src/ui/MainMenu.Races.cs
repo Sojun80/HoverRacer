@@ -37,7 +37,9 @@ namespace HoverRacer
         private int _myPaint;
         private LineEdit _nameBox, _addressBox;
         private Label _networkNote, _findNote, _lobbyTitle, _lobbyAddress, _lobbyPlayers, _lobbyNote, _lobbyRace, _resultsTitle, _resultsNote, _loadingNote;
-        private Button _startRace, _again, _resultsBack, _dontWait, _racePauseRestart, _racePauseLeave, _lobbyLeave;
+        private Button _startRace, _again, _resultsBack, _dontWait, _racePauseRestart, _racePauseLeave, _lobbyLeave, _resultsLeave;
+        private bool _sureToLeave;
+        private ulong _openedAt;
         private VBoxContainer _found;
         private readonly List<Button> _hostRows = new List<Button>(), _aiRows = new List<Button>();
         private GridContainer _table;
@@ -161,7 +163,20 @@ namespace HoverRacer
                 Game.EndRace();
                 Show(Screen.Race);
             });
-            AddButton(results, "MAIN MENU", "", () => { Game.Net.Leave(); Game.EndRace(); Show(Screen.Title); });
+            _resultsLeave = AddButton(results, "MAIN MENU", "", () =>
+            {
+                if (Game.Net.On && !_sureToLeave)
+                {
+                    // The boost button also presses menu buttons, so leaving the others takes two presses.
+                    _sureToLeave = true;
+                    _resultsLeave.Text = "PRESS AGAIN TO LEAVE THE OTHERS";
+                    return;
+                }
+
+                Game.Net.Leave();
+                Game.EndRace();
+                Show(Screen.Title);
+            });
         }
 
         // ---------------------------------------------------------------- building blocks
@@ -239,7 +254,7 @@ namespace HoverRacer
             if (Current == Screen.Lobby)
             {
                 bool host = net.IsHost;
-                _lobbyTitle.Text = host ? "YOUR RACE" : $"{net.HostName}'S RACE";
+                _lobbyTitle.Text = host ? "YOUR RACE" : $"{net.HostName.ToUpper()}'S RACE";
                 List<string> addresses = host ? GameFinder.MyAddresses() : new List<string>();
                 string port = net.HostPort == NetSession.Port ? "" : $":{net.HostPort}";
                 _lobbyAddress.Visible = host;
@@ -248,7 +263,7 @@ namespace HoverRacer
                     + $"\n{Allow}";
                 _lobbyPlayers.Text = string.Join("\n", net.Players.Select((p, i) => $"{i + 1}   {p.Name}{(p.Id == net.MyId ? "   (you)" : "")}   ·   {CarPaint.Names[p.Paint].ToLower()} {CarProfile.Find(p.Car)?.Name}"));
                 _lobbyRace.Visible = !host;
-                _lobbyRace.Text = $"{Main.TrackName(net.Options.Mode)}   ·   {net.Options.Laps} laps   ·   {Computers(net)}";
+                _lobbyRace.Text = $"{Main.TrackName(net.Options.Mode)}   ·   {net.Options.Laps} lap{(net.Options.Laps == 1 ? "" : "s")}   ·   {Computers(net)}";
                 foreach (Button row in _hostRows) row.Visible = host;
                 foreach (Button row in _aiRows) row.Visible = host && net.Options.Computers > 0;
                 _startRace.Visible = host;
@@ -391,7 +406,7 @@ namespace HoverRacer
                 bool same = game.Build == BuildInfo.Number;
                 string about = !same ? $"Has build {NetPacket.CleanName(game.Build, "?").ToLower()}, this PC has {BuildInfo.Number}. Both need the same one."
                     : $"{game.Track}   ·   {(game.Players == 1 ? "1 player" : $"{game.Players} players")}{(game.Racing ? "   ·   racing now" : "")}   ·   {game.Address}";
-                AddButton(_found, $"{game.Host}'S RACE", about, same ? () => JoinAt(game.Address, game.Port) : null);
+                AddButton(_found, $"{game.Host.ToUpper()}'S RACE", about, same ? () => JoinAt(game.Address, game.Port) : null);
             }
 
             if (games.Count > 0 && (had || !_addressBox.HasFocus()) && _found.GetChildren().OfType<Button>().FirstOrDefault(b => !b.Disabled) is { } first)
@@ -505,7 +520,22 @@ namespace HoverRacer
                 _finder.Stop();
             }
 
-            if (screen == Screen.Results) _tableShown = "";
+            _openedAt = Time.GetTicksMsec();
+            if (screen == Screen.Results)
+            {
+                _tableShown = "";
+                _sureToLeave = false;
+                _resultsLeave.Text = "MAIN MENU";
+            }
+        }
+
+        /// <summary>
+        /// The results and the lobby can open while someone is still leaning on the boost button,
+        /// which is also the button that picks things. True for a press that comes too soon to be meant.
+        /// </summary>
+        private bool TooSoon(InputEvent e)
+        {
+            return (Current == Screen.Results || Current == Screen.Lobby) && Time.GetTicksMsec() - _openedAt < 1000 && e.IsActionPressed("ui_accept", true);
         }
 
         /// <summary>Left and right on a choice row. True if it was one.</summary>
@@ -531,7 +561,7 @@ namespace HoverRacer
             {
                 case Screen.Race: case Screen.Network: Show(Screen.Title); break;
                 case Screen.Find: Game.Net.Leave(); Show(Screen.Network); break;
-                case Screen.Lobby: LeaveNetwork(); break;
+                case Screen.Lobby: _lobbyLeave.GrabFocus(); break; // one more press to mean it
                 case Screen.RacePause: Resume(); break;
             }
         }
