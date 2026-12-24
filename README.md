@@ -177,6 +177,7 @@ to change:
 - **The lone giant trees in the corner cuts** are listed in `AddGiants` (where, which side, how far
   from the road, how thick). In `ForestMarks.cs`, `GiantsInCuts = false` takes them all away and
   `FenceGiants = true` puts a timber fence round each. The clearing round them follows the list.
+- **The camera stays out of the trees:** back up against one and it moves in closer over the car (`CameraTrunks.cs`).
 - **Falling off the High Walk** puts you back up on it. `walk.FallPutsBack = false` in `AddHighWalk`
   lets a car drive on from the forest floor instead.
 

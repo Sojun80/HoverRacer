@@ -1,0 +1,100 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Linq; using System.Reflection;
+// Does the chase camera, the mirror or the car itself end up inside a tree on Redbark Hollow? Measured against the trunks as they are drawn, so
+// it needs a real window, not --headless. godot --path . --resolution 960x540 res://TR.tscn --fixed-fps 60 -- do=giants
+// do=giants: backs into every lone giant from `ways` sides, straight and turning. do=fence: backs off the road into the fence, every `step` samples
+// every kind of run can be split up: part=0/3 does a third. do=pass: drives straight past every giant at speed, close by.
+// do=cut: the same, but round the bend each stands in. pic=N saves pictures of run N to out=folder (at=seconds into it). trace=file writes the camera every frame.
+public partial class Trunks : Node3D
+{
+    record Go(string Name, Transform3D At, Vector3 V, bool Back, float Steer, double Secs, Cut Line = null);
+    /// Steers along the road at a set speed, moving over to pass a giant `past` metres right of the centre line.
+    class Cut : CarControls
+    {
+        public TrackPath P; public int From, Giant; public float Past, Speed;
+        public override void Update(HoverCraft c, double d)
+        {
+            Vector3 pos = c.GlobalPosition; int at = From; float best = 1e9f; for (int i = From - 10; i < Giant + 80; i++) { float q = P.Points[P.Wrap(i)].DistanceSquaredTo(pos); if (q < best) { best = q; at = i; } }
+            int k = at + 6; Vector3 to = P.Points[P.Wrap(k)] + P.Rights[P.Wrap(k)] * Side(k) - pos, nose = -c.GlobalTransform.Basis.Z; to.Y = nose.Y = 0;
+            Steer = Mathf.Clamp(-nose.SignedAngleTo(to, Vector3.Up) * 3, -1, 1); Throttle = c.LinearVelocity.Length() < Speed ? 1 : 0; Brake = 0; Drift = Boost = false;
+        }
+        public float Side(int k) => Past * (1 - Mathf.SmoothStep(8, 34, Mathf.Abs(k - Giant)));
+    }
+    CarControls _hand; readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    readonly List<(TriangleMesh mesh, Transform3D at, Transform3D inv, string kind)> _trees = new(); readonly Dictionary<(int, int), List<int>> _bins = new();
+    Main _m; HoverCraft _c; TrackPath _p; readonly List<Go> _runs = new(); int _k = -1, _in, _camRuns, _carRuns, _mirRuns, _frames, _step; double _t; bool _set, _cam, _car, _mir; float _carDeep; string _worst = ""; StreamWriter _trace; Vector3 _off, _vel; float _jerk; int _seen; string _jerkAt = "";
+    object Get(object o, string n) => o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o);
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Engine.MaxFps = 0; ProcessPriority = 100; // after the camera
+        _m = new Main { Name = "Main" }; AddChild(_m); SceneryDetail.Level = 0.5f; ((MainMenu)Get(_m, "_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode(6);
+        _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)Get(_m, "_track"); _m.GetNode<Hud>("Hud").ToggleHelp();
+        _hand = _c.Controls; var car = CarProfile.Find(S("car", "car_1")); _c.SetCar(car, _m.TuningFor(car)); if (A.ContainsKey("trace")) _trace = new StreamWriter(A["trace"]);
+        foreach (var n in _m.FindChildren("*", "MultiMeshInstance3D", true, false).Cast<MultiMeshInstance3D>())
+        {
+            var mm = n.Multimesh; var box = mm.Mesh.GetAabb(); if (box.Position.Y > -2.9f || box.Position.Y < -3.1f || n.VisibilityRangeBegin > 0 || n.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off) continue;
+            var tri = mm.Mesh.GenerateTriangleMesh(); string kind = box.Size.X > 9 ? "giant" : box.Size.X > 2 ? "tree" : "maple";
+            for (int i = 0; i < mm.InstanceCount; i++) { var x = n.GlobalTransform * mm.GetInstanceTransform(i); var key = ((int)Math.Floor(x.Origin.X / 16), (int)Math.Floor(x.Origin.Z / 16)); if (!_bins.TryGetValue(key, out var l)) _bins[key] = l = new(); l.Add(_trees.Count); _trees.Add((tri, x, x.AffineInverse(), kind)); }
+        }
+        GD.Print($"TREES giant {_trees.Count(t => t.kind == "giant")} tree {_trees.Count(t => t.kind == "tree")} maple {_trees.Count(t => t.kind == "maple")}");
+    }
+    /// How far a point is into the drawn bark, in metres; 0 outside.
+    float Deep(Vector3 p, out string kind)
+    {
+        kind = ""; float deep = 0; int x = (int)Math.Floor(p.X / 16), z = (int)Math.Floor(p.Z / 16);
+        for (int i = x - 1; i <= x + 1; i++) for (int k = z - 1; k <= z + 1; k++) if (_bins.TryGetValue((i, k), out var l)) foreach (int n in l)
+        {
+            var t = _trees[n]; Vector3 q = t.inv * p; if (q.Y < -3 || q.Y > 40) continue; var flat = new Vector3(q.X, 0, q.Z); if (flat.Length() > 8) continue;
+            var hit = t.mesh.IntersectRay(new Vector3(0, q.Y, 0), flat.Normalized()); if (hit.Count == 0) continue;
+            float d = (((Vector3)hit["position"]) - new Vector3(0, q.Y, 0)).Length() - flat.Length(); d *= t.at.Basis.X.Length(); if (d > deep) { deep = d; kind = t.kind; }
+        }
+        return deep;
+    }
+    Vector3 Ground(Vector3 p) { var h = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 12, p + Vector3.Down * 25, 1)); return h.Count > 0 ? (Vector3)h["position"] : p; }
+    static Transform3D Pose(Vector3 at, Vector3 nose) { nose.Y = 0; return new Transform3D(Basis.LookingAt(nose.Normalized(), Vector3.Up), at + Vector3.Up * 1.0f); }
+    void Plan()
+    {
+        string what = S("do", "giants"); int g = 0, tree = 0; var part = S("part", "0/1").Split('/').Select(int.Parse).ToArray();
+        if (what == "fence") for (int i = 0; i < _p.Count; i += (int)F("step", 30))
+            foreach (int side in new[] { -1, 1 }) { if (g++ % part[1] != part[0]) continue; Vector3 r = _p.Rights[i] * side; r.Y = 0; _runs.Add(new Go($"m{i} {(side < 0 ? "left" : "right")}", Pose(Ground(_p.Points[i] + r * (_p.HalfWidth(i) - 2)), -r), r * 6, true, 0, 3.5)); }
+        else foreach (var giant in _p.Woods.Giants)
+        {
+            Vector3 at = ForestTerrain.GiantAt(_p, giant); float solid = giant.Radius * 1.7f; Vector3 along = _p.Tangents[giant.At]; along.Y = 0; along = along.Normalized(); int ways = (int)F("ways", 4);
+            if (what == "giants") { for (int w = 0; w < ways; w++) foreach (float steer in new[] { 0f, 0.6f }) if (g++ % part[1] == part[0])
+            { Vector3 o = along.Rotated(Vector3.Up, Mathf.Tau * (w + 0.5f) / ways); _runs.Add(new Go($"giant {tree} way {w} steer {steer}", Pose(Ground(at + o * (solid + 3.5f)), o), Vector3.Zero, true, steer, 2.5)); } }
+            else if (what == "cut") foreach (int s in new[] { -1, 1 }) foreach (float gap in new[] { 0.4f, 1.5f }) foreach (float v in new[] { 150f, 250f }) { if (g++ % part[1] != part[0]) continue;
+                var line = new Cut { P = _p, From = giant.At - 40, Giant = giant.At, Past = giant.Side * (_p.HalfWidth(giant.At) + giant.Out) + s * (solid + 1 + gap), Speed = v / 3.6f }; int i = _p.Wrap(line.From);
+                _runs.Add(new Go($"giant {tree} side {s} gap {gap} at {v}", Pose(Ground(_p.Points[i]), _p.Tangents[i]), _p.Tangents[i] * v / 3.6f, false, 0, 160 / (v / 3.6), line)); }
+            else foreach (int s in new[] { -1, 1 }) foreach (float gap in new[] { 0.3f, 1.5f }) foreach (float v in new[] { 100f, 200f, 300f }) if (g++ % part[1] == part[0])
+            { Vector3 r = along.Cross(Vector3.Up) * s; _runs.Add(new Go($"giant {tree} side {s} gap {gap} at {v}", Pose(Ground(at + r * (solid + 1 + gap) - along * v / 3.6f * 0.35f), along), along * v / 3.6f, false, 0, 1)); }
+            tree++;
+        }
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (((StartCountdown)Get(_m, "_countdown")).Counting) return;
+        if (_k < 0) { typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m, null); Plan(); _k = 0; Begin(); return; }
+        if (_k >= _runs.Count) return;
+        _t += d; var r = _runs[_k]; if (!_set && _t > 0.03) { _c.LinearVelocity = r.V; _set = true; }
+    }
+    void Begin()
+    {
+        if (_k >= _runs.Count) { GD.Print($"RESULT {S("do", "giants")}: {_runs.Count} runs, camera inside a trunk in {_camRuns} ({_in} of {_frames} pictures), mirror in {_mirRuns}, car's body into the bark in {_carRuns}, deepest {_carDeep:0.00} m ({_worst}), sharpest camera move {_jerk:0.00} m in one picture ({_jerkAt})"); _trace?.Dispose(); GetTree().Quit(); return; }
+        var r = _runs[_k]; _c.RequestTeleport(r.At); _c.Controls = (CarControls)r.Line ?? _hand; typeof(ChaseCamera).GetField("_hasPosition", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m.GetNode("ChaseCamera"), false); _t = 0; _set = _cam = _car = _mir = false; _seen = 0;
+        foreach (var a in new[] { InputSetup.Throttle, InputSetup.Brake, InputSetup.SteerLeft }) Input.ActionRelease(a);
+        Input.ActionPress(r.Back ? InputSetup.Brake : InputSetup.Throttle); if (r.Steer > 0) Input.ActionPress(InputSetup.SteerLeft, r.Steer);
+    }
+    public override void _Process(double d)
+    {
+        if (_k < 0 || _k >= _runs.Count || !_set || _t < 0.1) return;
+        _frames++; var cam = GetViewport().GetCamera3D().GlobalPosition; var x = _c.GetGlobalTransformInterpolated();
+        float deep = Deep(cam, out string kind); if (deep > 0) { _in++; if (!_cam) { _cam = true; _camRuns++; if (_camRuns <= 6) GD.Print($"  camera {deep:0.0} m into a {kind}: {_runs[_k].Name}, {_c.SpeedKmh:0} km/h"); } }
+        if (!_mir && Deep(x.Origin + Vector3.Up * 1.6f - x.Basis.Z * 0.6f, out _) > 0) { _mir = true; _mirRuns++; }
+        foreach (float sx in new[] { -1f, 0, 1f }) foreach (float sz in new[] { -2f, 0, 2f }) { float b = Deep(x * new Vector3(sx, 0, sz), out string kb); if (b > 0.02f) { if (!_car) { _car = true; _carRuns++; } if (b > _carDeep) { _carDeep = b; _worst = kb + ", " + _runs[_k].Name; } } }
+        // A sudden camera move: how much its place, as seen from the car, changes beyond what it was already changing by.
+        Vector3 off = cam - x.Origin, vel = off - _off; if (_seen++ > 1 && (vel - _vel).Length() > _jerk) { _jerk = (vel - _vel).Length(); _jerkAt = _runs[_k].Name; } _off = off; _vel = vel;
+        _trace?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{_k},{_seen},{_runs[_k].Name},{off.X:0.000},{off.Y:0.000},{off.Z:0.000},{deep:0.00},{_c.SpeedKmh:0}"));
+        if (S("pic", "").Split(',').Contains(_k.ToString()) && _t > F("at", (float)_runs[_k].Secs - 0.05f)) { RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SaveJpg(Path.Combine(S("out", "."), $"{S("do", "giants")}-{_k}{S("tag", "")}.jpg"), 0.9f); }
+        if (_t > _runs[_k].Secs) { _k++; Begin(); }
+    }
+}

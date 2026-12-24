@@ -17,6 +17,7 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
+| The camera stays out of trees, and tree roots stay within their solid part | `cc/solid-trees` | Sojun to drive it |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet.
 
@@ -37,6 +38,9 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
 5. **Split the crowded files,** one per pull request, with no change in behavior (robot lap times stay identical).
    `src/net/NetSession.cs` and `src/ui/MainMenu.cs` are free now. Do track files only when a track is being worked
    on anyway, and `HoverCraft.cs` after the cloud branches above are merged.
+6. **A car can drop through the ground at a lone giant** on Redbark Hollow. Clip the third one in `AddGiants` (the first
+   bend of the weave) on its left at 150 km/h: the car tips over and falls through beside the trunk. The
+   `cut` runs of `tools/test/Trunks.cs.txt` show it. It was already so in build 6.
 
 ## Ask Sojun before starting
 

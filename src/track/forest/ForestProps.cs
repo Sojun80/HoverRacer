@@ -10,7 +10,8 @@ namespace HoverRacer
     /// </summary>
     public class ForestProps
     {
-        private const float GiantRadius = 3.1f, Foot = 1.7f; // Foot: how much wider a giant is at car height than its radius
+        private const float GiantRadius = 3.1f, Foot = 1.7f; // Foot: how much wider a giant's solid part is than its radius
+        private const float TreeRadius = 1.1f, TreeSolid = 1.6f;
         private const float Bin = 24.0f;
 
         private readonly Node3D _parent;
@@ -20,6 +21,8 @@ namespace HoverRacer
         private readonly ForestCrowd _crowd = new ForestCrowd { Name = "Trees" };
         private readonly RandomNumberGenerator _random = new RandomNumberGenerator { Seed = 5 };
         private readonly StaticBody3D _solid;
+        private readonly CameraTrunks _trunks = new CameraTrunks { Name = "CameraTrunks" };
+        private readonly CameraTrunks.Outline _giant = Outline(GiantRadius, 75.0f, GiantRadius * Foot), _tree = Outline(TreeRadius, 55.0f, TreeSolid), _maple = Outline(0.28f, 15.0f, 1.0f);
         private readonly Dictionary<(int, int), List<(Vector2 at, float room)>> _taken = new Dictionary<(int, int), List<(Vector2, float)>>();
 
         public ForestProps(Node3D parent, TrackPath path, ForestTerrain land, List<List<Vector2>> bare)
@@ -37,9 +40,9 @@ namespace HoverRacer
             ShaderMaterial needles = ForestScenery.LeafMaterial(new Color(0.045f, 0.105f, 0.022f), false), light = ForestScenery.LeafMaterial(new Color(0.06f, 0.125f, 0.022f), false);
             ShaderMaterial maple = ForestScenery.LeafMaterial(new Color(0.42f, 0.25f, 0.025f), false), fern = ForestScenery.LeafMaterial(new Color(0.075f, 0.17f, 0.025f), true);
             surfaces.Follow(bark);
-            for (int k = 0; k < 2; k++) _crowd.Tree("Giant" + k, new[] { (Trunk(GiantRadius, 75.0f, k * 3 + 1, 22), (Material)bark), (Crown(230, 13.0f, 34.0f, 76.0f, k + 4, 3.3f), needles) }, FarTree(GiantRadius, 75.0f, 11.5f, 32.0f, new Color(0.034f, 0.075f, 0.018f), k), far);
-            _crowd.Tree("Tree", new[] { (Trunk(1.1f, 55.0f, 2, 12), (Material)bark), (Crown(110, 6.5f, 20.0f, 56.0f, 7, 2.2f), light) }, FarTree(1.1f, 55.0f, 6.0f, 18.0f, new Color(0.045f, 0.09f, 0.018f), 3), far);
-            _crowd.Tree("Maple", new[] { (Trunk(0.28f, 15.0f, 5, 6), (Material)bark), (Crown(100, 5.5f, 5.0f, 15.0f, 9, 1.05f), maple) }, FarTree(0.28f, 15.0f, 4.6f, 4.0f, new Color(0.30f, 0.18f, 0.02f), 5), far);
+            for (int k = 0; k < 2; k++) _crowd.Tree("Giant" + k, new[] { (Trunk(GiantRadius, 75.0f, GiantRadius * Foot, k * 3 + 1, 22), (Material)bark), (Crown(230, 13.0f, 34.0f, 76.0f, k + 4, 3.3f), needles) }, FarTree(GiantRadius, 75.0f, 11.5f, 32.0f, new Color(0.034f, 0.075f, 0.018f), k), far);
+            _crowd.Tree("Tree", new[] { (Trunk(TreeRadius, 55.0f, TreeSolid, 2, 12), (Material)bark), (Crown(110, 6.5f, 20.0f, 56.0f, 7, 2.2f), light) }, FarTree(1.1f, 55.0f, 6.0f, 18.0f, new Color(0.045f, 0.09f, 0.018f), 3), far);
+            _crowd.Tree("Maple", new[] { (Trunk(0.28f, 15.0f, 1.0f, 5, 6), (Material)bark), (Crown(100, 5.5f, 5.0f, 15.0f, 9, 1.05f), maple) }, FarTree(0.28f, 15.0f, 4.6f, 4.0f, new Color(0.30f, 0.18f, 0.02f), 5), far);
             _crowd.Small("Fern", Fern(), fern, 0.125f, 2.0f, 190.0f, true);
             _crowd.Small("Beam", Beam(), ForestScenery.BeamMaterial(), 0.125f, 0.625f, 420.0f, false);
             LoneGiants();
@@ -49,6 +52,7 @@ namespace HoverRacer
             _crowd.Commit();
             _parent.AddChild(_crowd);
             _parent.AddChild(_solid);
+            _parent.AddChild(_trunks);
         }
 
         private Vector3 Ground(Vector2 p) { return new Vector3(p.X, _land.Height(p.X, p.Y), p.Y); }
@@ -115,7 +119,9 @@ namespace HoverRacer
                 Vector3 at = ForestTerrain.GiantAt(_path, giant);
                 at.Y = _land.Height(at);
                 float size = giant.Radius / GiantRadius;
-                _crowd.Add("Giant0", new Transform3D(Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(Vector3.One * size), at), Colors.White);
+                var stands = new Transform3D(Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(Vector3.One * size), at);
+                _crowd.Add("Giant0", stands, Colors.White);
+                _trunks.Add(stands, _giant);
                 Pillar(at, giant.Radius * Foot);
                 Take(new Vector2(at.X, at.Z), 12.0f);
                 if (!_path.Woods.FenceGiants) continue;
@@ -144,7 +150,8 @@ namespace HoverRacer
                 Basis turn = Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(new Vector3(size, size * _random.RandfRange(0.9f, 1.1f), size));
                 _crowd.Add(giant ? "Giant" + n % 2 : (small ? "Maple" : "Tree"), new Transform3D(turn, at), new Color(shade, shade, shade));
                 Take(p, giant ? 6.0f : (small ? 2.0f : 3.0f));
-                if (!small && into < 25.0f) Pillar(at, giant ? GiantRadius * Foot * size : 1.6f * size);
+                if (into < 25.0f) _trunks.Add(new Transform3D(turn, at), giant ? _giant : (small ? _maple : _tree));
+                if (!small && into < 25.0f) Pillar(at, giant ? GiantRadius * Foot * size : TreeSolid * size);
             }
         }
 
@@ -170,15 +177,32 @@ namespace HoverRacer
             }
         }
 
-        /// <summary>A fluted trunk that flares out at its foot, with the bark's own coordinates.</summary>
-        private static Mesh Trunk(float radius, float tall, int seed, int round)
+        private static float[] Heights(float tall) => new[] { -3.0f, 0.0f, 1.0f, 2.5f, 5.0f, 9.0f, 18.0f, tall * 0.55f, tall };
+        private static float Round(float radius, float tall, float y) => radius * (1.0f - 0.72f * y / tall) * (1.0f + 0.95f * Mathf.Exp(-y / (radius * 0.75f)));
+        private static float Fluting(float y) => 0.13f * (0.35f + Mathf.Exp(-y / 9.0f));
+
+        /// <summary>Draws the widest roots in, so none reaches past the part a car bumps into.</summary>
+        private static float Within(float solid, float r)
         {
-            float[] heights = { -3.0f, 0.0f, 1.0f, 2.5f, 5.0f, 9.0f, 18.0f, tall * 0.55f, tall };
+            float from = solid * 0.7f, room = solid - from;
+            return r <= from ? r : from + room * (1.0f - Mathf.Exp(-(r - from) / room));
+        }
+
+        /// <summary>How far a trunk's bark reaches at most, for the camera to keep out of.</summary>
+        private static CameraTrunks.Outline Outline(float radius, float tall, float solid)
+        {
+            float[] heights = Heights(tall);
+            return new CameraTrunks.Outline(heights, System.Array.ConvertAll(heights, h => Within(solid, Round(radius, tall, Mathf.Max(h, 0.0f)) * (1.0f + 1.6f * Fluting(Mathf.Max(h, 0.0f))))));
+        }
+
+        /// <summary>A fluted trunk that flares out at its foot, with the bark's own coordinates.</summary>
+        private static Mesh Trunk(float radius, float tall, float solid, int seed, int round)
+        {
+            float[] heights = Heights(tall);
             Vector3 P(int j, int k)
             {
                 float y = Mathf.Max(heights[j], 0.0f), t = Mathf.Tau * (k % round) / round;
-                float flare = 1.0f + 0.95f * Mathf.Exp(-y / (radius * 0.75f)), flute = 0.13f * (0.35f + Mathf.Exp(-y / 9.0f)) * (Mathf.Sin(t * 7.0f + seed) + 0.6f * Mathf.Sin(t * 11.0f + seed * 2.1f));
-                float r = radius * (1.0f - 0.72f * y / tall) * flare * (1.0f + flute);
+                float r = Within(solid, Round(radius, tall, y) * (1.0f + Fluting(y) * (Mathf.Sin(t * 7.0f + seed) + 0.6f * Mathf.Sin(t * 11.0f + seed * 2.1f))));
                 return new Vector3(Mathf.Cos(t) * r, heights[j], Mathf.Sin(t) * r);
             }
 
