@@ -17,6 +17,7 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
+| Morning, day, dusk, night and fog: pictures only so far (`tools/test/LightLooks.cs.txt`) | `cc/time-of-day` | Sojun to pick a look |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet.
 
