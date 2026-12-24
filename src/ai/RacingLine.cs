@@ -24,7 +24,7 @@ namespace HoverRacer
         public readonly int[] Main;               // the sample of the main road level with this one
         public readonly float[] NeedSpeed;        // on the run-up to a jump: the least speed to arrive with. 0 elsewhere
         public readonly bool[] Steady;            // no passing, mistakes or slowing down here (run-up and flight of a jump)
-        public readonly int ForkAt;               // sample just before the routes part, or -1
+        public readonly int ForkAt, JoinAt;       // samples just before the routes part and just after they meet again, or -1
 
         private readonly List<RoadPatch>[] _patches;
 
@@ -46,6 +46,7 @@ namespace HoverRacer
 
             int n = Count = road.Count;
             ForkAt = track.Branch != null ? track.BranchFrom : -1;
+            JoinAt = track.Branch == null ? -1 : (Alternate ? track.BranchFrom + track.Branch.Count - 1 : track.BranchTo);
             Centre = new Vector3[n]; Right = new Vector3[n]; Up = new Vector3[n]; Along = new Vector3[n];
             Left = new float[n]; RightEdge = new float[n]; Offset = new float[n]; Bend = new float[n]; Speed = new float[n];
             Main = new int[n]; NeedSpeed = new float[n]; Steady = new bool[n];

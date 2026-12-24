@@ -113,6 +113,7 @@ namespace HoverRacer
             ContinuousCd = true; // keeps fast impacts from passing through thin walls
             Mass = 1000.0f;
             CanSleep = false;
+            MaxContactsReported = 4; // IgnoreRoadSeams and the sounds need to hear what was hit
             ContinuousCd = true;
             AngularDampMode = DampMode.Replace;
             LinearDampMode = DampMode.Replace; // No hidden engine drag: max_speed in craft.cfg is the real top speed.

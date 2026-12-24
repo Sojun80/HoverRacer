@@ -40,7 +40,7 @@ namespace HoverRacer
         private float _shift, _wantShift;        // metres right of the racing line: now, and where it is heading
         private float _hold = 999.0f;            // the most speed the traffic ahead allows
         private double _time, _reaction;
-        private double _defendUntil, _defendAgain;
+        private double _defendUntil, _defendAgain, _keepSideUntil;
         private double _stuck, _backUntil, _backAgain;
         private int _backed;
         private double _nextSlip, _slipUntil;
@@ -244,6 +244,7 @@ namespace HoverRacer
                     + line.PatchCost(look, line.Offset[look] + s) + line.PatchCost(later, line.Offset[later] + s);
             }
 
+            KeepSidesAtTheJoin(line, i, look, place, price);
             _hold = 999.0f;
             bool passing = false;
             Vector3 pos = craft.GlobalPosition;
@@ -266,6 +267,12 @@ namespace HoverRacer
                 float theirs = there - line.Offset[j]
                     + Mathf.Clamp(other.Velocity.Dot(line.Right[j]) - LineDrift(line, j, theirSpeed), -4.0f, 4.0f) * 0.25f;
 
+                // Behind it: don't run into the back of it.
+                if (ahead > 2.5f && ahead < 70.0f && Mathf.Min(Mathf.Abs(mine - theirs), Mathf.Abs(_wantShift - theirs) + 1.0f) < 3.0f)
+                {
+                    _hold = Mathf.Min(_hold, Mathf.Max(theirSpeed + (ahead - CarLength - 1.4f) * Mathf.Lerp(1.2f, 1.8f, Who.Bold), 6.0f));
+                }
+
                 if (ahead > CarLength + 0.8f)
                 {
                     float time = (ahead - CarLength) / Mathf.Max(closing, 0.5f);
@@ -279,11 +286,6 @@ namespace HoverRacer
                         }
                     }
 
-                    // Still behind it: don't run into the back of it.
-                    if (Mathf.Abs(mine - theirs) < 2.7f && ahead < 60.0f)
-                    {
-                        _hold = Mathf.Min(_hold, Mathf.Max(theirSpeed, 0.0f) + (ahead - CarLength - 1.2f) * Mathf.Lerp(1.3f, 2.0f, Who.Bold));
-                    }
                 }
                 else if (ahead > -CarLength - 0.8f)
                 {
@@ -322,6 +324,35 @@ namespace HoverRacer
 
             _wantShift = place[best];
             Doing = _slip != 0 ? "slip" : (_time < _defendUntil ? "defend" : (passing ? "pass" : ""));
+        }
+
+        /// <summary>
+        /// Where the two routes meet again, a car from each can arrive side by side at quite
+        /// different speeds. The alternate route comes in from the right, so cars from it keep
+        /// right for a moment, and the others leave them that side if anyone is coming.
+        /// </summary>
+        private void KeepSidesAtTheJoin(RacingLine line, int i, int look, Span<float> place, Span<float> price)
+        {
+            int past = i - line.JoinAt; // samples since the join, or before it if below 0
+            if (line.JoinAt < 0 || past < -70 || past > 35)
+            {
+                return;
+            }
+
+            bool wary = line.Alternate;
+            foreach (AiField.Seen other in _field.Cars)
+            {
+                if (wary || line.Alternate || !other.Racer.Laps.OnAlternateRoute) continue;
+                wary = other.Racer.Laps.Index - line.JoinAt > -60;
+            }
+
+            if (!wary && _time > _keepSideUntil) return;
+            if (wary) _keepSideUntil = _time + 1.0;
+            for (int k = 0; k < place.Length; k++)
+            {
+                float across = line.Offset[look] + place[k];
+                price[k] += line.Alternate ? 1.5f * Mathf.Max(0.0f, 0.55f * line.RightEdge[look] - across) : 1.5f * Mathf.Max(0.0f, across - 0.35f * line.Left[look]);
+            }
         }
 
         /// <summary>How fast the line itself moves across the road there, m/s to the right.</summary>

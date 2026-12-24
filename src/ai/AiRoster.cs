@@ -101,7 +101,7 @@ namespace HoverRacer
 
         public static AiSkill For(AiLevel level) => level switch
         {
-            AiLevel.Easy => new AiSkill { Corner = 0.80f, Straight = 0.78f, Spread = 0.05f, Slips = 1.6f, Reaction = 0.8f, Boost = 0.0f, Ease = 0.14f, Push = 0.03f },
+            AiLevel.Easy => new AiSkill { Corner = 0.75f, Straight = 0.72f, Spread = 0.05f, Slips = 1.6f, Reaction = 0.8f, Boost = 0.0f, Ease = 0.18f, Push = 0.03f },
             AiLevel.Hard => new AiSkill { Corner = 1.0f, Straight = 1.2f, Spread = 0.015f, Slips = 0.35f, Reaction = 0.2f, Boost = 1.0f, Ease = 0.03f, Push = 0.02f },
             _ => new AiSkill { Corner = 0.93f, Straight = 0.96f, Spread = 0.03f, Slips = 0.8f, Reaction = 0.45f, Boost = 0.5f, Ease = 0.07f, Push = 0.04f },
         };
