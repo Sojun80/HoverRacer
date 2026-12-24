@@ -56,8 +56,8 @@ namespace HoverRacer
         /// <summary>True while a drift boost is pushing.</summary>
         public bool IsDriftBoosting => _boostTimer > 0.0f;
 
-        /// <summary>True while any boost is on: from a drift or from energy.</summary>
-        public bool IsBoosting => IsDriftBoosting || Energy.Boosting;
+        /// <summary>True while any boost is on: from a drift, from energy or from a pad.</summary>
+        public bool IsBoosting => IsDriftBoosting || Energy.Boosting || IsPadBoosting;
 
         /// <summary>The energy bar, spent by holding the boost button.</summary>
         public EnergyTank Energy { get; } = new EnergyTank();
@@ -441,6 +441,8 @@ namespace HoverRacer
                 _boostTimer = Mathf.Max(0.0f, _boostTimer - dt);
             }
 
+            _padTimer = Mathf.Max(0.0f, _padTimer - dt);
+
             bool canBoost = !Held && OffRoadShare < 0.5f && Controls.Brake < 0.3f;
             Energy.Step(t.Energy, Controls.Boost, canBoost, grounded > 0, SpeedKmh >= FillSpeedKmh, dt);
 
@@ -504,12 +506,12 @@ namespace HoverRacer
 
             // Boosts: a steady push along the nose, which ignores the throttle's
             // fall-off near top speed and may carry the craft past it. A drift boost
-            // runs for a short time, the energy boost while its button is held; both at
-            // once add up. The push fades out as the craft nears the cap.
+            // or a pad's runs for a short time, the energy boost while its button is held;
+            // they add up. The push fades out as the craft nears the cap.
             float boostDv = 0.0f;
             // Boost overspeed is added on top of momentum, so the two add up rather than multiply.
-            float boostPush = (IsDriftBoosting ? _boostPush : 0.0f) + (Energy.Boosting ? t.Energy.Push : 0.0f);
-            float boostCap = topSpeed + (IsDriftBoosting ? BaseTopSpeed * t.BoostOverspeed : 0.0f) + (Energy.Boosting ? t.Energy.ExtraTopSpeed : 0.0f);
+            float boostPush = (IsDriftBoosting ? _boostPush : 0.0f) + (Energy.Boosting ? t.Energy.Push : 0.0f) + (IsPadBoosting ? t.Pads.Push : 0.0f);
+            float boostCap = topSpeed + (IsDriftBoosting ? BaseTopSpeed * t.BoostOverspeed : 0.0f) + (Energy.Boosting ? t.Energy.ExtraTopSpeed : 0.0f) + (IsPadBoosting ? t.Pads.ExtraTopSpeed : 0.0f);
             if (boostPush > 0.0f && forwardSpeed > (Energy.Boosting ? -1.0f : 0.0f) && planarNow < boostCap)
             {
                 float fade = Mathf.Clamp((boostCap - planarNow) / (boostCap * 0.05f), 0.0f, 1.0f);
@@ -923,6 +925,7 @@ namespace HoverRacer
         {
             _boostCharge = 0.0f;
             _boostTimer = 0.0f;
+            _padTimer = 0.0f;
             _wasDrifting = false;
             BoostChargeLevel = 0;
         }
@@ -957,6 +960,13 @@ namespace HoverRacer
                 glow = 0.6f + 0.4f * left;
                 energy = 1.5f + 3.0f * left;
             }
+            else if (IsPadBoosting)
+            {
+                float left = _padTimer / Mathf.Max(Tuning.Pads.Time, 0.01f);
+                litColor = PadColor.Lerp(Colors.White, 0.6f * left * left);
+                glow = 0.6f + 0.4f * left;
+                energy = 1.5f + 2.5f * left;
+            }
             else if (Energy.Boosting)
             {
                 litColor = EnergyColor;
@@ -984,9 +994,9 @@ namespace HoverRacer
             _engineThrottle = Mathf.Lerp(_engineThrottle, Controls.Throttle, 1.0f - Mathf.Exp(-10.0f * dt));
             float boost = _boostTimer > 0.0f ? _boostTimer / Mathf.Max(_boostLength, 0.01f) : 0.0f;
             _energyFlame = Mathf.MoveToward(_energyFlame, Energy.Boosting ? 1.0f : 0.0f, dt / (Energy.Boosting ? 0.08f : 0.25f));
-            boost = Mathf.Max(boost, _energyFlame);
+            boost = Mathf.Max(Mathf.Max(boost, _energyFlame), _padTimer / Mathf.Max(Tuning.Pads.Time, 0.01f));
             // Light trails scale by the fastest the craft can go (top speed plus full momentum).
-            _model.SetEngine(_engineThrottle, boost, SpeedKmh / 3.6f / Mathf.Max(BaseTopSpeed + Tuning.MomentumMax, 1.0f), IsDriftBoosting || _energyFlame <= 0.0f ? litColor : EnergyColor);
+            _model.SetEngine(_engineThrottle, boost, SpeedKmh / 3.6f / Mathf.Max(BaseTopSpeed + Tuning.MomentumMax, 1.0f), IsDriftBoosting || IsPadBoosting || _energyFlame <= 0.0f ? litColor : EnergyColor);
             _model.KeepOffWalls(this, TrackBuilder.WallLayer, dt);
         }
 

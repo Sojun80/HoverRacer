@@ -1,0 +1,49 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic;
+// Boost pads on flat road and on ice: godot --headless --path . --fixed-fps 120 res://PADS.tscn
+public partial class Pads : Node3D
+{
+    TrackPath _p; HoverCraft _c; int _bad, _run = -1, _tick, _crossed; float _before, _top; bool _ice; Vector3 _at;
+    // name, sample, metres across, speed (km/h, below 0 = backwards), pads it should cross
+    readonly List<(string name, bool ice, int i, float s, float v, int want)> _runs = new()
+    {
+        ("flat, straight over it", false, 20, 0, 200, 1), ("flat, beside it", false, 20, 7, 200, 0), ("flat, the wrong way", false, 45, 0, -200, 0), ("flat, slowly", false, 27, 0, 40, 1),
+        ("ice wall, in the lane", true, 690, -11.6f, 270, 1), ("ice floor, under it", true, 690, 0, 200, 0),
+    };
+    void Say(bool ok, string s) { if (!ok) _bad++; GD.Print($"{(ok ? "ok  " : "FAIL")} {s}"); }
+    public override void _Ready()
+    {
+        InputSetup.EnsureActions();
+        TrackPath ice = TrackDefinitions.IcefallPass();
+        foreach (TrackPath r in new[] { ice, ice.Branch }) foreach (BoostPad q in r.Pads)
+        {
+            bool on = true;
+            for (int k = 0; k <= q.Length; k++) { int side = q.Centre < 0 ? -1 : 1; on &= r.HasTube(q.From + k) && Mathf.Abs(q.Centre) + q.Width / 2 < r.Tubes[r.Wrap(q.From + k)].Reach(side); }
+            Say(on, $"{r.Name} pad at {q.From}, {q.Centre:0.0} m across, {q.Metres:0} m long: all on the wall");
+        }
+        Next();
+    }
+    void Next()
+    {
+        if (++_run >= _runs.Count) { GD.Print(_bad == 0 ? "PADS all good" : $"PADS {_bad} FAILED"); GetTree().Quit(); return; }
+        foreach (Node n in GetChildren()) n.QueueFree();
+        var r = _runs[_run]; _p = r.ice ? TrackDefinitions.IcefallPass() : TrackDefinitions.Oval();
+        if (!r.ice) _p.Pads.Add(new BoostPad { From = 32, Length = 8, Width = 3.8f });
+        AddChild(TrackBuilder.Build(_p));
+        _c = new HoverCraft { Name = "Car" }; AddChild(_c); var t = new CraftTuning(); t.Load(CraftTuning.DefaultPath, out _); _c.ApplyTuning(t);
+        Vector3 up = _p.SurfaceUp(r.i, r.s), f = _p.Tangents[r.i];
+        _c.RequestTeleport(new Transform3D(new Basis(f.Cross(up), up, -f).Orthonormalized(), _p.SurfacePoint(r.i, r.s, 1.2f)));
+        _tick = 0; _top = 0;
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_run >= _runs.Count) return;
+        var r = _runs[_run]; _tick++;
+        if (_tick == 4) { _c.LinearVelocity = _p.Tangents[r.i] * r.v / 3.6f; _before = Math.Abs(r.v); }
+        if (_tick < 6) return;
+        _top = Mathf.Max(_top, _c.SpeedKmh);
+        if (_tick < 6 + (r.v == 40 ? 300 : 150)) return;
+        // No throttle, so any gain is the pad's.
+        Say(_c.PadsCrossed == r.want && (r.want == 0 ? _top < _before + 12 : _top > _before + 20), $"{r.name}: {_c.PadsCrossed} crossed, {_before:0} to {_top:0} km/h");
+        Next();
+    }
+}

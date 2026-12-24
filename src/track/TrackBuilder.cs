@@ -138,6 +138,7 @@ namespace HoverRacer
             }
 
             AddPatches(root, path, surfaces);
+            BoostPads.Build(root, path);
             root.AddChild(surfaces);
             return root;
         }

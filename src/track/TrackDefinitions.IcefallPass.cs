@@ -126,6 +126,17 @@ namespace HoverRacer
             AddIce(path, m.Moraine2 + 30.0f, m.Moraine2End - 6.0f, -3.5f, 9.0f);    // outside of the moraine's big bend
             AddIce(path, m.Dogleg - 45.0f, m.DoglegEnd - 5.0f, -4.0f, 9.0f);        // inside of the dogleg
 
+            // Boost pads up the walls. In the lane between the red and the blue line a pad early in a
+            // bend is on everyone's way up; the later ones are for those who steer in and hold the lane.
+            AddPad(path, m.Chute + 80.0f, left * BankLane);
+            AddPad(path, m.Chute + 138.0f, left * BankLane);
+            AddPad(path, m.Bend2 + 86.0f, right * BankLane);
+            AddPad(path, m.Bend3 + 104.0f, left * BankLane);
+            // The Bowl's wall throws a fast car above the blue line, so its middle pad waits up there.
+            AddPad(path, m.Bowl + 56.0f, left * BankLane);
+            AddPad(path, m.Bowl + 116.0f, left * HighLane);
+            AddPad(path, m.BowlEnd + 52.0f, left * BankLane, 3.8f, 24.0f); // on to the village straight
+
             path.Snowfields.Lip = At(lip);
             path.Snowfields.Land = At(landing);
             path.Snowfields.LakeFrom = At(m.Fork + 10.0f);
@@ -184,6 +195,8 @@ namespace HoverRacer
                 .Tube(a[7] - 4.0f, width * 0.5f, 0.0f, 0.0f);
             TrackPath cave = branch.Build("The Glacier Cave", width, 0.0f, 1);
             cave.Snow = true;
+            // Only the first bend of the cave: with more speed than that its last bend throws the car out.
+            AddPad(cave, a[1] + 66.0f, -BankLane);
             path.AttachBranch(cave);
             path.Snowfields.CaveFrom = At(a[1] - 6.0f);
             path.Snowfields.CaveTo = At(a[6] + 2.0f);
@@ -193,6 +206,16 @@ namespace HoverRacer
         private static void AddIce(TrackPath path, float from, float to, float centre, float width)
         {
             path.Patches.Add(new RoadPatch { From = At(from), To = At(to), Centre = centre, Width = width, Ice = true });
+        }
+
+        // Up the wall of an ice run, metres from its centre line: between the painted red line (9.4)
+        // and the blue one (13.8), and just above the blue one. See SnowScenery.IceMaterial.
+        private const float BankLane = 11.6f, HighLane = 16.1f;
+
+        /// <summary>A >>> strip from this distance on, `centre` metres right of the middle along the surface.</summary>
+        private static void AddPad(TrackPath path, float from, float centre, float width = 3.8f, float length = 16.0f)
+        {
+            path.Pads.Add(new BoostPad { From = At(from), Length = At(length), Centre = centre, Width = width });
         }
 
         /// <summary>Distances round Icefall Pass where each part starts and ends.</summary>

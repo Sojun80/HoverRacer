@@ -73,7 +73,7 @@ The shared folder's `HoverRacer/` is a plain copy refreshed at each release, for
 T (laps), Edge (open road edges), Road (road under every point), Holes and Drop (Riviera Keys
 ground), SnowHoles (Icefall Pass ground),
 Stuck (hundreds of cars dropped crooked on a stretch of any track: does each get going again?), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
-Nrg (energy boost rules), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
+Nrg (energy boost rules), Pads (boost pads on flat road and ice), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
 for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
 project and run `godot --headless --path . res://X.tscn -- args`.
 

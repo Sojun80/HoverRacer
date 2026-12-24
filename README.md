@@ -239,6 +239,26 @@ The jets flash white as the boost fires, and the HUD shows DRIFT 1,
 DRIFT 2 and BOOST. A hard wall hit, a restart or being put back on the
 track loses the charge.
 
+## Boost pads
+
+The glowing >>> strips on the road. Crossing one gives a push of up to 55 km/h that costs
+nothing, can take you 50 km/h past top speed, and adds to a drift boost or the energy boost.
+The extra fades after about half a second. The numbers are in `[pads]`; a car can have its
+own, like `[heavy.pads]`. Backwards over a pad does nothing.
+
+- Icefall Pass has eight, up the walls of the ice runs: four in the Chute, three in the Bowl and
+  one in the cave. Seven lie in the lane between the red and the blue line. A pad early in a bend is on the
+  way up the wall; for the later ones, steer in to hold the lane. The Bowl's middle one is
+  above the blue line, where a fast car rides.
+- To add one, put a `BoostPad` in a track's `Pads` before it is built: where it starts, how long, how far across
+  and how wide. On an ice run "across" is measured up the wall, so the same line works on
+  flat road and on a wall. See `AddPad` in `TrackDefinitions.IcefallPass.cs`.
+- AI racers get the same push. They don't look for pads: on the ice runs their way up the
+  wall takes them over most. On flat road, put pads where cars drive anyway.
+- More speed at the end of a bend throws a car further off the wall, so lap the track after adding one.
+- The code: `src/track/BoostPads.cs` (look and trigger), `src/vehicle/HoverCraft.Pads.cs` (the push).
+  Adding or moving a pad changes the track, so its saved best lap and ghost start afresh.
+
 ## Corner jets and quick 180s
 
 The four circles on the deck are jets. They light up when they fire:
