@@ -254,3 +254,7 @@ best times and ghosts. Your times so far are the Kingfisher's.
   rough ground.
 In craft.cfg the Swift's own numbers are in the [light.xxx] sections at the
 end and the Condor's in [heavy.xxx].
+
+Tuning page: open tuning.html (Edge or Chrome), press Open craft.cfg and pick
+the one in this folder. It explains each number, checks what you type and
+saves into the file; a running game picks it up within half a second.

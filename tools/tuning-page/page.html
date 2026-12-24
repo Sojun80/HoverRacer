@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hover Racer tuning</title>
+<style>
+:root {
+  --bg: #18202a; --panel: #222c38; --field: #141b23; --line: #3a4756;
+  --text: #eef2f6; --soft: #b3bfcc; --one: #ff9a57; --two: #ea8dff;
+  --bad: #ff8f8f; --odd: #ffd166; --good: #8fe3b0; --go: #ffd9c2;
+  --round: 8px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; padding-bottom: 7rem; }
+main, header, .bar > div { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+h1, h2, h3, .num, .tabs button { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; }
+header { padding-top: 28px; padding-bottom: 8px; }
+h1 { font-size: 1.9rem; line-height: 1.15; margin: 0; font-weight: 600; }
+h2 { font-size: 1.3rem; margin: 28px 0 10px; font-weight: 600; }
+h3 { font-size: 1.1rem; margin: 0 0 12px; font-weight: 600; }
+p { margin: 0 0 12px; max-width: 65ch; }
+.soft { color: var(--soft); }
+button { font: inherit; color: var(--text); background: #2f3c4b; border: 1px solid #4a5a6c; border-radius: var(--round); padding: 8px 14px; cursor: pointer; }
+button:hover:not(:disabled) { background: #3a495a; }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--go); border-color: var(--go); color: #3a1500; font-weight: 600; }
+button.main:hover:not(:disabled) { background: #fff; }
+button.link { background: none; border: 0; padding: 4px 0; text-decoration: underline; color: var(--soft); }
+button.link:hover:not(:disabled) { background: none; color: var(--text); }
+:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
+.open { border: 2px dashed #56687b; border-radius: 12px; padding: 26px; margin-top: 20px; }
+.open.over { border-color: var(--go); background: #263240; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; }
+.tabs button { font-size: 1.05rem; padding: 9px 18px; }
+.tabs button[aria-pressed="true"] { background: var(--text); color: #18202a; border-color: var(--text); }
+.panel { background: var(--panel); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.pair .panel { margin: 0; }
+.one h3 { color: var(--one); } .two h3 { color: var(--two); }
+.f { padding: 10px 0; border-top: 1px solid var(--line); }
+h3 + .f, .fields > .f:first-child { border-top: 0; padding-top: 0; }
+.f .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.f label { flex: 1; }
+.tip { width: 26px; height: 26px; padding: 0; border-radius: 50%; line-height: 1; font-size: .9rem; flex: none; }
+.edit { display: flex; align-items: center; gap: 4px; flex: none; }
+.edit input { width: 5.4em; font: 600 1.15rem Bahnschrift, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: right; color: var(--text); background: var(--field); border: 1px solid #56687b; border-radius: 6px; padding: 5px 8px; }
+.edit button { width: 32px; padding: 4px 0; }
+.edit .unit { width: 3.2em; color: var(--soft); font-size: .9rem; padding-left: 4px; }
+.f.changed input { border-color: var(--go); background: #33271f; }
+.f.bad input { border-color: var(--bad); }
+.f .was { font-size: .9rem; color: var(--soft); }
+.f .was b { color: var(--go); font-weight: 600; }
+.f .was button { font-size: .9rem; margin-left: 8px; padding: 0; }
+.msg { font-size: .93rem; margin: 4px 0 0; }
+.msg.bad { color: var(--bad); } .msg.odd { color: var(--odd); }
+.worth { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.time { display: grid; grid-template-columns: 5.5em 1fr; gap: 10px 10px; align-items: center; }
+.track { position: relative; height: 26px; background: var(--field); border-radius: 6px; }
+.track i { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+.track i.a { background: #7a4527; left: 0; } .track i.b { background: #6d4080; border-radius: 0 6px 6px 0; }
+.track span { position: absolute; top: 0; line-height: 26px; padding-right: 7px; transform: translateX(-100%); font-size: .88rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+details { background: var(--panel); border-radius: 12px; margin-bottom: 10px; }
+summary { cursor: pointer; padding: 12px 20px; font-weight: 600; }
+details .fields { padding: 4px 20px 14px; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: #0f151c; border-top: 1px solid var(--line); padding: 12px 0; max-height: 55vh; overflow: auto; }
+.bar .row { justify-content: space-between; }
+.bar ul { margin: 0 0 10px; padding: 0; list-style: none; }
+.bar li button { text-align: left; }
+.bar li.bad button { color: var(--bad); }
+#say { margin: 0 0 8px; } #say.good { color: var(--good); } #say.bad { color: var(--bad); } #say.odd { color: var(--odd); }
+#bubble { position: fixed; z-index: 5; max-width: min(360px, calc(100vw - 24px)); background: #f3f6f9; color: #18202a; border-radius: 8px; padding: 10px 13px; font-size: .95rem; box-shadow: 0 6px 24px #0009; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hover Racer tuning</h1>
+  <p class="soft" id="which" hidden></p>
+</header>
+<main>
+  <section class="open" id="opener">
+    <h2 style="margin-top:0">Open your craft.cfg</h2>
+    <p>It's in the game's folder, next to HoverRacer.exe. You can also drop the file here.</p>
+    <div class="row">
+      <button class="main" id="open">Open craft.cfg</button>
+      <button id="again" hidden>Open the same file as last time</button>
+      <input type="file" id="pick" accept=".cfg" hidden aria-label="Choose craft.cfg">
+    </div>
+    <p class="soft" style="margin:14px 0 0" id="how"></p>
+    <p class="soft" style="margin:8px 0 0">Every build you unzip has its own craft.cfg, so open the one from the build you're playing.</p>
+    <p class="msg bad" id="openSay" role="alert"></p>
+  </section>
+
+  <div id="editor" hidden>
+    <div class="tabs" id="cars" role="group" aria-label="Car"></div>
+    <p class="soft" id="carNote"></p>
+    <div id="carBody">
+      <h2>Slide boosts</h2>
+      <div class="panel">
+        <h3>Seconds of sliding to earn each boost</h3>
+        <div class="time" id="time"></div>
+      </div>
+      <div class="pair">
+        <div class="panel one"><h3>First boost (orange)</h3><div class="fields" id="b1"></div><p class="worth soft" id="w1"></p></div>
+        <div class="panel two"><h3>Second boost (pink)</h3><div class="fields" id="b2"></div><p class="worth soft" id="w2"></p></div>
+      </div>
+      <p style="margin-top:14px"><button id="orig">Put this car's slide boosts back to the originals</button></p>
+      <details id="moreBoost"><summary>What counts as a slide, and boost limits</summary><div class="fields" id="b3"></div></details>
+      <h2>Other numbers for this car</h2>
+      <div id="rest"></div>
+    </div>
+    <h2>Whole game</h2>
+    <p class="soft">These are the same for every car.</p>
+    <div id="global"></div>
+    <p class="soft" style="margin-top:20px">In a race between two PCs, the host's craft.cfg is used for everyone.</p>
+  </div>
+</main>
+<div class="bar" id="bar" hidden><div>
+  <p id="say" role="status"></p>
+  <ul id="problems"></ul>
+  <div class="row">
+    <span id="count"></span>
+    <span class="row">
+      <button class="link" id="other">Open another file</button>
+      <button id="undo">Undo all</button>
+      <button id="copy">Download a copy</button>
+      <button class="main" id="save">Save</button>
+    </span>
+  </div>
+</div></div>
+<div id="bubble" role="tooltip" hidden></div>
+
+<!-- Filled in by make.py: the build's own craft.cfg, and the limits the game's code enforces. -->
+<script type="text/plain" id="original">@@ORIGINAL@@</script>
+<script type="application/json" id="limits">@@LIMITS@@</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+// ---------- The settings file: read it line by line, change only the numbers ----------
+
+const KEY_LINE = /^(\s*)([A-Za-z0-9_]+)(\s*=\s*)([^;]*?)(\s*(?:;.*)?)$/;
+
+function parse(text) {
+  const parts = text.split(/(\r\n|\n|\r)/); // text, line ending, text, ...
+  const cfg = { text, parts, eol: parts[1] || "\n", entries: new Map(), sections: new Map(), broken: [] };
+  let section = "", notes = [], shown = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const line = parts[i].replace(/^\uFEFF/, "").trim();
+    if (!line) { notes = []; shown = []; continue; }
+    if (line[0] === ";") { notes.push(line.replace(/^;\s?/, "")); continue; }
+    const head = /^\[([^\]]+)\]\s*(;.*)?$/.exec(line);
+    if (head) { section = head[1]; cfg.sections.set(section, i); notes = []; shown = []; continue; }
+    const m = KEY_LINE.exec(parts[i]);
+    if (!m || !section || m[4] === "") { cfg.broken.push(i / 2 + 1); continue; }
+    if (notes.length) { shown = notes; notes = []; } // a comment covers the settings right under it
+    cfg.entries.set(section + "|" + m[2], { at: i, value: m[4], note: shown.join(" ") });
+    cfg.sections.set(section, i); // new settings go after the last one in the section
+  }
+  return cfg;
+}
+
+// The file's text with these numbers in it. Every other character stays as it was.
+function withEdits(cfg, edits) {
+  const parts = cfg.parts.slice();
+  const extra = new Map(); // place in the file -> lines to add after it
+  const add = (at, line) => extra.set(at, [...(extra.get(at) || []), line]);
+  const fresh = new Map(); // sections the file doesn't have yet
+  for (const [addr, value] of edits) {
+    const entry = cfg.entries.get(addr);
+    const [section, key] = addr.split("|");
+    if (entry) parts[entry.at] = parts[entry.at].replace(KEY_LINE, (_, a, b, c, d, e) => a + b + c + value + e);
+    else if (cfg.sections.has(section)) add(cfg.sections.get(section), `${key}=${value}`);
+    else fresh.set(section, [...(fresh.get(section) || []), `${key}=${value}`]);
+  }
+  for (const [section, lines] of fresh) {
+    const car = section.includes(".") ? section.split(".")[0] + "." : null;
+    let at = 0; // next to that car's other sections, or at the end
+    for (const [name, last] of cfg.sections) if (!car || name.startsWith(car)) at = Math.max(at, last);
+    add(at, `[${section}]`);
+    lines.forEach(line => add(at, line));
+  }
+  for (const [at, lines] of extra) parts[at] += lines.map(line => cfg.eol + line).join("");
+  return parts.join("");
+}
+
+// ---------- What the settings are ----------
+
+const CARS = [
+  { id: "", name: "Kingfisher", note: "The Kingfisher uses the main numbers in the file." },
+  { id: "light", name: "Swift", note: "The Swift is the light car." },
+  { id: "heavy", name: "Condor", note: "The Condor is the heavy car." },
+];
+const GLOBAL = ["camera", "start", "hud", "sound"];
+const ORIGINAL = parse($("original").textContent.replace(/^\n/, ""));
+const LIMITS = JSON.parse($("limits").textContent);
+
+// [label, unit, step, tooltip]
+const KNOWN = {
+  charge_time_1: ["Slide time to earn it", "s", 0.05, "How long you have to slide before letting go gives the first boost. Lower means small turns pay out too. This is the time when you steer into the slide; a wide, lazy slide takes longer."],
+  charge_time_2: ["Slide time to earn it", "s", 0.05, "How long you have to slide, counted from the start of the slide, before the first boost turns into the second. It has to be longer than the first boost's time."],
+  push_1: ["Push", "m/s²", 1, "How hard the first boost shoves the car forward. Higher feels punchier. For scale, the engine's own push is ENGINE."],
+  push_2: ["Push", "m/s²", 1, "How hard the second boost shoves the car forward. Higher feels punchier. For scale, the engine's own push is ENGINE."],
+  time_1: ["How long it lasts", "s", 0.05, "How long the first boost keeps pushing after you let go of the slide."],
+  time_2: ["How long it lasts", "s", 0.05, "How long the second boost keeps pushing after you let go of the slide."],
+  min_slide: ["Smallest slide that counts", "°", 1, "How far sideways the car has to be before a slide starts charging. Lower means gentler slides count. At top speed a slide settles at about 10°, so going above that makes boosts hard to earn."],
+  wide_rate: ["Charging speed in a wide slide", "", 0.05, "How fast a slide charges when you hold it open instead of steering into the turn. 0.4 means 40% of full speed, 1 means it makes no difference how you steer."],
+  wide_steer: ["Steering where charging speeds up", "", 0.05, "How much you have to steer into the turn before charging starts to get faster. 0 is no steering, 1 is all the way over."],
+  tight_steer: ["Steering for full charging speed", "", 0.05, "How much you have to steer into the turn to charge at full speed. 1 is all the way over. It has to be more than the number above."],
+  min_turn: ["Slowest turn that counts", "°/s", 1, "How fast your path has to bend, in degrees per second, for a slide to charge. It stops people earning boosts by sliding down a straight. 0 lets them."],
+  overspeed: ["Extra top speed from a boost", "", 0.01, "How far past top speed a slide boost can take you. 0.08 means 8%."],
+  overspeed_drag: ["How fast the extra speed fades", "", 0.1, "How quickly you drop back to top speed once a boost ends. Higher is quicker, 0 means the extra speed stays."],
+  wall_hit_loss: ["Wall hit that loses the boost", "m/s", 1, "How much speed one hit has to cost before it counts as a crash and takes away your charge and boost. Higher forgives bigger hits. 6 m/s is about 22 km/h."],
+};
+const FIRST = ["charge_time_1", "push_1", "time_1"], SECOND = ["charge_time_2", "push_2", "time_2"];
+const GROUPS = { hover: "Hovering", drive: "Engine and brakes", steering: "Steering and grip", drift: "Slides", jets: "Side jets", momentum: "Building extra top speed", energy: "Energy boost", surface: "Sand, water and ice", pads: "Boost strips on the road", camera: "Camera", start: "Start lights", hud: "Screen gauges", sound: "Sound levels" };
+// The game divides by these or falls over without them.
+const NEEDED = new Set(["hover|hover_height", "hover|ray_length", "hover|spring", "hover|gravity", "drive|acceleration", "drive|brake_decel", "steering|turn_rate", "steering|grip", "steering|steer_response", "camera|follow_sharpness", "camera|turn_sharpness"]);
+
+// ---------- State ----------
+
+let cfg = null, handle = null, car = "", fields = new Map();
+const edits = new Map(); // "section|key" -> what's typed
+
+const carHasNumbers = id => !id || [...cfg.sections.keys()].some(s => s.startsWith(id + "."));
+const own = (id, section) => id ? `${id}.${section}` : section;
+const asNumber = text => /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(String(text).trim()) ? Number(text) : NaN;
+const show = n => String(Math.round(n * 1000) / 1000);
+
+// The number a car really uses: its own if it has one, else the shared one.
+function lookup(id, section, key, base = cfg, changes = edits) {
+  for (const addr of id ? [own(id, section) + "|" + key, section + "|" + key] : [section + "|" + key]) {
+    if (changes && changes.has(addr)) return { text: changes.get(addr), from: addr };
+    if (base.entries.has(addr)) return { text: base.entries.get(addr).value, from: addr };
+  }
+  return null;
+}
+const original = (id, section, key) => lookup(id, section, key, ORIGINAL, null);
+const value = (id, section, key) => asNumber((lookup(id, section, key) || original(id, section, key) || { text: "" }).text);
+
+// Write numbers the way the file does: 1.0, 0.5.
+function tidy(addr, text) {
+  const n = asNumber(text);
+  if (Number.isNaN(n)) return text.trim();
+  const before = (cfg.entries.get(addr) || {}).value || "1.0";
+  const plain = /e/i.test(String(n)) ? n.toFixed(6) : String(n);
+  return plain.includes(".") || !before.includes(".") ? plain : plain + ".0";
+}
+
+function setValue(id, section, key, text) {
+  const addr = own(id, section) + "|" + key;
+  edits.delete(addr);
+  const now = lookup(id, section, key) || original(id, section, key);
+  const same = now && (now.text.trim() === text.trim() || asNumber(now.text) === asNumber(text));
+  if (!same) edits.set(addr, text);
+}
+
+// ---------- Checks ----------
+
+// bad = would break the game or make no sense, stops the save. odd = allowed, but worth a look.
+function check() {
+  const out = [];
+  for (const { id } of CARS) {
+    if (!carHasNumbers(id)) continue;
+    const say = (level, section, key, text, with_ = []) => {
+      const from = (lookup(id, section, key) || { from: own(id, section) + "|" + key }).from;
+      // mine: it holds up the save. Odd things already in the file don't, unless they aren't numbers,
+      // because then the game can't read any of it.
+      out.push({ level, id, section, key, text, mine: [from, ...with_.map(k => (lookup(id, section, k) || { from: "" }).from)].some(a => edits.has(a)) || Number.isNaN(asNumber((lookup(id, section, key) || { text: "0" }).text)) });
+    };
+    const sections = new Set([...cfg.entries.keys(), ...edits.keys(), ...ORIGINAL.entries.keys()].map(a => a.split("|")[0]).filter(s => !s.includes(".")));
+    for (const section of sections) {
+      if (id && GLOBAL.includes(section)) continue;
+      for (const key of keysOf(id, section)) {
+        const now = lookup(id, section, key);
+        if (!now) continue;
+        const n = asNumber(now.text), text = now.text.trim(), addr = section + "|" + key;
+        const [low, high] = LIMITS[addr] || (section === "sound" ? [0, 3] : [null, null]);
+        const first = original(id, section, key), o = first ? asNumber(first.text) : NaN;
+        if (text === "") say("bad", section, key, "This is empty. It needs a number.");
+        else if (/^[+-]?\d*,\d+$/.test(text)) say("bad", section, key, `The game needs a dot, not a comma: ${text.replace(",", ".")}`);
+        else if (Number.isNaN(n)) say("bad", section, key, `"${text}" isn't a number. Use digits and a dot, like 0.5.`);
+        else if (n < 0 && !(low !== null && low < 0)) say("bad", section, key, "This can't be below zero.");
+        else if (n === 0 && NEEDED.has(addr)) say("bad", section, key, "At zero the car can't be driven.");
+        else if (low !== null && n < low) say("odd", section, key, `The game doesn't go below ${low}, so it would use ${low}.`);
+        else if (high !== null && n > high) say("odd", section, key, `The game doesn't go above ${high}, so it would use ${high}.`);
+        else if (section === "boost" && boostOdd(id, key, n)) say("odd", section, key, boostOdd(id, key, n));
+        else if (o > 0 && n > o * 4) say("odd", section, key, `That's ${show(n / o)} times the original ${show(o)}.`);
+        else if (o > 0 && n > 0 && n < o / 4) say("odd", section, key, `That's far below the original ${show(o)}.`);
+      }
+    }
+    const v = k => value(id, "boost", k);
+    const [t1, t2] = [v("charge_time_1"), v("charge_time_2")];
+    if (t2 < t1) say("bad", "boost", "charge_time_2", `This is sooner than the first boost (${show(t1)} s), so you could never earn the first one. Make it longer than that.`, ["charge_time_1"]);
+    else if (t2 === t1) say("bad", "boost", "charge_time_2", "This is the same as the first boost's time, so you could never earn the first one. Make it longer.", ["charge_time_1"]);
+    else if (t2 - t1 < 0.2) say("odd", "boost", "charge_time_2", "This comes almost right after the first boost, so you'd rarely get just the first one.", ["charge_time_1"]);
+    if (v("push_2") > 0 && v("time_2") > 0 && v("push_1") * v("time_1") >= v("push_2") * v("time_2"))
+      say("odd", "boost", "push_2", "The second boost now gives no more speed than the first, so sliding longer doesn't pay.", ["push_1", "time_1", "time_2"]);
+    if (v("tight_steer") <= v("wide_steer")) say("bad", "boost", "tight_steer", "This has to be more than the number above it.", ["wide_steer"]);
+    if (value(id, "hover", "ray_length") <= value(id, "hover", "hover_height")) say("bad", "hover", "ray_length", "This has to be longer than the hover height, or the car can't feel the road.", ["hover_height"]);
+  }
+  // A shared number shows once, not once per car.
+  const seen = new Set();
+  return out.filter(p => {
+    const k = (lookup(p.id, p.section, p.key) || { from: p.id }).from + p.text;
+    return !seen.has(k) && seen.add(k);
+  });
+}
+
+function boostOdd(id, key, n) {
+  const gain = (p, t) => value(id, "boost", p) * value(id, "boost", t) * 3.6;
+  switch (key) {
+    case "charge_time_1": return n < 0.2 ? "Almost any tap of the slide button in a turn would give a boost." : n > 2 ? "Few turns last this long, so you'd rarely earn a boost." : "";
+    case "charge_time_2": return n > 4 ? "Few turns last this long, so you'd rarely earn the second boost." : "";
+    case "push_1": case "push_2": return n === 0 ? "At zero this boost does nothing." : gain(key, key.replace("push", "time")) > 120 ? "This boost could add over 120 km/h. Turns may come up very fast." : "";
+    case "time_1": case "time_2": return n === 0 ? "At zero this boost does nothing." : n > 3 ? "That's a long boost. It would often still be pushing in the next turn." : "";
+    case "min_slide": { const hold = value(id, "drift", "hold_angle"); return hold > 0 && n > hold - 2 ? `At top speed a slide settles at about ${show(hold - 2)}°, so fast slides would hardly charge.` : ""; }
+    case "wide_rate": return n === 0 ? "At zero a wide slide earns nothing at all." : "";
+    case "overspeed": return n === 0 ? "At zero a boost does nothing once you're at top speed." : "";
+    case "overspeed_drag": return n === 0 ? "At zero the extra speed from a boost never fades." : "";
+    default: return "";
+  }
+}
+
+function keysOf(id, section) {
+  const keys = new Set();
+  for (const base of [cfg, ORIGINAL]) for (const addr of base.entries.keys()) {
+    const [s, k] = addr.split("|");
+    // Settings only the built-in file has are shown for slide boosts alone.
+    if (s === section || (id && s === own(id, section))) if (base === cfg || section === "boost") keys.add(k);
+  }
+  return [...keys];
+}
+
+// ---------- Drawing ----------
+
+const nice = key => { const t = key.replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+
+function field(id, section, key) {
+  const known = section === "boost" ? KNOWN[key] : null;
+  const first = original(id, section, key);
+  const size = Math.abs(first ? asNumber(first.text) : value(id, section, key)) || 1;
+  const step = known ? known[2] : [1, 0.5, 0.1, 0.05, 0.01].find(s => s <= size / 9) || 0.01;
+  const name = `f-${own(id, section)}-${key}`.replace(/\./g, "_");
+  const shared = cfg.entries.get(section + "|" + key) || ORIGINAL.entries.get(section + "|" + key);
+  const mine = cfg.entries.get(own(id, section) + "|" + key);
+  let help = known ? known[3].replace("ENGINE", show(value(id, "drive", "acceleration"))) : (shared || mine || {}).note || "The file has no note for this one.";
+  const [low, high] = LIMITS[section + "|" + key] || [null, null];
+  if (high !== null) help += low !== null ? ` The game keeps it between ${low} and ${high}.` : ` The game keeps it at ${high} or less.`;
+  const label = known ? known[0] : nice(key);
+  const input = el("input", { id: name, inputMode: "decimal", autocomplete: "off", spellcheck: false });
+  const was = el("div", { className: "was" }), msgs = el("div");
+  const box = el("div", { className: "f" },
+    el("div", { className: "top" },
+      el("label", { htmlFor: name, textContent: label }),
+      tipButton(label, help),
+      el("span", { className: "edit" },
+        el("button", { type: "button", textContent: "−", ariaLabel: `Lower: ${label}`, onclick: () => nudge(-1) }),
+        input,
+        el("button", { type: "button", textContent: "+", ariaLabel: `Raise: ${label}`, onclick: () => nudge(1) }),
+        known ? el("span", { className: "unit", textContent: known[1] }) : "")),
+    was, msgs);
+  const nudge = way => {
+    const n = asNumber(input.value);
+    if (Number.isNaN(n)) return;
+    const next = Math.round((n + way * step) * 1000) / 1000;
+    if (next < 0 && n >= 0 && !(low < 0)) return;
+    put(show(next));
+  };
+  const put = text => { input.value = text; setValue(id, section, key, text); refresh(); };
+  input.oninput = () => { setValue(id, section, key, input.value); refresh(); };
+  input.onkeydown = e => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); nudge(e.key === "ArrowUp" ? 1 : -1); } };
+  const update = problems => {
+    const now = lookup(id, section, key) || first, n = asNumber(now.text);
+    const saved = lookup(id, section, key, cfg, null);
+    if (document.activeElement !== input && input.value !== now.text) input.value = Number.isNaN(n) ? now.text : show(n);
+    const addr = own(id, section) + "|" + key, changed = edits.has(addr);
+    box.classList.toggle("changed", changed);
+    was.replaceChildren();
+    const o = first ? asNumber(first.text) : NaN, s = saved ? asNumber(saved.text) : NaN;
+    const bits = [];
+    if (!Number.isNaN(o)) bits.push(`Original ${show(o)}`);
+    if (changed && !Number.isNaN(s) && s !== o) bits.push(`saved ${show(s)}`);
+    was.append(bits.join(", "));
+    if (n > 0 && o > 0 && n !== o) was.append(", now ", el("b", { textContent: compare(section, key, n / o) }));
+    if (id && !changed && !mine) was.append(bits.length ? ". " : "", "Same as the Kingfisher until you change it.");
+    if (changed) was.append(el("button", { className: "link", textContent: "Undo", ariaLabel: `Undo: ${label}`, onclick: () => { edits.delete(addr); input.value = show(asNumber((saved || first).text)); refresh(); } }));
+    const mineProblems = problems.filter(p => p.section === section && p.key === key && (p.id === id || (lookup(id, section, key) || {}).from === (lookup(p.id, section, key) || {}).from));
+    msgs.replaceChildren(...mineProblems.map(p => el("p", { className: "msg " + p.level, textContent: p.text })));
+    box.classList.toggle("bad", mineProblems.some(p => p.level === "bad"));
+    input.setAttribute("aria-invalid", mineProblems.some(p => p.level === "bad"));
+  };
+  fields.set(own(id, section) + "|" + key, { update, input, box });
+  return box;
+}
+
+function compare(section, key, ratio) {
+  const pct = Math.round(Math.abs(ratio - 1) * 100);
+  const [less, more] = section === "boost" && key.startsWith("charge_time") ? ["sooner", "later"] : ["lower", "higher"];
+  return ratio > 3 ? `${Math.round(ratio * 10) / 10} times that` : `${pct || "under 1"}% ${ratio < 1 ? less : more}`;
+}
+
+function draw() {
+  fields = new Map();
+  const info = CARS.find(c => c.id === car), ok = carHasNumbers(car);
+  $("cars").replaceChildren(...CARS.map(c => el("button", { type: "button", textContent: c.name, ariaPressed: String(c.id === car), onclick: () => { car = c.id; draw(); $("cars").querySelector("[aria-pressed=true]").focus(); } })));
+  $("carNote").textContent = ok ? info.note + (car ? "" : " The Swift and the Condor have their own slide boosts.")
+    : `This file has no numbers for the ${info.name}, so the game uses the ones built into it. Open the craft.cfg from a newer build to change them.`;
+  $("carBody").hidden = !ok;
+  if (ok) {
+    const keys = keysOf(car, "boost"), main = [...FIRST, ...SECOND];
+    $("b1").replaceChildren(...FIRST.filter(k => keys.includes(k)).map(k => field(car, "boost", k)));
+    $("b2").replaceChildren(...SECOND.filter(k => keys.includes(k)).map(k => field(car, "boost", k)));
+    const order = Object.keys(KNOWN), place = k => order.includes(k) ? order.indexOf(k) : 99;
+    $("b3").replaceChildren(...keys.filter(k => !main.includes(k)).sort((a, b) => place(a) - place(b)).map(k => field(car, "boost", k)));
+    $("orig").textContent = `Put the ${info.name}'s slide boosts back to the originals`;
+  }
+  const names = [...new Set([...cfg.entries.keys()].map(a => a.split("|")[0]).filter(s => !s.includes(".") && s !== "boost"))];
+  const fill = (box, list, id) => {
+    const wasOpen = new Set([...box.querySelectorAll("details[open]")].map(d => d.dataset.s));
+    box.replaceChildren(...list.map(s => {
+      const d = el("details", { open: wasOpen.has(s) }, el("summary", { textContent: GROUPS[s] || nice(s) }), el("div", { className: "fields" }, ...keysOf(id, s).map(k => field(id, s, k))));
+      d.dataset.s = s;
+      return d;
+    }));
+  };
+  fill($("rest"), ok ? names.filter(s => !GLOBAL.includes(s)) : [], car);
+  fill($("global"), names.filter(s => GLOBAL.includes(s)), "");
+  refresh();
+}
+
+function refresh() {
+  if ($("say").dataset.keep) delete $("say").dataset.keep; else tell("");
+  const problems = check();
+  for (const f of fields.values()) f.update(problems);
+  if (carHasNumbers(car)) drawTimes();
+  const stops = problems.filter(p => p.level === "bad" && p.mine);
+  const list = stops.map(p => el("li", { className: "bad" }, el("button", { className: "link", textContent: `${where(p)}: ${p.text}`, onclick: () => go(p) })));
+  if (cfg.broken.length) list.unshift(el("li", { className: "msg bad", textContent: `Line ${cfg.broken.join(", ")} of this file isn't written as a setting, so the game may skip it or ignore the whole file. Fix it in Notepad, then open the file here again.` }));
+  $("problems").replaceChildren(...list);
+  $("count").textContent = edits.size === 0 ? "No changes to save" : (edits.size === 1 ? "1 change" : `${edits.size} changes`) + (stops.length ? `, ${stops.length} to fix first` : "");
+  $("save").disabled = $("copy").disabled = edits.size === 0 || stops.length > 0 || cfg.broken.length > 0;
+  $("undo").disabled = edits.size === 0;
+}
+
+function where(p) {
+  const known = p.section === "boost" && KNOWN[p.key], name = known ? known[0] : nice(p.key);
+  const part = FIRST.includes(p.key) && known ? "first boost, " : SECOND.includes(p.key) && known ? "second boost, " : "";
+  return (GLOBAL.includes(p.section) ? GROUPS[p.section] : CARS.find(c => c.id === p.id).name) + ", " + part + name.toLowerCase();
+}
+
+function go(p) {
+  if (!GLOBAL.includes(p.section) && car !== p.id) { car = p.id; draw(); }
+  const f = fields.get(own(p.id, p.section) + "|" + p.key);
+  const d = f.box.closest("details");
+  if (d) d.open = true;
+  f.input.focus();
+}
+
+function drawTimes() {
+  const v = k => value(car, "boost", k), o = k => asNumber((original(car, "boost", k) || { text: "" }).text);
+  const now = [v("charge_time_1"), v("charge_time_2")], was = [o("charge_time_1"), o("charge_time_2")];
+  const end = Math.max(...[...now, ...was].filter(n => n > 0), 0.1);
+  const row = (name, [a, b]) => {
+    const track = el("div", { className: "track" });
+    if (a > 0 && b > a) {
+      const x = n => 100 * n / end + "%";
+      const one = el("i", { className: "a" }), two = el("i", { className: "b" });
+      one.style.width = x(a); two.style.left = x(a); two.style.width = x(b - a);
+      const s1 = el("span", { textContent: `${show(a)} s` }), s2 = el("span", { textContent: `${show(b)} s` });
+      s1.style.left = x(a); s2.style.left = x(b);
+      if (a / end < 0.12) s1.style.display = "none";
+      if ((b - a) / end < 0.12) s2.style.display = "none";
+      track.append(one, two, s1, s2);
+    }
+    return [el("div", { textContent: name }), track];
+  };
+  $("time").replaceChildren(...row("Now", now), ...row("Original", was));
+  for (const n of [1, 2]) {
+    const kmh = f => Math.round(f("push_" + n) * f("time_" + n) * 3.6), a = kmh(v), b = kmh(o);
+    $("w" + n).hidden = !(a >= 0);
+    $("w" + n).textContent = a >= 0 ? `Worth up to about ${a} km/h` + (a !== b ? `, was ${b}.` : ".") : "";
+  }
+}
+
+// ---------- Tooltips ----------
+
+function tipButton(label, text) {
+  const b = el("button", { type: "button", className: "tip", textContent: "?", ariaLabel: `About: ${label}` });
+  const open = () => {
+    const t = $("bubble"), r = b.getBoundingClientRect();
+    t.textContent = text; t.hidden = false;
+    const s = t.getBoundingClientRect();
+    t.style.left = Math.max(12, Math.min(r.left + r.width / 2 - s.width / 2, innerWidth - s.width - 12)) + "px";
+    t.style.top = (r.top - s.height - 8 > 8 ? r.top - s.height - 8 : r.bottom + 8) + "px";
+    b.setAttribute("aria-describedby", "bubble");
+  };
+  const close = () => { $("bubble").hidden = true; b.removeAttribute("aria-describedby"); };
+  b.onmouseenter = b.onfocus = b.onclick = open;
+  b.onmouseleave = b.onblur = close;
+  return b;
+}
+addEventListener("keydown", e => { if (e.key === "Escape") $("bubble").hidden = true; });
+addEventListener("scroll", () => { $("bubble").hidden = true; }, { passive: true });
+
+// ---------- Opening and saving ----------
+
+const canSaveInPlace = typeof window.showOpenFilePicker === "function";
+$("how").textContent = canSaveInPlace
+  ? "Save writes straight into that file, and a running game picks the change up within half a second. The browser asks you to allow it."
+  : "This browser can't save into the file itself, so Save downloads a new craft.cfg for you to put in its place. Edge or Chrome on a PC can save into it directly.";
+
+function tell(text, kind = "", keep = false) {
+  $("say").textContent = text; $("say").className = kind;
+  if (keep) $("say").dataset.keep = "1";
+}
+
+async function read(file) {
+  // ignoreBOM keeps a hidden mark at the start if there is one, so saving puts it back.
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
+}
+
+function load(text, h, name) {
+  const next = parse(text);
+  if (!next.entries.has("boost|charge_time_1") && !next.sections.has("boost")) {
+    $("openSay").textContent = `${name} has no slide boost numbers in it, so it doesn't look like the game's craft.cfg.`;
+    return false;
+  }
+  cfg = next; handle = h;
+  $("openSay").textContent = "";
+  $("opener").hidden = true; $("editor").hidden = $("bar").hidden = $("which").hidden = false;
+  $("which").textContent = `Editing ${name}`;
+  $("save").textContent = h ? `Save to ${name}` : "Download craft.cfg";
+  $("copy").hidden = !h;
+  draw();
+  return true;
+}
+
+async function openFile(file, h) {
+  try {
+    const text = await read(file);
+    edits.clear();
+    if (load(text, h, file.name) && h) remember(h);
+  } catch (e) {
+    $("openSay").textContent = "I couldn't read that file. Check that it's the game's craft.cfg, then try again.";
+  }
+}
+
+$("open").onclick = async () => {
+  if (!canSaveInPlace) return $("pick").click();
+  let h;
+  try {
+    [h] = await window.showOpenFilePicker({ types: [{ description: "Game settings", accept: { "text/plain": [".cfg"] } }] });
+  } catch (e) {
+    if (e.name !== "AbortError") { $("openSay").textContent = "The browser wouldn't open the file picker. Drop the file here instead."; }
+    return;
+  }
+  openFile(await h.getFile(), h);
+};
+$("pick").onchange = () => { const f = $("pick").files[0]; if (f) openFile(f, null); $("pick").value = ""; };
+
+addEventListener("dragover", e => { e.preventDefault(); $("opener").classList.add("over"); });
+addEventListener("dragleave", () => $("opener").classList.remove("over"));
+addEventListener("drop", async e => {
+  e.preventDefault(); $("opener").classList.remove("over");
+  const item = [...e.dataTransfer.items].find(i => i.kind === "file");
+  if (!item) return;
+  if (edits.size && !confirm("Open this file and drop the changes you haven't saved?")) return;
+  const file = item.getAsFile();
+  let h = null;
+  try { h = canSaveInPlace && item.getAsFileSystemHandle ? await item.getAsFileSystemHandle() : null; } catch (err) { /* read only then */ }
+  openFile(file, h && h.kind === "file" ? h : null);
+});
+
+function shapedEdits() { return new Map([...edits].map(([addr, text]) => [addr, tidy(addr, text)])); }
+
+function download(text) {
+  const url = URL.createObjectURL(new Blob([new TextEncoder().encode(text)], { type: "application/octet-stream" }));
+  const a = el("a", { href: url, download: "craft.cfg" });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+const DOWNLOADED = "Downloaded. Move it next to HoverRacer.exe over the old one. If it's called craft (1).cfg, rename it to craft.cfg first.";
+
+let saving = false;
+$("save").onclick = async () => {
+  if (saving) return;
+  saving = true;
+  try { await save(); } finally { saving = false; }
+};
+async function save() {
+  const count = edits.size;
+  if (!handle) {
+    const text = withEdits(cfg, shapedEdits());
+    download(text);
+    edits.clear(); cfg = parse(text);
+    tell(DOWNLOADED, "good", true);
+    return draw();
+  }
+  const name = handle.name;
+  try {
+    if (handle.requestPermission && await handle.requestPermission({ mode: "readwrite" }) !== "granted")
+      return tell("Nothing was saved, because the browser wasn't allowed to change the file. Press Save again and choose to allow it, or download a copy.", "bad");
+    const disk = await read(await handle.getFile());
+    if (disk !== cfg.text) { // changed in Notepad, say: never write over that
+      tell(`${name} was changed somewhere else after you opened it. I've loaded the newer version with your changes on top. Look it over, then save again.`, "odd", true);
+      cfg = parse(disk);
+      for (const [addr, text] of [...edits]) if (cfg.entries.has(addr) && asNumber(cfg.entries.get(addr).value) === asNumber(text)) edits.delete(addr);
+      return draw();
+    }
+    const text = withEdits(cfg, shapedEdits());
+    const out = await handle.createWritable();
+    await out.write(new TextEncoder().encode(text));
+    await out.close();
+    if (await read(await handle.getFile()) !== text) return tell(`${name} doesn't hold what I saved. Try again, or download a copy.`, "bad");
+    edits.clear(); cfg = parse(text);
+    const at = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    tell(`Saved ${count === 1 ? "1 change" : count + " changes"} to ${name} at ${at}.`, "good", true);
+    draw();
+  } catch (e) {
+    tell(e.name === "NotFoundError" ? `${name} isn't where it was. Nothing was saved. Open it again from the game's folder.`
+      : `The browser couldn't write to ${name}. Your changes are still here, so try again or download a copy.`, "bad");
+  }
+}
+$("copy").onclick = () => { download(withEdits(cfg, shapedEdits())); tell(DOWNLOADED, "good"); };
+$("undo").onclick = () => { edits.clear(); draw(); };
+$("orig").onclick = () => {
+  for (const key of keysOf(car, "boost")) { const o = original(car, "boost", key); if (o && lookup(car, "boost", key)) setValue(car, "boost", key, o.text); }
+  draw();
+};
+$("other").onclick = () => {
+  if (edits.size && !confirm("Leave this file and drop the changes you haven't saved?")) return;
+  edits.clear();
+  $("opener").hidden = false; $("editor").hidden = $("bar").hidden = $("which").hidden = true;
+  offerLast();
+};
+addEventListener("beforeunload", e => { if (edits.size) e.preventDefault(); });
+
+// Remember which file it was, so next time is one press. Only this browser keeps it.
+function store(mode, run) {
+  return new Promise((done, fail) => {
+    const ask = indexedDB.open("hover-racer-tuning", 1);
+    ask.onupgradeneeded = () => ask.result.createObjectStore("last");
+    ask.onerror = () => fail(ask.error);
+    ask.onsuccess = () => {
+      try {
+        const r = run(ask.result.transaction("last", mode).objectStore("last"));
+        r.onsuccess = () => { ask.result.close(); done(r.result); };
+        r.onerror = () => { ask.result.close(); fail(r.error); };
+      } catch (e) { ask.result.close(); fail(e); }
+    };
+  });
+}
+async function remember(h) { try { await store("readwrite", s => s.put(h, "file")); } catch (e) { /* they can open it by hand */ } }
+async function offerLast() {
+  if (!canSaveInPlace) return;
+  try {
+    const h = await store("readonly", s => s.get("file"));
+    if (!h) return;
+    $("again").hidden = false;
+    $("again").onclick = async () => {
+      try {
+        if (h.requestPermission && await h.requestPermission({ mode: "readwrite" }) !== "granted") return;
+        await openFile(await h.getFile(), h);
+      } catch (e) { $("openSay").textContent = "That file isn't there any more. Open the one from the build you're playing."; }
+    };
+  } catch (e) { /* no last file, then */ }
+}
+offerLast();
+</script>
+</body>
+</html>

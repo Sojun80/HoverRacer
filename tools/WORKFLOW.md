@@ -41,6 +41,14 @@ Nrg (energy boost rules), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 h
 for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
 project and run `godot --headless --path . res://X.tscn -- args`.
 
+## Tuning page
+
+`tools/tuning-page/page.html` is the page for editing craft.cfg that ships as `tuning.html` in the
+Windows zip. `make.py` beside it fills in this build's craft.cfg (the "original" numbers) and the
+limits read from `src/vehicle/*Tuning.cs`, so don't copy numbers into it by hand. New settings show
+up by themselves, with the comment above them in craft.cfg as their tooltip. A friendlier name and
+tooltip for a `[boost]` setting goes in `KNOWN` in the page.
+
 ## Marks from playtests
 
 In the game, F9 (or pressing the right stick in) marks the spot: one zip per press in the marks
