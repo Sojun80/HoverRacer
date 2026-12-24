@@ -103,6 +103,14 @@ namespace HoverRacer
             back = new Vector3(level.X, Mathf.Clamp(back.Y, -0.5f, 0.5f), level.Y).Normalized();
             Vector3 eye = xf.Origin + Vector3.Up * 1.6f - back * 0.6f;
             _camera.GlobalTransform = new Transform3D(Basis.Identity, eye).LookingAt(eye + back * 20.0f - Vector3.Up * 1.2f, Vector3.Up);
+            if (Craft.RunShare > 0.01f)
+            {
+                // On the wall of an ice run the mirror leans with the craft, or it would look into the ice.
+                Vector3 up = xf.Basis.Y;
+                Transform3D onWall = new Transform3D(Basis.Identity, xf.Origin + up * 1.6f - xf.Basis.Z * 0.6f);
+                onWall = onWall.LookingAt(onWall.Origin + xf.Basis.Z * 20.0f - up * 1.2f, up);
+                _camera.GlobalTransform = _camera.GlobalTransform.InterpolateWith(onWall, Mathf.Clamp(Craft.RunShare * 1.5f, 0.0f, 1.0f));
+            }
 
             _frame++;
             if (_frame % _every == 0)

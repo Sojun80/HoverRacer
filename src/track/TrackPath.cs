@@ -9,7 +9,7 @@ namespace HoverRacer
     /// the path. Change a track's shape by editing its segment list in
     /// TrackDefinitions.cs.
     /// </summary>
-    public class TrackPath
+    public partial class TrackPath
     {
         public const float Step = 2.0f; // metres between samples
 
@@ -30,6 +30,10 @@ namespace HoverRacer
         public bool NightCity;
         /// <summary>Sunny island look: painted kerbs, sea, beach and harbour town from CoastScenery.</summary>
         public bool Coast;
+        /// <summary>Winter mountain look: ploughed road, snow you can drive on, pines and ice from SnowScenery.</summary>
+        public bool Snow;
+        /// <summary>Where the parts of a Snow track are, for its scenery.</summary>
+        public SnowMarks Snowfields = new SnowMarks();
         /// <summary>What stands along each stretch of a Coast track.</summary>
         public readonly List<CoastPlace> Places = new List<CoastPlace>();
         /// <summary>Height of the sea, on tracks that have one. A craft that drops into it is put back at once.</summary>
@@ -330,6 +334,7 @@ namespace HoverRacer
         public float Centre;      // metres right of the centre line
         public float Width;       // metres across
         public bool Water;        // water if true, sand if false
+        public bool Ice;          // slick ice instead; a Width of 0 covers the whole road
     }
 
     /// <summary>A strip of flat roof beside an open edge that you can slide onto and drive back from.</summary>
@@ -354,7 +359,7 @@ namespace HoverRacer
     }
 
     /// <summary>Builds a TrackPath. Heading 0 points along -Z (straight ahead of the camera).</summary>
-    public class TrackPathBuilder
+    public partial class TrackPathBuilder
     {
         private readonly List<Vector2> _flat = new List<Vector2>(); // (x, z)
         private Vector2 _pos;
@@ -577,6 +582,8 @@ namespace HoverRacer
                 path.Widths.Add(w0);
                 path.LeftEdge.Add(w0 * 0.5f);
             }
+
+            AddTubes(path, startIndex, n);
 
             // Banking: raise the outside edge so the inside edge never dips below the base height.
             var banks = new float[n];

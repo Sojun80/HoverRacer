@@ -16,6 +16,7 @@ namespace HoverRacer
         private Vector3 _direction = Vector3.Forward;
         private bool _hasPosition;
         private float _boostView; // 0 to 1, how far the view has widened for the energy boost
+        private Vector3 _up = Vector3.Up; // leans with the craft on the wall of an ice run
 
         public override void _Ready()
         {
@@ -63,7 +64,8 @@ namespace HoverRacer
             _direction = new Vector3(Mathf.Sin(newYaw), 0.0f, Mathf.Cos(newYaw));
             Vector3 forward = _direction;
 
-            Vector3 desired = craft.Origin - forward * t.CameraDistance + Vector3.Up * t.CameraHeight;
+            LeanWithRun(craft.Basis.Y, t, snap, (float)delta);
+            Vector3 desired = craft.Origin - forward * t.CameraDistance + _up * t.CameraHeight;
             // The smooth follow trails the craft by speed / follow_sharpness metres,
             // which at 300 km/h pushed the camera out to about 16 m. Leading the
             // target by part of that (speed_catch_up) keeps the car a sensible size.
@@ -73,7 +75,18 @@ namespace HoverRacer
 
             float blend = snap ? 1.0f : 1.0f - Mathf.Exp(-t.CameraFollowSharpness * (float)delta);
             Vector3 position = GlobalPosition.Lerp(desired, blend);
-            GlobalTransform = new Transform3D(Basis.Identity, position).LookingAt(lookAt, Vector3.Up);
+            GlobalTransform = new Transform3D(Basis.Identity, position).LookingAt(lookAt, _up);
+        }
+
+        /// <summary>
+        /// Up on the wall of an ice run the camera leans part of the way with the craft
+        /// (run_tilt), so you feel the wall under you but can still tell which way is down.
+        /// </summary>
+        private void LeanWithRun(Vector3 craftUp, CraftTuning t, bool snap, float delta)
+        {
+            float share = t.CameraRunTilt * Target.RunShare;
+            Vector3 wanted = share > 0.01f ? Vector3.Up.Lerp(craftUp, share).Normalized() : Vector3.Up;
+            _up = snap || (share <= 0.01f && _up.Dot(Vector3.Up) > 0.9999f) ? wanted : _up.Lerp(wanted, 1.0f - Mathf.Exp(-6.0f * delta)).Normalized();
         }
 
         private static Vector3 Flatten(Vector3 v, Vector3 fallback)

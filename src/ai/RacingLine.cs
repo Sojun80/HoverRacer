@@ -23,6 +23,7 @@ namespace HoverRacer
         public readonly float[] Speed;            // m/s, with room to brake for what follows
         public readonly int[] Main;               // the sample of the main road level with this one
         public readonly float[] NeedSpeed;        // on the run-up to a jump: the least speed to arrive with. 0 elsewhere
+        public readonly bool[] Run;               // an ice run: its walls turn the car, so no braking or sliding
         public readonly bool[] Steady;            // no passing, mistakes or slowing down here (run-up and flight of a jump)
         public readonly int ForkAt, JoinAt;       // samples just before the routes part and just after they meet again, or -1
 
@@ -49,13 +50,14 @@ namespace HoverRacer
             JoinAt = track.Branch == null ? -1 : (Alternate ? track.BranchFrom + track.Branch.Count - 1 : track.BranchTo);
             Centre = new Vector3[n]; Right = new Vector3[n]; Up = new Vector3[n]; Along = new Vector3[n];
             Left = new float[n]; RightEdge = new float[n]; Offset = new float[n]; Bend = new float[n]; Speed = new float[n];
-            Main = new int[n]; NeedSpeed = new float[n]; Steady = new bool[n];
+            Main = new int[n]; NeedSpeed = new float[n]; Steady = new bool[n]; Run = new bool[n];
             _patches = new List<RoadPatch>[n];
             for (int j = 0; j < n; j++)
             {
                 (TrackPath p, int i, int main) = road[j];
                 Centre[j] = p.Points[i]; Right[j] = p.Rights[i]; Up[j] = p.Ups[i]; Along[j] = p.Tangents[i];
-                float half = p.HalfWidth(i);
+                Run[j] = p.HasTube(i);
+                float half = Run[j] ? p.Tubes[i].Floor + EdgeRoom : p.HalfWidth(i); // on a run the line stays on the floor; speed takes the car up the wall
                 Left[j] = Mathf.Min(-half + EdgeRoom, 0.0f);
                 RightEdge[j] = Mathf.Max(half - EdgeRoom, 0.0f);
                 Main[j] = main;
@@ -80,8 +82,9 @@ namespace HoverRacer
             float cost = 0.0f;
             foreach (RoadPatch patch in here)
             {
+                if (patch.Width <= 0.0f) continue; // the whole road: no way round it
                 float inside = patch.Width * 0.5f + 1.4f - Mathf.Abs(across - patch.Centre);
-                if (inside > 0.0f) cost += Mathf.Min(inside, 2.0f) * (patch.Water ? 1.5f : 3.0f);
+                if (inside > 0.0f) cost += Mathf.Min(inside, 2.0f) * (patch.Water || patch.Ice ? 1.5f : 3.0f);
             }
 
             return cost;
@@ -171,6 +174,7 @@ namespace HoverRacer
         {
             foreach (RoadPatch patch in _patches[i])
             {
+                if (patch.Width <= 0.0f) continue;
                 float room = patch.Width * 0.5f + 1.6f;
                 if (Mathf.Abs(across - patch.Centre) < room)
                 {
@@ -179,6 +183,17 @@ namespace HoverRacer
             }
 
             return across;
+        }
+
+        /// <summary>How much of a corner's pull is left where the line crosses slick ice.</summary>
+        private float IceShare(int i)
+        {
+            foreach (RoadPatch patch in _patches[i] ?? new List<RoadPatch>())
+            {
+                if (patch.Ice && (patch.Width <= 0.0f || Mathf.Abs(Offset[i] - patch.Centre) < patch.Width * 0.5f)) return 0.6f;
+            }
+
+            return 1.0f;
         }
 
         private void FindSpeeds(CraftTuning t)
@@ -194,7 +209,7 @@ namespace HoverRacer
                 Vector3 a = Line(i - 6), b = Line(i), c = Line(i + 6);
                 Vector2 before = new Vector2(b.X - a.X, b.Z - a.Z), after = new Vector2(c.X - b.X, c.Z - b.Z);
                 Bend[i] = before.AngleTo(after) / (0.5f * (before.Length() + after.Length()));
-                Speed[i] = Mathf.Min(200.0f, Mathf.Sqrt(corner / Mathf.Max(Mathf.Abs(Bend[i]), 1e-5f)));
+                Speed[i] = Mathf.Min(200.0f, Run[i] ? 200.0f : Mathf.Sqrt(corner * IceShare(i) / Mathf.Max(Mathf.Abs(Bend[i]), 1e-5f)));
             }
 
             for (int pass = 0; pass < 2; pass++)

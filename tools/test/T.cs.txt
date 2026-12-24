@@ -10,15 +10,17 @@ public partial class T : Node3D
     void Route(string route){ var l=new List<N>(); if(route=="alt"&&_p.Branch!=null){for(int i=0;i<=_p.BranchFrom;i++)l.Add(Mk(_p,i,"m"));for(int k=1;k<_p.Branch.Count-1;k++)l.Add(Mk(_p.Branch,k,"a"));for(int i=_p.BranchTo+1;i<_p.Count;i++)l.Add(Mk(_p,i,"m"));}else for(int i=0;i<_p.Count;i++)l.Add(Mk(_p,i,"m"));
         _n=l.ToArray(); int n=_n.Length; float line=F("line",0.6f); var o=new float[n]; for(int pass=0;pass<400;pass++)for(int i=0;i<n;i++){var a=_n[(i+n-3)%n];var b=_n[(i+3)%n];Vector3 pa=a.p+a.r*o[(i+n-3)%n],pb=b.p+b.r*o[(i+3)%n];float w=(((pa+pb)/2)-_n[i].p).Dot(_n[i].r);float lim=(_n[i].half-2.5f)*line;o[i]=Mathf.Clamp(Mathf.Lerp(o[i],w,0.5f),-lim,lim);}
         _L=new Vector3[n];for(int i=0;i<n;i++)_L[i]=_n[i].p+_n[i].r*o[i]; _v=new float[n]; float lat=(S("style","race")=="nodrift"?33f:52f)*F("aggr",1),dec=F("dec",38);
-        for(int i=0;i<n;i++){var a=_L[(i+n-6)%n];var b=_L[i];var c=_L[(i+6)%n];float ang=Mathf.Abs(Flat(b-a).SignedAngleTo(Flat(c-b),Vector3.Up));float k=ang/(0.5f*((b-a).Length()+(c-b).Length()));_v[i]=k<1e-4f?200:Mathf.Sqrt(lat/k);}
+        for(int i=0;i<n;i++){var a=_L[(i+n-6)%n];var b=_L[i];var c=_L[(i+6)%n];float ang=Mathf.Abs(Flat(b-a).SignedAngleTo(Flat(c-b),Vector3.Up));float k=ang/(0.5f*((b-a).Length()+(c-b).Length()));_v[i]=k<1e-4f||Tube(i)?200:Mathf.Sqrt(lat*(Ice(i)?F("icelat",0.6f):1f)/k);}
         for(int pass=0;pass<2;pass++)for(int i=n-1;i>=0;i--){float nx=_v[(i+1)%n];_v[i]=Mathf.Min(_v[i],Mathf.Sqrt(nx*nx+2*dec*2f));}
         if(_spd==null||_spd.Length!=n){_spd=new float[n];} }
+    bool Ice(int i){string g=_n[i].tag;int q=int.Parse(g[1..]);return g[0]=='m'&&_p.Patches.Exists(z=>z.Ice&&z.Width<=0&&q>=z.From&&q<=z.To);}
+    bool Tube(int i){string g=_n[i].tag;return (g[0]=='a'?_p.Branch:_p).HasTube(int.Parse(g[1..]));}
     static Vector3 Flat(Vector3 v){v.Y=0;return v.Normalized();}
     static void Act(string a,float v){if(v>0.001f)Input.ActionPress(a,v);else Input.ActionRelease(a);}
     int Near(Vector3 pos,int from,int back,int ahead){float bd=1e9f;int best=from;int n=_n.Length;for(int k=-back;k<=ahead;k++){int i=((from+k)%n+n)%n;float q=_n[i].p.DistanceSquaredTo(pos);if(q<bd){bd=q;best=i;}}return best;}
     public override void _Ready(){ foreach(var a in OS.GetCmdlineUserArgs()){var k=a.Split('=');A[k[0]]=k.Length>1?k[1]:"1";}
         _m=new Main{Name="Main"};AddChild(_m);((MainMenu)Priv("_menu")).Show(MainMenu.Screen.Hidden);if(A.ContainsKey("car"))_m.SetCar(Array.Find(CarProfile.All,q=>q.Id==A["car"]));_m.SetMode((int)F("mode",3));_c=_m.GetNode<HoverCraft>("HoverCraft");_cam=_m.GetNode<ChaseCamera>("ChaseCamera");_p=(TrackPath)Priv("_track");if(A.ContainsKey("nohelp"))_m.GetNode<Hud>("Hud").ToggleHelp();_c.TopSpeedOffset=F("key",0)>0?(F("key",0)/3.6f-_c.Tuning.MaxSpeed):0;
-        if(A.ContainsKey("info")){Info();GetTree().Quit();return;}
+        if(A.ContainsKey("at")){((StartCountdown)Priv("_countdown")).Stop();_c.Held=false;}if(A.ContainsKey("info")){Info();GetTree().Quit();return;}
         _route=S("route","main");if(_route=="mix")_route="main";Route(_route);_i=_n.Length-6;_last=_c.GlobalPosition;_noise=F("noise",0);if(_p.Branch!=null)foreach(bool sp in new[]{true,false}){var q=_p.Nose(sp);GD.Print($"nose {(sp?1:0)} gap {q.main.DistanceTo(q.branch):0.0} height {q.height}");}ProcessPhysicsPriority=-10; if(A.ContainsKey("at")){_i=Array.FindIndex(_n,q=>q.tag==A["at"]);((StartCountdown)Priv("_countdown")).Stop();_c.Held=false;((LapTimer)Priv("_lapTimer")).StartClock();} }
     void Info(){ var f=FileAccess.Open("/root/w/out/path.csv",FileAccess.ModeFlags.Write); foreach(var q in _p.Branch!=null?new[]{_p,_p.Branch}:new[]{_p}){string tag=q==_p?"m":"a";for(int i=0;i<q.Count;i++){var w=q.Points[i];f.StoreLine(FormattableString.Invariant($"{tag},{i},{w.X},{w.Y},{w.Z},{q.HalfWidth(i)},{q.LeftWalls[i]},{q.RightWalls[i]},{q.Banks[i]*57.3}"));}} f.Close();
         GD.Print($"count {_p.Count} len {_p.Length} close {_p.Points[^1].DistanceTo(_p.Points[0]):0.00} y {_p.Points.Min(q=>q.Y):0.0}..{_p.Points.Max(q=>q.Y):0.0} cps {string.Join(",",_p.Checkpoints)}");
@@ -39,10 +41,10 @@ public partial class T : Node3D
         if(_t>F("secs",240)||_resets>F("maxresets",8)){Finish();return;}
         if(A.ContainsKey("force"))typeof(HoverCraft).GetProperty("MomentumBonus").SetValue(_c,14f);
         Vector3 fwd=-_c.GlobalBasis.Z;int look=5+(int)(sp*F("look",0.18f));int ti=(_i+look)%n;float o=_noise>0?_noise*Mathf.Sin((float)_t*1.3f)+_noise*0.6f*Mathf.Sin((float)_t*3.1f):0;Vector3 tgt=_L[ti]+_n[ti].r*Mathf.Clamp(o,-_n[ti].half+1,_n[ti].half-1);
-        Vector3 v=sp>5?_c.LinearVelocity.Normalized().Lerp(fwd,0.5f):fwd;var to=tgt-pos;to.Y=0;v.Y=0;float ang=v.SignedAngleTo(to,Vector3.Up);float steer=Mathf.Clamp(-ang*4f,-1,1);
+        Vector3 v=sp>5?_c.LinearVelocity.Normalized().Lerp(fwd,0.5f):fwd;var to=tgt-pos;to.Y=0;v.Y=0;float ang=v.SignedAngleTo(to,Vector3.Up);float steer=Mathf.Clamp(-ang*4f,-1,1); bool tube=Tube(_i)||Tube((_i+6)%n); if(tube){Vector3 cu=_c.GlobalBasis.Y;Vector3 tg=_n[(_i+2)%n].t;tg-=cu*tg.Dot(cu);float tgA=fwd.SignedAngleTo(tg,cu);steer=Mathf.Clamp(-tgA*F("tubegain",2f)+F("tubein",0)*Mathf.Sign(Flat(_n[_i].t).Cross(Flat(_n[(_i+8)%n].t)).Dot(Vector3.Down))*(Flat(_n[_i].t).AngleTo(Flat(_n[(_i+8)%n].t))>0.05f?1:0),-1,1);if(_noise>0)steer=Mathf.Clamp(steer+0.35f*Mathf.Sin((float)_t*2.1f),-1,1);}
         float turn=Mathf.Abs(Flat(_L[(_i+4)%n]-_L[(_i+n-1)%n]).SignedAngleTo(Flat(_L[(_i+11)%n]-_L[(_i+6)%n]),Vector3.Up))/14f;float need=turn*sp*sp;float thr=1,brk=0;string st=S("style","race");
-        if(st!="flat"){float vt=_v[(_i+3)%n];if(sp>vt+2){thr=0;brk=Mathf.Clamp((sp-vt)/6f,0.2f,1);}}
-        if(st!="nodrift"){if(!_drift&&need>34&&sp>18&&Mathf.Abs(steer)>0.3f)_drift=true;else if(_drift&&need<14)_drift=false;}
+        if(st!="flat"){float vt=tube?F("tubecap",400)/3.6f:_v[(_i+3)%n];if(sp>vt+2){thr=0;brk=Mathf.Clamp((sp-vt)/6f,0.2f,1);}}
+        if(tube)_drift=false;else if(st!="nodrift"){if(!_drift&&need>(Ice(_i)?F("icedrift",14):34)&&sp>18&&Mathf.Abs(steer)>0.3f)_drift=true;else if(_drift&&need<(Ice(_i)?6:14))_drift=false;}
         if(A.TryGetValue("letgo",out var lg)&&_n[_i].tag==lg&&_t<F("resume",1e9f))_let=true; if(_t>F("resume",1e9f))_let=false; if(_let){steer=0;_drift=false;thr=1;brk=0;}
         if(A.ContainsKey("cap")){float cap=F("cap",0)/3.6f;if(sp>cap){thr=0;} }
         Act(InputSetup.Throttle,thr);Act(InputSetup.Brake,brk);Act(InputSetup.SteerLeft,Mathf.Max(0,-steer));Act(InputSetup.SteerRight,Mathf.Max(0,steer));Act(InputSetup.Drift,_drift?1:0);
@@ -50,11 +52,12 @@ public partial class T : Node3D
         _top=Mathf.Max(_top,_c.SpeedKmh);_spd[_i]=_c.SpeedKmh;if(_pv-sp>3&&_t>1&&brk==0){string h=N.tag[0]+(int.Parse(N.tag[1..])/20*20).ToString();_hits[h]=_hits.GetValueOrDefault(h)+1;}_pv=sp;
         float above=(pos-N.p).Dot(N.u); if(_t>1&&above>_maxAbove){_maxAbove=above;_maxAt=N.tag;}
         if(_c.GroundedRays==0){if(_airT==0){_airAt=$"{N.tag} at {_c.SpeedKmh:0} km/h{(_c.Energy.Boosting?" boosting":"")}";_airMax=0;}_airT+=(float)d;_airMax=Mathf.Max(_airMax,above);}
-        else{if(_airT>0.1f)_log.Add($"AIR {_airT:0.00}s from {_airAt} to {N.tag}, {_airMax:0.0} m up, side {(pos-N.p).Dot(N.r):0.0}, on road {_c.OnTrack}");_airT=0;
-            if(_c.OnTrack&&_t>2)foreach(float x in new[]{-1f,1f})foreach(float z in new[]{-2f,0f,2f}){var w=_c.GlobalTransform*new Vector3(x,-.25f,z);float al=(w-N.p).Dot(N.t);var M=_n[((_i+(al>0?1:-1))%n+n)%n];float f=Mathf.Clamp(Mathf.Abs(al)/2f,0,1.5f);float h=(w-N.p.Lerp(M.p,f)).Dot(N.u.Lerp(M.u,f).Normalized());if(h<_minH){_minH=h;_minAt=$"{N.tag} {_c.SpeedKmh:0} km/h";}}}
+        if(_c.GroundedRays>0&&_c.OffRoadShare>0.5f){if(_offT==0)_offAt=N.tag;_offT+=(float)d;}else if(_offT>0){if(_offT>0.05f)_log.Add($"OFF ROAD {_offT:0.00}s from {_offAt} to {N.tag}, side {(pos-N.p).Dot(N.r):0.0}, {_c.SpeedKmh:0} km/h");_offT=0;}
+        if(_c.GroundedRays>0){if(_airT>0.1f)_log.Add($"AIR {_airT:0.00}s from {_airAt} to {N.tag}, {_airMax:0.0} m up, side {(pos-N.p).Dot(N.r):0.0}, on road {_c.OnTrack}");_airT=0;
+            if(_c.OnTrack&&_t>2&&!tube)foreach(float x in new[]{-1f,1f})foreach(float z in new[]{-2f,0f,2f}){var w=_c.GlobalTransform*new Vector3(x,-.25f,z);float al=(w-N.p).Dot(N.t);var M=_n[((_i+(al>0?1:-1))%n+n)%n];float f=Mathf.Clamp(Mathf.Abs(al)/2f,0,1.5f);float h=(w-N.p.Lerp(M.p,f)).Dot(N.u.Lerp(M.u,f).Normalized());if(h<_minH){_minH=h;_minAt=$"{N.tag} {_c.SpeedKmh:0} km/h";}}}
     }
     void Sync(){var lt=Priv("_lapTimer");void P(string f,object v)=>typeof(LapTimer).GetField(f,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(lt,v);string g=_n[_i].tag;int k=int.Parse(g[1..]);bool a=g[0]=='a';int mi=a?_p.BranchToMain(k):k;P("_onBranch",a);P("_branchIndex",a?k:0);P("_index",mi);int cp=0;for(int c=0;c<_p.Checkpoints.Length;c++)if(_p.Checkpoints[c]<=mi)cp=c;P("_lastCheckpoint",cp);P("_nextCheckpoint",(cp+1)%_p.Checkpoints.Length);P("_lastCheckpointOnBranch",a&&_p.HasBranchAt(_p.Checkpoints[cp]));}
-    bool _boostOn; double _boostT; Vector3 _lastPos; bool _let,_shot0,_thrown; int _wait=-1; string _cur=""; bool _busy; List<string> _shots;
+    float _offT; string _offAt=""; bool _boostOn; double _boostT; Vector3 _lastPos; bool _let,_shot0,_thrown; int _wait=-1; string _cur=""; bool _busy; List<string> _shots;
     void CamStats(){ // camera height over the road and sideways position, per 20 samples
         if(_t<1||_n==null)return;var cp=_cam.GlobalPosition;int k=Near(cp,_i,14,6);var M=_n[k];float h=(cp-M.p).Dot(M.u),s=Mathf.Abs((cp-M.p).Dot(M.r))-M.half;string b=M.tag[0]+(int.Parse(M.tag[1..])/20*20).ToString("0000");
         _camLow[b]=Mathf.Min(_camLow.GetValueOrDefault(b,99),h);_camHigh[b]=Mathf.Max(_camHigh.GetValueOrDefault(b,-99),h);_camSide[b]=Mathf.Max(_camSide.GetValueOrDefault(b,-99),s);}

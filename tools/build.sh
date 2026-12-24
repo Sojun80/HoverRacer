@@ -2,7 +2,7 @@
 # One command for builds. Run from anywhere inside a clone of the repository.
 #
 #   tools/build.sh                 dev build: compile, quick start check, both zips in dist/
-#   tools/build.sh --laps "3 4"    also robot laps on those maps (1 oval, 2 figure 8, 3 Skyway, 4 Riviera)
+#   tools/build.sh --laps "3 4"    also robot laps on those maps (1 oval, 2 figure 8, 3 Skyway, 4 Riviera, 5 Icefall)
 #   tools/build.sh --check-only    compile and quick start check, no zips
 #   tools/build.sh --release       the next numbered build: tag build-N, zips to the shared folder, push
 #
@@ -60,7 +60,7 @@ if [ -n "$laps" ]; then
   "$GODOT" --headless --path . --build-solutions --quit >/dev/null 2>&1 || true
   for m in $laps; do
     echo "== laps, map $m"
-    route=""; [ "$m" = 3 ] || [ "$m" = 4 ] && route="route=mix"
+    route=""; [ "$m" -ge 3 ] && route="route=mix"
     timeout 600 "$GODOT" --headless --path . res://T.tscn --fixed-fps 120 -- mode=$m $route laps=3 secs=250 >"$WORK/laps-$m.log" 2>&1 || true
     grep -E "^LAP|^RESULT|Exception" "$WORK/laps-$m.log" | head -8 || true
   done

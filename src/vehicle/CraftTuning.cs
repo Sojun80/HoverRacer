@@ -107,6 +107,7 @@ namespace HoverRacer
         public float CameraVelocityFollow = 0.35f;
         public float CameraTurnSharpness = 6.0f;
         public float CameraSpeedCatchUp = 0.6f;
+        public float CameraRunTilt = 0.6f;
 
         // [surface]
         public float OffRoadTopSpeed = 0.55f;
@@ -121,6 +122,12 @@ namespace HoverRacer
         public float SandAccel = 0.75f;
         public float SandGrip = 0.8f;
         public float SandSlowdown = 1.2f;
+        public float IceAccel = 0.85f;
+        public float IceGrip = 0.28f;
+        public float RunGrip = 0.35f;
+        public float RunFollow = 4.0f;
+        public float RunCarry = 4.0f;
+        public float RunHold = 14.0f;
 
         // [start]
         public float StartStepTime = 1.0f;
@@ -270,6 +277,8 @@ namespace HoverRacer
             CameraTurnSharpness = Get(file, "camera", "turn_sharpness", CameraTurnSharpness);
             CameraSpeedCatchUp = Mathf.Clamp(Get(file, "camera", "speed_catch_up", CameraSpeedCatchUp), 0.0f, 1.0f);
 
+            CameraRunTilt = Mathf.Clamp(Get(file, "camera", "run_tilt", CameraRunTilt), 0.0f, 1.0f);
+
             OffRoadTopSpeed = Mathf.Clamp(Get(file, "surface", "offroad_top_speed", OffRoadTopSpeed), 0.1f, 1.0f);
             OffRoadAccel = Mathf.Clamp(Get(file, "surface", "offroad_accel", OffRoadAccel), 0.1f, 1.0f);
             OffRoadGrip = Mathf.Clamp(Get(file, "surface", "offroad_grip", OffRoadGrip), 0.05f, 1.0f);
@@ -282,6 +291,13 @@ namespace HoverRacer
             SandAccel = Mathf.Clamp(Get(file, "surface", "sand_accel", SandAccel), 0.1f, 1.0f);
             SandGrip = Mathf.Clamp(Get(file, "surface", "sand_grip", SandGrip), 0.05f, 1.0f);
             SandSlowdown = Mathf.Clamp(Get(file, "surface", "sand_slowdown", SandSlowdown), 0.0f, 10.0f);
+
+            IceAccel = Mathf.Clamp(Get(file, "surface", "ice_accel", IceAccel), 0.1f, 1.0f);
+            IceGrip = Mathf.Clamp(Get(file, "surface", "ice_grip", IceGrip), 0.05f, 1.0f);
+            RunGrip = Mathf.Clamp(Get(file, "surface", "run_grip", RunGrip), 0.05f, 1.0f);
+            RunCarry = Mathf.Clamp(Get(file, "surface", "run_carry", RunCarry), 0.0f, 20.0f);
+            RunHold = Mathf.Clamp(Get(file, "surface", "run_hold", RunHold), 0.0f, 60.0f);
+            RunFollow = Mathf.Clamp(Get(file, "surface", "run_follow", RunFollow), 0.0f, 20.0f);
 
             StartStepTime = Mathf.Clamp(Get(file, "start", "step_time", StartStepTime), 0.1f, 3.0f);
             StartRestartStepTime = Mathf.Clamp(Get(file, "start", "restart_step_time", StartRestartStepTime), 0.1f, 3.0f);

@@ -1,0 +1,44 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Walks outward from both road edges on Icefall Pass, half a metre at a time to 45 m, and lists where the ground
+// is missing or drops more than 2.5 m at once. The crevasse and the open ends of the ice runs are meant to drop.
+public partial class SnowHoles : Node3D
+{
+    Main _m; int _wait;
+    static object Priv(Main m, string f) => typeof(Main).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m);
+    public override void _Ready() { _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)Priv(_m, "_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode(5); }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_wait < 5) return;
+        var p = (TrackPath)Priv(_m, "_track"); var space = GetWorld3D().DirectSpaceState; int probes = 0; var bad = new List<(string at, float off, float drop)>();
+        foreach (var road in new[] { p, p.Branch })
+            for (int i = 0; i < road.Count; i += 1)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    if ((s < 0 ? road.LeftWalls[i] : road.RightWalls[i]) != 0) continue;
+                    Vector3 right = new Vector3(road.Rights[i].X, 0, road.Rights[i].Z).Normalized() * s; float edge = road.HalfWidth(i);
+                    float prev = (road.Points[i] + road.Rights[i] * s * edge).Y;
+                    for (float o = 0.25f; o < 45; o += 0.5f)
+                    {
+                        probes++; Vector3 q = road.Points[i] + right * (edge + o);
+                        Vector3 from = new Vector3(q.X, prev + 1, q.Z);
+                        if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(from - right * 0.5f, from, 3)).Count > 0) break; // a face too steep to drive up
+                        var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(q.X, prev + 3, q.Z), new Vector3(q.X, prev - 80, q.Z), 3));
+                        if (hit.Count > 0 && hit["collider"].AsGodotObject() is CollisionObject3D c && (c.CollisionLayer & 1) == 0) break; // a wall, tree or rock
+                        if (hit.Count > 0 && hit["collider"].AsGodotObject() is IceRun) break; // over the rim of an ice run, into it
+                        float y = hit.Count > 0 ? ((Vector3)hit["position"]).Y : -999;
+                        if (y > prev - 2.5f) { prev = y; continue; }
+                        bad.Add(($"{(road == p ? "m" : "a")}{i}{(s < 0 ? "L" : "R")}", o, hit.Count > 0 ? prev - y : -1)); break;
+                    }
+                }
+        GD.Print($"SNOWHOLES {probes} probes, {bad.Count} drops");
+        string key = ""; string first = ""; string last = ""; int n = 0; float lo = 0, hi = 0, dr = 0; bool none = false;
+        void Out() { if (n > 0) GD.Print($"  {first} to {last}: {n} at {lo:0.0} to {hi:0.0} m past the edge, {(none ? "NOTHING below" : $"up to {dr:0.0} m down")}"); }
+        foreach (var b in bad.OrderBy(b => b.at[0]).ThenBy(b => b.at[^1]).ThenBy(b => int.Parse(b.at[1..^1])))
+        {
+            int i = int.Parse(b.at[1..^1]); string k = $"{b.at[0]}{b.at[^1]}";
+            if (k != key || i > int.Parse(last[1..^1]) + 6) { Out(); first = b.at; n = 0; lo = hi = b.off; dr = 0; none = false; }
+            key = k; last = b.at; n++; lo = Mathf.Min(lo, b.off); hi = Mathf.Max(hi, b.off); dr = Mathf.Max(dr, b.drop); none |= b.drop < 0;
+        }
+        Out(); GetTree().Quit();
+    }
+}

@@ -285,7 +285,7 @@ namespace HoverRacer
             // or off a high edge onto the ground far below).
             bool below = pos.Y < road.Points[at].Y - 4.0f && (!Path.OffRoad || craft.GroundedRays == 0 || pos.Y < road.Points[at].Y - LowGround);
             // Or tipped over / stuck on its side against a wall.
-            bool flipped = craft.GlobalTransform.Basis.Y.Dot(Vector3.Up) < 0.5f;
+            bool flipped = craft.GlobalTransform.Basis.Y.Dot(Vector3.Up) < 0.5f && !craft.OnIceRun; // up the wall of an ice run is fine
             bool stuck = craft.GroundedRays == 0 && craft.LinearVelocity.Length() < 3.0f;
             // Off-road tracks: the ground beside the road is fair game, only wandering
             // far from both routes counts as off.
@@ -346,6 +346,11 @@ namespace HoverRacer
                     _onBranch = false;
                     int from = _safeOnBranch ? Path.BranchFrom : _safeIndex;
                     _index = Path.Wrap(from - PutBackBehind);
+                    foreach (TrackLedge ledge in Path.Ledges)
+                    {
+                        if (_index > ledge.RunUp && _index <= ledge.Land) _index = ledge.RunUp; // room to reach the speed the jump takes
+                    }
+
                     _safeIndex = _index;
                     return Path.SpawnTransform(_index);
                 }

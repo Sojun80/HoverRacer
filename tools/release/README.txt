@@ -9,7 +9,7 @@ Windows may show "Windows protected your PC": click "More info", then
 
 MAIN MENU
 The game opens on the main menu. Time Trial > pick a track (1 Oval,
-2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway).
+2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass).
 Test Space (under Developer) is the open floor with pillars and turn poles.
 Move with arrows, D-pad or left stick; pick with Enter, Space or A;
 back with Esc or B. The mouse works too.
@@ -32,9 +32,10 @@ QUICK SWITCH (while driving, same numbers as the menu)
   2 ........ figure 8
   3 ........ Riviera Keys
   4 ........ Midnight Skyway
+  5 ........ Icefall Pass
   ` ........ test space (the key left of 1)
   Tab ...... next one, in the menu's order: oval, figure 8, Riviera Keys,
-             Midnight Skyway, test space (gamepad: Y)
+             Icefall Pass, Midnight Skyway, test space (gamepad: Y)
 
 CONTROLS
   Throttle ........... W, Up arrow, or right trigger
@@ -144,10 +145,20 @@ narrower and about half a second quicker if you drive it clean. The top
 right shows your best lap by each route. On the rooftop bend the outside
 edge is open: you can slide onto the roof beside it, but past the red
 lip you fall.
+Icefall Pass: about 3,900 m over a snowy mountain. A village street, a
+climb through two hairpins, a jump over a crevasse (about 130 km/h clears
+it), then the Chute: three linked bends with curved ice walls. Go in fast
+and the car rides up the outside wall; slow down and it comes back down.
+Then a fork: the frozen lake, all ice and wide open (main route), or on
+the right the Glacier Cave, a narrower ice tunnel and about as quick.
+The last corner is the Bowl, one tall ice wall in front of the crowd.
+  Blue shiny patches on the road are slick: the car slides wide on them.
+  Snow beside the road slows you down like sand; you can cut across it.
+  Trees and rocks close to the road are solid.
 On every track, holding the throttle against a wall for 2 seconds
 without moving puts you back at the last checkpoint.
 Leave the road for a second and you're put back at the last checkpoint
-(except on Riviera Keys, where you can drive off it).
+(except on Riviera Keys and Icefall Pass, where you can drive off it).
 Top left: FPS, then GPU (milliseconds the graphics card took per frame).
 Lap times show top right.
 
@@ -170,6 +181,7 @@ TUNING (craft.cfg next to the .exe, saves apply live)
   Mirror on / sharpness / rate ... [hud] mirror, mirror_resolution, mirror_every
   Gauge size and see-through ..... [hud] gauge_size, gauge_opacity, map_opacity
   Off-road, puddle, sand slowdown  [surface] offroad_*, water_*, sand_*
+  Slick ice, bobsled runs ........ [surface] ice_*, run_*
 
 Drift (Dec 24): a drift now holds a slide by itself, so it works on gentle
 bends too. Let go of the stick and the craft stays sideways and curves
