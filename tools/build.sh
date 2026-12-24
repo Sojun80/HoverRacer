@@ -71,7 +71,7 @@ fi
 mkdir -p build; "$GODOT" --headless --path . --export-release "Windows Desktop" build/HoverRacer.exe >"$WORK/export.log" 2>&1 || true
 [ -f build/HoverRacer.pck ] || { tail -20 "$WORK/export.log"; echo "== export FAILED"; exit 1; }
 mkdir -p "$WORK/dist/HoverRacer-Windows"; cp -r build/* "$WORK/dist/HoverRacer-Windows/"
-cp tuning/craft.cfg "$REPO/tools/release/README.txt" "$WORK/dist/HoverRacer-Windows/"
+cp tuning/craft.cfg "$REPO/tools/release/README.txt" "$REPO/tools/release/RACE-ONLINE.txt" "$WORK/dist/HoverRacer-Windows/"
 (cd "$WORK/dist" && zip -qr HoverRacer-Windows.zip HoverRacer-Windows)
 (cd "$REPO" && git ls-files -co --exclude-standard -z | grep -zv '^tools/test/' | tar --null -T - -cf - --transform 's,^,HoverRacer/,' | (cd "$WORK/dist" && tar -xf - && zip -qr HoverRacer-source.zip HoverRacer && rm -rf "${WORK:?}/dist/HoverRacer"))
 mkdir -p "$REPO/dist"; cp "$WORK/dist/"*.zip "$REPO/dist/"

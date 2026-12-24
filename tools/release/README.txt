@@ -66,7 +66,8 @@ RACE on the title screen: you against up to seven AI racers. Pick the
 track, laps (4 to start with), how many cars, EASY, MEDIUM or HARD, and
 catch-up, which keeps the AI racers near you. You start at the back.
 
-NETWORK RACE: up to eight people, each on their own PC.
+NETWORK RACE: up to eight people, each on their own PC. Step by step,
+with the Windows firewall question: see RACE-ONLINE.txt.
 1. Put this same folder on both PCs. They need the same build (the number
    in the bottom left).
 2. On one PC: NETWORK RACE > HOST A RACE. If Windows asks whether to let
