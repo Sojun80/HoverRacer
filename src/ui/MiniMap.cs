@@ -14,6 +14,8 @@ namespace HoverRacer
         private static readonly Color StartColor = new Color(1.0f, 0.3f, 0.3f);
 
         public HoverCraft Craft { get; set; }
+        /// <summary>The race whose other cars to show, or null.</summary>
+        public Race Race { get; set; }
 
         private static readonly Color Alternate = new Color(0.2f, 1.0f, 0.6f, 0.9f);
         private Vector2[] _line = new Vector2[0];
@@ -96,6 +98,17 @@ namespace HoverRacer
 
             Vector2 s = Map(_start);
             DrawLine(s - _startDir * 9.0f, s + _startDir * 9.0f, StartColor, 3.0f, true);
+
+            if (Race != null && IsInstanceValid(Race))
+            {
+                foreach (Racer racer in Race.Racers)
+                {
+                    if (racer == Race.Player || racer.Left) continue;
+                    Vector3 at = racer.Craft.GlobalPosition;
+                    DrawCircle(Map(new Vector2(at.X, at.Z)), 6.5f, new Color(0, 0, 0, 0.8f));
+                    DrawCircle(Map(new Vector2(at.X, at.Z)), 5.0f, racer.Color);
+                }
+            }
 
             if (Craft != null)
             {

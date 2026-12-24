@@ -119,8 +119,8 @@ namespace HoverRacer
             LinearDampMode = DampMode.Replace; // No hidden engine drag: max_speed in craft.cfg is the real top speed.
             LinearDamp = 0.0f;
             PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.1f, Bounce = 0.0f };
-            CollisionLayer = TrackBuilder.CarLayer; // its own layer, so no car hovers on top of another
-            CollisionMask = TrackBuilder.RoadLayer | TrackBuilder.WallLayer; // bump into track walls too
+            CollisionLayer = _puppet ? 0 : TrackBuilder.CarLayer; // its own layer, so no car hovers on top of another
+            CollisionMask = _puppet ? 0 : TrackBuilder.RoadLayer | TrackBuilder.WallLayer; // bump into track walls too
             _startTransform = GlobalTransform;
 
             AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = HullSize } });
@@ -217,6 +217,12 @@ namespace HoverRacer
 
         public override void _PhysicsProcess(double delta)
         {
+            if (_puppet)
+            {
+                PuppetTick((float)delta);
+                return;
+            }
+
             Controls.Update(this, delta);
             if (_justReset)
             {

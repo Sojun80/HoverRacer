@@ -82,3 +82,18 @@ which prints the moment, any sudden speed loss and its contacts, and draws a map
 - Test for the AI: `AI.tscn -- mode=4 level=medium laps=4 people=1 pace=0.85` prints laps, bumps, wall hits,
   put-backs and who got stuck. `people` are stand-ins driven at `pace` of the AI's best (0.85 laps Riviera
   Keys in about 58 s, 0.65 in 73, 0.55 in 84). `solo=0 car=heavy` runs one car, `trouble=1` spins and shoves them.
+
+## Network races
+
+- `src/net/NetSession.cs`: host and join over ENet (UDP 24800), the lobby, the clock all PCs share and
+  every message. `NetMessages.cs`: the messages and what is sent about a car. `GameFinder.cs`: finding
+  hosts on the home network (UDP 24801). `Main.Race.cs` joins it to the game, `MainMenu.Races.cs` is the screens.
+- Every PC runs its own car, and the host the AI racers too. The rest are puppets
+  (`HoverCraft.Puppet.cs`) shown where their PC says. Anything new a car can do that others should
+  see goes into `CarState`. Laps and finish times are each PC's own word.
+- PCs must have the same build. `Hello` and `Refused` must never change their layout: they are how
+  two different builds tell each other so.
+- A new track works by itself once it is in `Main.RaceTracks`. A new car works once it is in `CarProfile.All`.
+- Tests: `NR.tscn` races copies of the game in real time (role=host / role=find / role=join at=IP:PORT),
+  `badline.py` adds delay and lost packets between them, `MT.tscn` presses the real menu buttons
+  from a script, `RP.tscn` takes pictures of the race screens.

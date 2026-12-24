@@ -18,9 +18,11 @@ namespace HoverRacer
     /// One line of the grid: who is in it, and in what. Paint is an index into CarPaint.Colors, Car a
     /// CarProfile Id. Leave Car out for the car picked in the menu (the player) or the Kingfisher (anyone else).
     /// </summary>
-    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "")
+    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "", bool RemoteComputer = false)
     {
         public CarProfile Profile => CarProfile.Find(Car) ?? (Driver == Driver.Player ? CarProfile.Current : CarProfile.First);
+        /// <summary>A computer driver, whichever PC runs it.</summary>
+        public bool Computer => Driver == Driver.Computer || RemoteComputer;
     }
 
     /// <summary>Everything needed to set up a race. Grid is in order of starting spots, front first.</summary>
@@ -65,6 +67,6 @@ namespace HoverRacer
         /// <summary>Whether this PC works out how the car moves.</summary>
         public bool RunHere => Driver != Driver.Remote;
         /// <summary>Whether other cars can bump it now.</summary>
-        public bool Solid => !Finished && !Left && Untouchable <= 0.0 && !Craft.Held;
+        public bool Solid => !Finished && !Left && Untouchable <= 0.0 && !Craft.Held && (RunHere || Craft.WordAge < 0.3);
     }
 }

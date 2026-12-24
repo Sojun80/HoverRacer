@@ -57,18 +57,30 @@ namespace HoverRacer
             config.Save(File);
         }
 
-        /// <summary>The car driven last time, by its Id, or "" on a first run.</summary>
-        public static string LoadCar()
+        public static string LoadText(string section, string key, string fallback)
         {
             var config = new ConfigFile();
-            return config.Load(File) != Error.Ok ? "" : config.GetValue("race", "car", "").AsString();
+            return config.Load(File) != Error.Ok ? fallback : config.GetValue(section, key, fallback).AsString();
         }
 
-        public static void SaveCar(string car)
+        public static int LoadNumber(string section, string key, int fallback)
+        {
+            var config = new ConfigFile();
+            return config.Load(File) != Error.Ok ? fallback : (int)config.GetValue(section, key, fallback).AsDouble();
+        }
+
+        public static void SaveText(string section, string key, string value) => Save(section, key, value);
+        public static void SaveNumber(string section, string key, int value) => Save(section, key, value);
+
+        /// <summary>The car driven last time, by its Id, or "" on a first run.</summary>
+        public static string LoadCar() => LoadText("race", "car", "");
+        public static void SaveCar(string car) => Save("race", "car", car);
+
+        private static void Save(string section, string key, Variant value)
         {
             var config = new ConfigFile();
             config.Load(File);
-            config.SetValue("race", "car", car);
+            config.SetValue(section, key, value);
             config.Save(File);
         }
 

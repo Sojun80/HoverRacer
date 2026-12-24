@@ -45,13 +45,15 @@ namespace HoverRacer
             return board;
         }
 
-        /// <summary>Show this lap number, or leave the board dark for 0.</summary>
-        public void Show(int lap)
+        /// <summary>Show this lap number, or leave the board dark for 0. With a number of laps to race, the last two are named.</summary>
+        public void Show(int lap, int laps = 0)
         {
             if (lap != _shown)
             {
                 _shown = lap;
-                _text.Text = lap > 0 ? $"LAP {lap}" : "";
+                bool last = laps > 1 && lap == laps;
+                _text.Text = lap <= 0 ? "" : (laps > 0 && lap > laps ? "FINISH" : (last ? "LAST LAP" : $"LAP {lap}"));
+                _text.PixelSize = _text.Text.Length > 6 ? 0.0115f : 0.0165f;
             }
         }
 

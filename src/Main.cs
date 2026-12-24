@@ -108,7 +108,7 @@ namespace HoverRacer
             _hud = new Hud { Name = "Hud", Craft = _craft };
             AddChild(_hud);
             AddChild(new BuildLabel { Name = "BuildLabel" });
-            AddChild(new SpotMarker { Name = "SpotMarker", Craft = _craft, Hud = _hud, Context = () => (_track, _lapTimer, _mode) });
+            AddChild(new SpotMarker { Name = "SpotMarker", Craft = _craft, Hud = _hud, Context = () => (_track, _lapTimer ?? _race?.Player?.Laps, _mode) });
             _hud.SetCountdown(_countdown);
 
             _audio = new GameAudio { Name = "Audio", Craft = _craft };
@@ -117,6 +117,8 @@ namespace HoverRacer
 
             _tuningPath = CraftTuning.ResolvePath();
             ReloadTuning();
+
+            MakeNetwork();
 
             // The game opens on the main menu, with Midnight Skyway behind it.
             SetMode(3);
@@ -355,7 +357,6 @@ namespace HoverRacer
             if (_race != null)
             {
                 RaceKeys();
-                CheckTuningFile(delta);
                 return;
             }
 

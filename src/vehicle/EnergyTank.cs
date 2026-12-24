@@ -25,6 +25,13 @@ namespace HoverRacer
             Boosting = false;
         }
 
+        /// <summary>Show what another PC says about its own car.</summary>
+        public void Show(float level, bool boosting)
+        {
+            Level = level;
+            Boosting = boosting;
+        }
+
         /// <summary>Pay in a slide's share.</summary>
         public void Earn(float share)
         {

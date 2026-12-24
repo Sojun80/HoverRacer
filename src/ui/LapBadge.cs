@@ -12,19 +12,20 @@ namespace HoverRacer
         private static readonly Color Text = new Color(0.95f, 0.97f, 1.0f);
         private static readonly Color Accent = new Color(1.0f, 0.85f, 0.2f);
 
-        private int _lap;
+        private int _lap, _laps;
         private double _pop;
 
-        /// <summary>Show this lap number, or nothing for 0 (the test space).</summary>
-        public void SetLap(int lap)
+        /// <summary>Show this lap number, or nothing for 0 (the test space). In a race, laps is how many there are.</summary>
+        public void SetLap(int lap, int laps = 0)
         {
-            if (lap == _lap)
+            if (lap == _lap && laps == _laps)
             {
                 return;
             }
 
             _pop = lap > _lap && _lap > 0 ? PopTime : 0.0;
             _lap = lap;
+            _laps = laps;
             Visible = lap > 0;
             QueueRedraw();
         }
@@ -52,6 +53,14 @@ namespace HoverRacer
             string number = _lap.ToString();
             float width = font.GetStringSize(number, HorizontalAlignment.Left, -1, numberSize).X;
             const float baseline = 66.0f;
+            if (_laps > 0)
+            {
+                string of = $"/{_laps}";
+                float ofWidth = font.GetStringSize(of, HorizontalAlignment.Left, -1, 40).X;
+                Write(font, new Vector2(Size.X - ofWidth, baseline), of, 40, 8, new Color(Text, 0.85f));
+                width += ofWidth + 4.0f;
+            }
+
             Write(font, new Vector2(Size.X - width, baseline), number, numberSize, 12, color);
             const string word = "LAP";
             const int wordSize = 34;

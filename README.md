@@ -31,8 +31,9 @@ JetBrains Rider, or Visual Studio 2026 all work (Visual Studio 2022 stops at
 ## Main menu
 
 The game opens on the main menu. **Time trial** leads to the track list:
-1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, easiest first. Single race, Hero mode and Two
-player are grayed out for now. Under **Developer**, **Test space** is the open
+1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, easiest first. **Race** is you against AI
+racers on this PC, and **Network race** is up to eight people on their own PCs, with AI racers if the
+host wants them (how to join is in `tools/release/README.txt`). Under **Developer**, **Test space** is the open
 floor with pillars and turn poles. Move with the arrow keys, D-pad or left
 stick; pick with Enter, Space or A; go back with Esc or B; the mouse works
 too. In a race, Esc, P or Start pauses and opens a menu with Resume,

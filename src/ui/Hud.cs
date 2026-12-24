@@ -77,6 +77,11 @@ namespace HoverRacer
             _race.OffsetRight = -24.0f;
             _race.HorizontalAlignment = HorizontalAlignment.Right;
 
+            // Places in a race: hidden otherwise.
+            _places = new RacePlaces { Name = "Places", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _places.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            AddChild(_places);
+
             // A short message low in the middle, big enough to read while driving.
             _notice = AddLabel(Vector2.Zero, 32);
             _notice.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
@@ -92,10 +97,37 @@ namespace HoverRacer
         }
 
         /// <summary>The lap being driven, or 0 to hide it (test space).</summary>
-        public void SetLap(int lap)
+        public void SetLap(int lap, int laps = 0)
         {
-            _lap?.SetLap(lap);
+            _lap?.SetLap(lap, laps);
         }
+
+        /// <summary>Show a race's places and cars, or go back to the time trial screen with null.</summary>
+        public void SetRace(Race race)
+        {
+            _places.SetRace(race);
+            _map.Race = race;
+            if (race != null && !_inRace)
+            {
+                _helpWasOn = _help.Visible;
+                _help.Visible = false;
+            }
+            else if (race == null && _inRace)
+            {
+                _help.Visible = _helpWasOn;
+            }
+
+            _inRace = race != null;
+        }
+
+        /// <summary>Say that the network is struggling, or "" when it isn't.</summary>
+        public void SetTrouble(string words)
+        {
+            _places.Trouble = words;
+        }
+
+        private RacePlaces _places;
+        private bool _inRace, _helpWasOn;
 
         public void ShowStatus(string message, bool isError = false)
         {

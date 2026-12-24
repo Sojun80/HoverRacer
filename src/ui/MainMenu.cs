@@ -11,7 +11,7 @@ namespace HoverRacer
     /// </summary>
     public partial class MainMenu : CanvasLayer
     {
-        public enum Screen { Hidden, Title, Tracks, Pause }
+        public enum Screen { Hidden, Title, Tracks, Pause, Race, Network, Find, Lobby, Loading, RacePause, Results }
 
         /// <summary>A track in the time trial list. Mode is Main's mode number, or -1 for a locked slot.</summary>
         public readonly struct TrackEntry
@@ -78,10 +78,10 @@ namespace HoverRacer
             AddHeading(_title, "beta", 22, Pink);
             AddGap(_title, 14);
             AddButton(_title, "TIME TRIAL", "Best lap on a track of your choice", () => ShowTracks(Screen.Title));
+            AddButton(_title, "RACE   ·   against AI racers", "", () => Show(Screen.Race));
+            AddButton(_title, "NETWORK RACE   ·   against other PCs", "", () => Show(Screen.Network));
             _titleCar = AddButton(_title, "", "", () => StepCar(1));
-            AddButton(_title, "SINGLE RACE   ·   coming later", "", null);
             AddButton(_title, "HERO MODE   ·   coming later", "", null);
-            AddButton(_title, "TWO PLAYER   ·   coming later", "", null);
             AddGap(_title, 18);
             AddHeading(_title, "DEVELOPER", 16, new Color(1, 1, 1, 0.55f));
             AddButton(_title, "TEST SPACE   ·   pillars and turn poles", "", () => StartMode(0));
@@ -116,6 +116,7 @@ namespace HoverRacer
                 _detailButtons.Add(AddButton(_pause, "", "", () => StepDetail(1, true)));
             }
             AddVolumeRows(_pause);
+            BuildRaceScreens();
             ShowDetail();
             ShowVolumes();
 
@@ -136,13 +137,16 @@ namespace HoverRacer
 
         public void Show(Screen screen)
         {
+            OpenRaceScreen(screen);
             Current = screen;
             GameAudio.MenuOpened();
             _root.Visible = screen != Screen.Hidden;
             _title.Visible = screen == Screen.Title;
             _trackList.Visible = screen == Screen.Tracks;
             _pause.Visible = screen == Screen.Pause;
-            _preview.Visible = screen == Screen.Title || screen == Screen.Tracks;
+            foreach (var column in _raceColumns) column.Value.Visible = column.Key == screen;
+            ShowRaceScreen();
+            _preview.Visible = screen is Screen.Title or Screen.Tracks or Screen.Race or Screen.Lobby;
             // The track rows are longer, so the car stands further over and smaller beside them.
             _preview.Position = screen == Screen.Tracks ? new Vector2(1060.0f, 190.0f) : new Vector2(930.0f, 100.0f);
             _preview.Scale = Vector2.One * (screen == Screen.Tracks ? 0.78f : 1.0f);
@@ -177,13 +181,14 @@ namespace HoverRacer
             }
             else
             {
-                GetTree().Paused = true;
+                GetTree().Paused = Game?.MenuPauses ?? true;
             }
             CallDeferred(MethodName.FocusFirst);
         }
 
         public override void _Process(double delta)
         {
+            RaceScreens();
             if (_pauseFrames > 0 && --_pauseFrames == 0 && Current != Screen.Hidden)
             {
                 GetTree().Paused = true;
@@ -295,6 +300,12 @@ namespace HoverRacer
 
         public override void _Input(InputEvent e)
         {
+            if (Current != Screen.Hidden && (TooSoon(e) || StepChoice(e)))
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             foreach ((Button button, bool music) in _volumeButtons)
             {
                 if (Current != Screen.Hidden && button.HasFocus() && (e.IsActionPressed("ui_left") || e.IsActionPressed("ui_right")))
@@ -350,7 +361,7 @@ namespace HoverRacer
             {
                 if (e.IsActionPressed(InputSetup.Pause))
                 {
-                    Show(Screen.Pause);
+                    Show(Game.CurrentRace != null ? Screen.RacePause : Screen.Pause);
                     GameAudio.MenuBack();
                     GetViewport().SetInputAsHandled();
                 }
@@ -358,7 +369,9 @@ namespace HoverRacer
                 return;
             }
 
-            bool back = e.IsActionPressed("ui_cancel") || e.IsActionPressed(InputSetup.Pause);
+            // P also pauses, but not while someone is typing it in a name.
+            bool typing = GetViewport().GuiGetFocusOwner() is LineEdit;
+            bool back = e.IsActionPressed("ui_cancel") || (!typing && e.IsActionPressed(InputSetup.Pause));
             if (!back)
             {
                 return;
@@ -370,6 +383,7 @@ namespace HoverRacer
             {
                 case Screen.Pause: Resume(); break;
                 case Screen.Tracks: Show(_tracksBack); break;
+                default: RaceBack(); break;
             }
         }
 
@@ -397,7 +411,7 @@ namespace HoverRacer
                 Screen.Title => _title,
                 Screen.Tracks => _trackList,
                 Screen.Pause => _pause,
-                _ => null,
+                _ => _raceColumns.GetValueOrDefault(Current),
             };
             if (column == null)
             {
