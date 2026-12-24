@@ -96,7 +96,7 @@ Braking, lifting off or slowing down for any reason brings it back down
 with your speed; a hard crash halves it.
 
 DRIFT BOOST
-Hold a slide, then let go of drift for a boost. Slide about 0.7 s and the
+Hold a slide, then let go of drift for a boost. Slide about half a second and the
 jet circles turn orange (small boost); keep it going about 1.8 s and they
 turn pink (big boost). Swapping sides starts the charge again. On the
 throttle a slide keeps your speed but can't add to it; the reward is the
@@ -106,12 +106,12 @@ ENERGY BOOST
 Hold Ctrl or Enter (A on a controller) to spend energy on speed: up to
 45 km/h past your top speed, and about 4 seconds from a full bar. The bar
 refills by itself in about 40 seconds, and slides fill it faster: a small
-drift boost gives back a tenth, a big one a quarter. Speed fills it too: at
-90% of your car's full speed or more (Swift 279 km/h, Kingfisher 288,
-Condor 301; the cyan mark inside the speed gauge) arrows run along the bar
-and it fills in about 9 seconds (Swift 12, Condor 7). Not while you boost.
-You start full. With
-the bar almost empty (under the small mark) it won't start. Nothing is
+drift boost gives back about 7% (3% in the Swift), a big one a quarter.
+Speed fills it too: at 90% of your car's full speed or more (Swift 279 km/h,
+Kingfisher 288, Condor 301; the cyan mark inside the speed gauge) arrows run
+along the bar and it fills in about 9 seconds (Swift 12, Condor 7). Not while
+you boost. You start full. With the bar almost empty (under the small mark)
+it won't start. Nothing is
 spent in the air. Settings: [energy] in craft.cfg.
 
 THE TRACKS

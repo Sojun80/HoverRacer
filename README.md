@@ -229,8 +229,8 @@ and swapping sides starts the charge again. Steering into the slide charges
 at full speed; a slide held open on a wide line charges at 40% of it
 (`wide_rate`). On a long bend you can let go for a boost and drift again.
 
-- **Level 1:** about 0.7 s of sliding. The jet circles turn orange. Let go
-  for a short push, about +16 km/h.
+- **Level 1:** about half a second of sliding (0.47 s). The jet circles turn orange. Let go
+  for a short push, about +11 km/h.
 - **Level 2:** about 1.8 s of sliding. The jets turn pink. Let go for a
   longer push, about +45 km/h, which can take you up to 8% past top speed
   for a moment.

@@ -405,11 +405,20 @@ namespace HoverRacer
             else if (need < Settle)
             {
                 float charge = craft.BoostCharge;
-                bool nearly = (charge > 0.45f && charge < t.BoostChargeTime1) || (charge > t.BoostChargeTime2 - 0.35f && charge < t.BoostChargeTime2);
+                bool nearly = Nearly(charge, t.BoostChargeTime1, NearlySmall) || Nearly(charge, t.BoostChargeTime2, NearlyBig);
                 _drift = nearly && need > 5.0f && Skill.Corner > 0.9f;
             }
 
             Drift = _drift;
+        }
+
+        // How much of a level's charge time must be done before it's worth holding on for the rest.
+        // Shares, not seconds, so they follow charge_time_1 and charge_time_2 in craft.cfg.
+        private const float NearlySmall = 0.64f, NearlyBig = 0.8f;
+
+        private static bool Nearly(float charge, float needed, float share)
+        {
+            return charge > needed * share && charge < needed;
         }
 
         /// <summary>Spend boost where it counts: straight road for the next second and a half, and nobody in the way.</summary>

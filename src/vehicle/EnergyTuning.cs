@@ -13,9 +13,9 @@ namespace HoverRacer
         public float ExtraTopSpeed = 12.5f;
         public float MinStart = 0.1f;
         public float RefillTime = 40.0f;
+        public float SlideGain1 = 0.067f;
         public float FastShare = 0.9f;
         public float FastRefillTime = 12.0f;
-        public float SlideGain1 = 0.10f;
         public float SlideGain2 = 0.25f;
         public float StartLevel = 1.0f;
         public float FovKick = 9.0f;

@@ -85,9 +85,9 @@ namespace HoverRacer
         public float BoostTightSteer = 0.5f;
         public float BoostMinTurn = Mathf.DegToRad(5.0f);
         public float BoostMinSlide = 8.0f;
-        public float BoostChargeTime1 = 0.7f;
+        public float BoostChargeTime1 = 0.47f;
         public float BoostChargeTime2 = 1.8f;
-        public float BoostPush1 = 14.0f;
+        public float BoostPush1 = 9.4f;
         public float BoostTime1 = 0.5f;
         public float BoostPush2 = 16.0f;
         public float BoostTime2 = 1.1f;
