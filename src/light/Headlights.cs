@@ -41,13 +41,13 @@ namespace HoverRacer
                 _craft.Model.AddChild(_lamps = MakeLamps(_craft.Model, _craft.Profile.Shape)); // on the body, so they lean with it
             }
 
-            if (Visible == on)
+            Visible = on;
+            if (_lamps != null && IsInstanceValid(_lamps)) _lamps.Visible = on;
+            if (!on)
             {
                 return;
             }
 
-            Visible = on;
-            if (_lamps != null && IsInstanceValid(_lamps)) _lamps.Visible = on;
             _near.LightEnergy = 26.0f * DayLight.LampStrength;
             _far.LightEnergy = 190.0f * DayLight.LampStrength;
         }

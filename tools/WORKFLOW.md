@@ -74,7 +74,7 @@ T (laps), Edge (open road edges), Road (road under every point), Holes and Drop 
 ground), SnowHoles (Icefall Pass ground, or Redbark Hollow with `mode=6`),
 Fps (frame rate at each DETAIL step, needs a real graphics card),
 Stuck (hundreds of cars dropped crooked on a stretch of any track: does each get going again?), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
-Nrg (energy boost rules), Pads (boost pads on flat road and ice), TR (does the camera, mirror or car end up inside a tree on Redbark Hollow? Needs a real window), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
+Nrg (energy boost rules), Pads (boost pads on flat road and ice), TR (does the camera, mirror or car end up inside a tree on Redbark Hollow? Needs a real window), LIGHT (`LightLooks.cs.txt`: pictures of any map in any time of day and fog, or with `fps=1` what each costs), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
 for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
 project and run `godot --headless --path . res://X.tscn -- args`.
 

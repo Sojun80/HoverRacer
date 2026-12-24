@@ -410,6 +410,20 @@ back at the last checkpoint.
 - Physics runs at a fixed 120 ticks per second with physics interpolation on,
   so motion stays smooth at any frame rate.
 
+## Time of day and fog
+
+The race screen, the time trial list and the host's lobby have a TIME row (TRACK'S OWN, MORNING, DAY,
+DUSK, NIGHT) and a FOG row (NONE, LIGHT, HEAVY). TRACK'S OWN is the look the track was made with, and
+what every track starts on. Your choice is saved. In a network race the host picks for everyone. Light
+changes nothing about how the cars drive, so best laps and ghosts count for all of them.
+
+At night every car has headlights, and lanterns and small yellow marks show the edges of the road.
+Midnight Skyway keeps its own look at night, because it's a night track already, and adds the headlights.
+
+Everything is in `src/light/`: `DayLight.cs` has the colours and strengths for each kind of place and the
+two fog strengths, `Headlights.cs` the cars' lights, `RoadLights.cs` the lanterns. A new shader that
+isn't lit by the sun should use the shared values at the top of `project.godot`, or it glows at night.
+
 ## Detail
 
 The title and pause screens have a DETAIL row with five
