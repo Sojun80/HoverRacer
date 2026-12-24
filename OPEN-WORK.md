@@ -1,21 +1,18 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, after build 4.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 5 merged.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Slide boosts: the first one 33% sooner and 33% smaller, to pay off in small turns | `slide-charge` | Nothing: ready for build 5 |
-| Boost pads (`>>>`) on the Icefall Pass ice banks | `boost-pads` | Sojun's word on the clip |
-| Energy from speed: 90% of a car's full speed fills the bar | `cloud/energy-at-speed` | Sojun's word on the clip |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 | Riviera Keys: a beach drop, a bridge gap, more linked slides | none yet | Sojun's pick of what to build first |
-| Build 5 | main | the first two rows |
+| Build 5: energy from speed, boost pads, quicker first slide boost (all merged) | main | GitHub to match, then the release |
 
-Busy files: `src/vehicle/HoverCraft.cs`, `src/vehicle/CraftTuning.cs`, `src/race/ComputerDriver.cs`,
-`src/audio/GameAudio.cs`, `src/track/TrackDefinitions.IcefallPass.cs`, `[boost]` in `tuning/craft.cfg`.
+Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
+Icefall Pass track file are free again now that build 5's branches are merged.
 
 ## Free, and a good fit for Claude Code on a Windows PC
 
