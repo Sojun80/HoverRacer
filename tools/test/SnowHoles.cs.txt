@@ -24,6 +24,7 @@ public partial class SnowHoles : Node3D
                         if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(from - right * 0.5f, from, 3)).Count > 0) break; // a face too steep to drive up
                         var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(q.X, prev + 3, q.Z), new Vector3(q.X, prev - 80, q.Z), 3));
                         if (hit.Count > 0 && hit["collider"].AsGodotObject() is CollisionObject3D c && (c.CollisionLayer & 1) == 0) break; // a wall, tree or rock
+                        if (hit.Count > 0 && hit["collider"].AsGodotObject() is IceRun) break; // over the rim of an ice run, into it
                         float y = hit.Count > 0 ? ((Vector3)hit["position"]).Y : -999;
                         if (y > prev - 2.5f) { prev = y; continue; }
                         bad.Add(($"{(road == p ? "m" : "a")}{i}{(s < 0 ? "L" : "R")}", o, hit.Count > 0 ? prev - y : -1)); break;

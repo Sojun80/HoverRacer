@@ -62,6 +62,8 @@ namespace HoverRacer
             Shape();
             RaiseIcefall();
             Carve();
+            Blunt();
+            ShapeMouths();
             CutCrevasse();
         }
 
@@ -280,6 +282,40 @@ namespace HoverRacer
             return true;
         }
 
+        /// <summary>Take the tip off any single point left standing far above the ground round it.</summary>
+        private void Blunt()
+        {
+            for (int z = 1; z < _nz - 1; z++)
+            {
+                for (int x = 1; x < _nx - 1; x++)
+                {
+                    float top = float.MinValue;
+                    foreach (int by in new[] { -1, 1, -_nx, _nx }) top = Mathf.Max(top, _height[z * _nx + x + by]);
+                    _height[z * _nx + x] = Mathf.Min(_height[z * _nx + x], top + 3.0f);
+                }
+            }
+        }
+
+        /// <summary>Round each mouth of the cave the hill comes down no higher than the ice front, so nothing sticks up beside the run.</summary>
+        private void ShapeMouths()
+        {
+            if (_path.Branch == null) return;
+            SnowMarks s = _path.Snowfields;
+            foreach (var (mouth, way) in new[] { (s.CaveFrom, -1), (s.CaveTo, 1) })
+            {
+                Vector3 p = _path.Branch.Points[mouth], along = CoastKit.Flat(_path.Branch.Tangents[mouth]) * way;
+                for (int n = 0; n < _height.Length; n++)
+                {
+                    Vector2 q = At(n);
+                    var off = new Vector3(q.X - p.X, 0.0f, q.Y - p.Z);
+                    float ahead = off.Dot(along), side = Mathf.Abs(off.Dot(Vector3.Up.Cross(along)));
+                    if (ahead < -10.0f || ahead > 60.0f || side > 70.0f) continue;
+                    float e = Mathf.Max(0.0f, side - _path.Branch.HalfWidth(mouth) - 4.0f);
+                    _height[n] = Mathf.Min(_height[n], p.Y - 2.0f + e * 0.45f + Mathf.Max(0.0f, -ahead) * 0.5f);
+                }
+            }
+        }
+
         // ---- Triangles ----------------------------------------------------
 
         private IEnumerable<(int, int, int)> Triangles(int x0, int z0, int x1, int z1)
@@ -326,7 +362,7 @@ namespace HoverRacer
             if (_path.Branch == null) return false;
             float low = Mathf.Min(pa.Y, Mathf.Min(pb.Y, pc.Y)), high = Mathf.Max(pa.Y, Mathf.Max(pb.Y, pc.Y));
             TrackPath road = _path.Branch;
-            for (int i = _path.Snowfields.CaveFrom - 4; i <= _path.Snowfields.CaveTo + 4; i += 2)
+            for (int i = _path.Snowfields.CaveFrom; i <= _path.Snowfields.CaveTo; i += 2)
             {
                 Vector3 r = road.Points[i];
                 if (high < r.Y - 0.9f || low > r.Y + CaveRoof + 1.0f) continue;

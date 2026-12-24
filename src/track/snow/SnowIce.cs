@@ -185,15 +185,19 @@ namespace HoverRacer
                 return centre + across * x + Vector3.Up * up;
             }
 
+            var front = new List<Vector3>();
             for (int k = 0; k < n; k++)
             {
                 Vector3 a = Inner(k), b = Inner(k + 1), c = Outer(k + 1), d = Outer(k);
                 Vector3 am = a.Lerp(d, 0.45f) + along * (2.2f + Lump(k, 3.0f)), bm = b.Lerp(c, 0.45f) + along * (2.2f + Lump(k + 1, 3.0f));
+                AddFace(front, am, bm, b, a);
+                AddFace(front, d - along * 2.0f, c - along * 2.0f, bm, am);
                 IceQuad(st, am, bm, b, a, along, k * 3.0f, 0.0f, 0.75f);
                 IceQuad(st, d - along * 2.0f, c - along * 2.0f, bm, am, along, k * 3.0f, 4.0f, 0.55f);
             }
 
             CoastKit.Show(snow, "CaveFront", st, IceMaterial(true));
+            AddBody(snow, "CaveFrontBody", front, TrackBuilder.WallLayer, null, 0.05f);
 
             // Snow over the first stretch of the cave, from the top of the front back to the hill.
             SurfaceTool cover = CoastKit.Begin();
@@ -213,7 +217,7 @@ namespace HoverRacer
                     foreach (var (r, m) in new[] { (ring, k), (ring, k + 1), (ring + 1, k + 1), (ring, k), (ring + 1, k + 1), (ring + 1, k) })
                     {
                         Vector3 up = (Back(Mathf.Min(m + 1, n), r) - Back(Mathf.Max(m - 1, 0), r)).Cross(CoastKit.Flat(path.Tangents[i])).Normalized();
-                        cover.SetNormal(up.Y < 0.0f ? -up : up);
+                        cover.SetNormal(((up.Y < 0.0f ? -up : up) + Vector3.Up * 0.8f).Normalized()); // snow right down its sides
                         cover.SetColor(Colors.Black);
                         cover.AddVertex(Back(m, r));
                         solid.Add(Back(m, r));
