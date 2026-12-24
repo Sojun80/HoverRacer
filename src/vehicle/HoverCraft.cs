@@ -3,7 +3,7 @@ using Godot;
 namespace HoverRacer
 {
     /// <summary>
-    /// The player's hover craft. A RigidBody3D held up by four spring-damper
+    /// A hover craft. A RigidBody3D held up by four spring-damper
     /// "hover rays" at its corners, with our own arcade drive and steering
     /// (no stock vehicle physics). All numbers come from CraftTuning.
     /// </summary>
@@ -16,6 +16,12 @@ namespace HoverRacer
         private const float FallResetHeight = -30.0f;
 
         public CraftTuning Tuning { get; private set; } = new CraftTuning();
+
+        /// <summary>Who drives it. The person at this PC unless told otherwise.</summary>
+        public CarControls Controls { get; set; } = new PlayerControls();
+
+        /// <summary>Which car it is.</summary>
+        public CarProfile Profile { get; init; } = CarProfile.Current;
 
         // Read by the HUD.
         public float SpeedKmh { get; private set; }
@@ -112,6 +118,7 @@ namespace HoverRacer
             LinearDampMode = DampMode.Replace; // No hidden engine drag: max_speed in craft.cfg is the real top speed.
             LinearDamp = 0.0f;
             PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.1f, Bounce = 0.0f };
+            CollisionLayer = TrackBuilder.CarLayer; // its own layer, so no car hovers on top of another
             CollisionMask = TrackBuilder.RoadLayer | TrackBuilder.WallLayer; // bump into track walls too
             _startTransform = GlobalTransform;
 
@@ -180,6 +187,17 @@ namespace HoverRacer
             _teleportRequested = true;
         }
 
+        /// <summary>
+        /// Change the car's speed from outside, for a knock from another car. It doesn't count
+        /// as a crash, so it costs no boost or momentum.
+        /// </summary>
+        public void Shove(Vector3 change)
+        {
+            LinearVelocity += change;
+            _velocityBefore += change;
+            _prevPlanarSpeed = -1.0f;
+        }
+
         public override void _IntegrateForces(PhysicsDirectBodyState3D state)
         {
             // Only used for the restart teleport, which must happen inside the physics step.
@@ -197,6 +215,7 @@ namespace HoverRacer
 
         public override void _PhysicsProcess(double delta)
         {
+            Controls.Update(this, delta);
             if (_justReset)
             {
                 _justReset = false;
@@ -415,9 +434,9 @@ namespace HoverRacer
             float sideSpeed = linearVelocity.Dot(right);
 
             // Held on the start line during the countdown: no drive, brake or steering.
-            float throttle = Held ? 0.0f : Input.GetActionStrength(InputSetup.Throttle);
-            float brake = Held ? 0.0f : Input.GetActionStrength(InputSetup.Brake);
-            float steer = Held ? 0.0f : InputSetup.GetSteer();
+            float throttle = Held ? 0.0f : Controls.Throttle;
+            float brake = Held ? 0.0f : Controls.Brake;
+            float steer = Held ? 0.0f : Controls.Steer;
 
             float dv = 0.0f;
             // Headroom uses the craft's whole speed, so sliding sideways doesn't
@@ -508,7 +527,7 @@ namespace HoverRacer
             // steering hard the other way swings it through to a slide on the other
             // side. The kick and bump only happen on entry. Let go to straighten out.
             float kickYaw = 0.0f;
-            bool driftHeld = !Held && Input.IsActionPressed(InputSetup.Drift);
+            bool driftHeld = !Held && Controls.Drift;
             float speedNow = new Vector2(forwardSpeed, sideSpeed).Length();
             if (_driftDirection == 0.0f && driftHeld && Mathf.Abs(steer) > 0.3f && forwardSpeed > t.DriftMinSpeed)
             {
@@ -934,7 +953,7 @@ namespace HoverRacer
                 _model.SetJet(j, JetLevels[j], litColor, energy);
             }
 
-            _engineThrottle = Mathf.Lerp(_engineThrottle, Input.GetActionStrength(InputSetup.Throttle), 1.0f - Mathf.Exp(-10.0f * dt));
+            _engineThrottle = Mathf.Lerp(_engineThrottle, Controls.Throttle, 1.0f - Mathf.Exp(-10.0f * dt));
             float boost = _boostTimer > 0.0f ? _boostTimer / Mathf.Max(_boostLength, 0.01f) : 0.0f;
             _energyFlame = Mathf.MoveToward(_energyFlame, Energy.Boosting ? 1.0f : 0.0f, dt / (Energy.Boosting ? 0.08f : 0.25f));
             boost = Mathf.Max(boost, _energyFlame);
@@ -989,7 +1008,7 @@ namespace HoverRacer
         /// </summary>
         private void AirControl(CraftTuning t, Vector3 up, Vector3 angularVelocity, float dt)
         {
-            float steer = Held ? 0.0f : InputSetup.GetSteer();
+            float steer = Held ? 0.0f : Controls.Steer;
             float yaw = angularVelocity.Dot(Vector3.Up);
             float targetYaw = -steer * t.TurnRate * t.JetAirControl;
             float blend = 1.0f - Mathf.Exp(-t.SteerResponse * dt);

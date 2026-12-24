@@ -139,6 +139,7 @@ namespace HoverRacer
         /// <summary>Start driving a mode from the menu: from the line, even if it is the one already loaded.</summary>
         public void StartMode(int mode)
         {
+            EndRace();
             if (mode == _mode)
             {
                 RestartRun(false);
@@ -182,6 +183,7 @@ namespace HoverRacer
         /// <summary>0 = open floor, 1 = oval, 2 = figure 8, 3 = Midnight Skyway, 4 = Riviera Keys.</summary>
         public void SetMode(int mode)
         {
+            EndRace();
             if (mode == _mode)
             {
                 return;
@@ -238,6 +240,12 @@ namespace HoverRacer
 
         public override void _PhysicsProcess(double delta)
         {
+            if (_race != null)
+            {
+                TickRace(delta);
+                return;
+            }
+
             if (_lapTimer == null)
             {
                 _audio.Race(_mode, _countdown, null, delta);
@@ -302,6 +310,13 @@ namespace HoverRacer
 
         public override void _Process(double delta)
         {
+            if (_race != null)
+            {
+                RaceKeys();
+                CheckTuningFile(delta);
+                return;
+            }
+
             if (Input.IsActionJustPressed(InputSetup.Restart))
             {
                 RestartRun();
@@ -343,7 +358,12 @@ namespace HoverRacer
                 _hud.ToggleHelp();
             }
 
-            // Hot reload: reload the tuning file whenever it changes on disk.
+            CheckTuningFile(delta);
+        }
+
+        /// <summary>Hot reload: reload the tuning file whenever it changes on disk.</summary>
+        private void CheckTuningFile(double delta)
+        {
             _tuningCheckTimer -= delta;
             if (_tuningCheckTimer <= 0.0)
             {

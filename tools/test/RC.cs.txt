@@ -1,0 +1,52 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Races on one PC: godot --headless --path . res://RC.tscn --fixed-fps 120 -- mode=1 cars=8 laps=4 player=1 secs=300 rematch=0 trial=0 swerve=0
+// Prints the places, any put-backs, how hard cars were knocked and whether two ever stayed stuck together.
+public partial class RC : Node
+{
+    readonly Dictionary<string, float> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? v : d;
+    Main _m; Race _r; double _t; int _knocks, _backs, _again; float _hardest, _highest; readonly Dictionary<string, double> _touch = new(); double _longest; string _longestWho = ""; int _changes; string _order = ""; bool _done; double _overAt = -1;
+    readonly Dictionary<Racer, Vector3> _was = new();
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = float.Parse(k[1], System.Globalization.CultureInfo.InvariantCulture); }
+        ProcessPhysicsPriority = 10;
+        _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
+        var grid = new List<Entrant>(); int n = (int)F("cars", 8);
+        for (int i = 0; i < n; i++) grid.Add(new Entrant($"P{i + 1}", F("player", 1) > 0 && i == n - 1 ? Driver.Player : Driver.Computer, i));
+        ulong t0 = Time.GetTicksMsec(); _r = _m.StartRace(new RaceSetup((int)F("mode", 1), (int)F("laps", 4), grid)); GD.Print($"set up in {Time.GetTicksMsec() - t0} ms");
+        Hook();
+    }
+    void Hook() { _r.Knocked += (a, b, v, at) => { _knocks++; _hardest = Mathf.Max(_hardest, v); }; _r.CarFinished += c => GD.Print($"FINISH {c.Name} place {c.Place} {Main.FormatTime(c.FinishTime)} best {Main.FormatTime(c.BestLap)}"); }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_done) return; _t += d;
+        if (_r.Player != null && !_r.Player.Finished && _r.Player.Craft.Controls is PlayerControls) _r.Player.Craft.Controls = new ComputerDriver(_r, _r.Player);
+        if (F("swerve", 0) > 0 && _r.Started) foreach (var c in _r.Racers) if (!c.Finished && c.Craft.Controls is not Rough) c.Craft.Controls = new Rough(new ComputerDriver(_r, c), c.Index, F("swerve", 0));
+        foreach (var c in _r.Racers)
+        {
+            var p = c.Craft.GlobalPosition; if (_was.TryGetValue(c, out var w) && _r.Started && w.DistanceTo(p) > 8) { _backs++; GD.Print($"PUT BACK {c.Name} at {_r.Clock:0.0}s lap {c.Lap} sample {c.Laps.Index}: {c.Laps.OffReason} / {c.Laps.LastEvent}"); } _was[c] = p;
+            var road = c.Laps.OnAlternateRoute ? _r.Track.Branch : _r.Track; _highest = Mathf.Max(_highest, p.Y - road.Point(c.Laps.OnAlternateRoute ? c.Laps.BranchIndex : c.Laps.Index).Y);
+        }
+        for (int i = 0; i < _r.Racers.Count; i++) for (int j = i + 1; j < _r.Racers.Count; j++)
+        {
+            var a = _r.Racers[i]; var b = _r.Racers[j]; string k = a.Name + b.Name; if (!a.Solid || !b.Solid) { _touch[k] = 0; continue; }
+            bool on = a.Craft.GlobalPosition.DistanceTo(b.Craft.GlobalPosition) < 2.6f; _touch[k] = on ? _touch.GetValueOrDefault(k) + d : 0; if (_touch[k] > _longest) { _longest = _touch[k]; _longestWho = $"{k} at {_r.Clock:0.0}s"; }
+        }
+        string order = string.Join(" ", _r.Standings.Select(c => c.Name)); if (order != _order) { _changes++; _order = order; }
+        if (_r.Started && Mathf.Abs(_r.Clock % 15) < 0.005) GD.Print($"{_r.Clock:0}s: " + string.Join("  ", _r.Standings.Select(c => $"{c.Place}.{c.Name} L{c.Lap} {c.Distance:0}m +{_r.Behind(c):0.0}")));
+        if (_r.Standings.All(c => c.Finished) || _t > F("secs", 300))
+        {
+            if (_overAt < 0) { _overAt = _t; return; } if (_t < _overAt + 1) return;
+            GD.Print($"RESULT order {_order} | place changes {_changes} knocks {_knocks} hardest {_hardest:0.0} m/s, longest overlap {_longest:0.00}s {_longestWho}, put back {_backs}, highest over road {_highest:0.0} m, over {_r.Over}");
+            if (_again++ < F("rematch", 0)) { _m.Rematch(); _overAt = -1; _t = 0; _was.Clear(); _knocks = _backs = 0; return; }
+            if (F("trial", 0) > 0) { _m.StartMode(_r.Setup.Mode); GD.Print($"back in time trial: race {_m.CurrentRace == null}, summary '{_m.PauseSummary}'"); }
+            _done = true; GameAudio.QuitGame(GetTree());
+        }
+    }
+}
+// A driver who weaves about and barges into others.
+public class Rough : CarControls
+{
+    readonly CarControls _d; readonly int _i; readonly float _s; double _t; public Rough(CarControls d, int i, float s) { _d = d; _i = i; _s = s; }
+    public override void Update(HoverCraft c, double dt) { _t += dt; _d.Update(c, dt); Throttle = _d.Throttle; Brake = _d.Brake; Steer = Mathf.Clamp(_d.Steer + _s * Mathf.Sin((float)_t * (1.1f + 0.17f * _i) + _i), -1, 1); Drift = _d.Drift; }
+}
