@@ -82,6 +82,7 @@ namespace HoverRacer
             public CoastTerrain Land;
             public readonly CoastKit Kit = new CoastKit();
             public readonly List<Plot> Plots = new List<Plot>();
+            public readonly List<Vector2> Squares = new List<Vector2>(); // kept clear of houses, round the boulders
             public readonly Random Random = new Random(23);
             public SurfaceTool Paint = CoastKit.Begin();
             public readonly List<Building> Buildings = new List<Building>(); // for the detail that goes on them
@@ -108,6 +109,11 @@ namespace HoverRacer
 
             public bool Free(Plot plot)
             {
+                foreach (Vector2 square in Squares)
+                {
+                    if (plot.DistanceTo(square) < SquareRoom) return false;
+                }
+
                 foreach (Plot other in Plots)
                 {
                     if (plot.Touches(other)) return false;
@@ -118,6 +124,11 @@ namespace HoverRacer
 
             public bool Free(Vector2 p, float room)
             {
+                foreach (Vector2 square in Squares)
+                {
+                    if (square.DistanceTo(p) < SquareRoom) return false;
+                }
+
                 foreach (Plot other in Plots)
                 {
                     if (other.DistanceTo(p) < room) return false;
@@ -149,6 +160,8 @@ namespace HoverRacer
             AddGrandHotel(town);
             AddAquarium(town);
             AddLighthouse(town);
+            AddBoulders(town);
+            AddLandmarks(town);
             AddBeach(town);
             AddWaterfront(town);
             AddVillage(town);
@@ -567,6 +580,7 @@ namespace HoverRacer
             var tops = new List<int>();
             for (int i = bridge.From + 20; i < bridge.To - 20; i++)
             {
+                if (path.Ledges.Exists(l => i > l.Lip - 60 && i < l.Land + 60)) continue; // the drawbridge has its own towers
                 bool highest = true;
                 for (int k = -45; k <= 45; k++) highest &= path.Point(i + k).Y <= path.Points[i].Y;
                 if (highest && (tops.Count == 0 || i - tops[tops.Count - 1] > 60)) tops.Add(i);
