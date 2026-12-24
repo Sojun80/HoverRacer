@@ -98,12 +98,14 @@ namespace HoverRacer
         /// <summary>Catch-up: most pace given away when far ahead of the players, and most added when far behind.</summary>
         public float Ease { get; init; }
         public float Push { get; init; }
+        /// <summary>Catch-up: metres between where racers with different form settle around a person. Higher = easier to beat.</summary>
+        public float Yield { get; init; }
 
         public static AiSkill For(AiLevel level) => level switch
         {
-            AiLevel.Easy => new AiSkill { Corner = 0.74f, Straight = 0.69f, Spread = 0.06f, Slips = 1.6f, Reaction = 0.8f, Boost = 0.0f, Ease = 0.26f, Push = 0.03f },
+            AiLevel.Easy => new AiSkill { Corner = 0.74f, Straight = 0.69f, Spread = 0.06f, Slips = 1.6f, Reaction = 0.8f, Boost = 0.0f, Ease = 0.26f, Push = 0.03f, Yield = 110.0f },
             AiLevel.Hard => new AiSkill { Corner = 1.0f, Straight = 1.2f, Spread = 0.015f, Slips = 0.35f, Reaction = 0.2f, Boost = 1.0f, Ease = 0.03f, Push = 0.02f },
-            _ => new AiSkill { Corner = 0.90f, Straight = 0.93f, Spread = 0.03f, Slips = 0.8f, Reaction = 0.45f, Boost = 0.5f, Ease = 0.12f, Push = 0.05f },
+            _ => new AiSkill { Corner = 0.90f, Straight = 0.93f, Spread = 0.03f, Slips = 0.8f, Reaction = 0.45f, Boost = 0.5f, Ease = 0.12f, Push = 0.05f, Yield = 60.0f },
         };
     }
 }

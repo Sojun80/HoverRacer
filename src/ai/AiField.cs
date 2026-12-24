@@ -98,7 +98,8 @@ namespace HoverRacer
                 return 0.0f;
             }
 
-            float ahead = racer.Distance - (who.Form > 0.0f ? _first : _last);
+            // The quickest settle a little way in front of their person and the slowest behind.
+            float ahead = racer.Distance - (who.Form > 0.0f ? _first : _last) + skill.Yield * (0.5f - who.Form);
             return skill.Push * Mathf.SmoothStep(CatchUpFrom, CatchUpFull, -ahead)
                 - skill.Ease * (Mathf.SmoothStep(CatchUpFrom, CatchUpFull, ahead) + 1.2f * Mathf.SmoothStep(OutOfSight, 3.0f * OutOfSight, ahead));
         }
