@@ -1,7 +1,7 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 5 merged.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 6 merged.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
@@ -9,7 +9,6 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | --- | --- | --- |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 | Riviera Keys: a beach drop, a bridge gap, more linked slides | none yet | Sojun's pick of what to build first |
-| Build 5: energy from speed, boost pads, quicker first slide boost (all merged) | main | GitHub to match, then the release |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.
@@ -18,7 +17,8 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Redbark Hollow, the forest map, track 6: built and tested. `TrackDefinitions.RedbarkHollow.cs`, `src/track/forest/`. No sound of its own yet, it uses the practice music | `cc/forest-map` | Sojun to drive it and say yes, then the cloud side merges it into a numbered build |
+
+Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet.
 
 ## Free, and a good fit for Claude Code on a Windows PC
 
