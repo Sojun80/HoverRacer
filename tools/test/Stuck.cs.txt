@@ -1,0 +1,93 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq;
+// Drops many cars on a stretch of road crooked, slow and off line, all at once (cars don't touch each other), and lets each
+// one simply hold the throttle and steer for the road ahead. Lists where any gets held up: less than 6 m of progress in 3 s.
+// put=1 adds the game's own put-backs and counts a car as held only if it still isn't 50 m further on after 14 s; it prints the slowest.
+// speeds=100,150 sides=-0.6,0 yaws=0 pick the starts. godot --headless --path . res://Stuck.tscn --fixed-fps 120 -- mode=5 road=m from=980 to=1090 step=3 out=8 car=car_1 part=0/3
+public partial class Stuck : Node3D
+{
+    class Aim : CarControls
+    {
+        public TrackPath Road; public TrackPath Main; public int I; public float Steering = 3.0f;
+        public override void Update(HoverCraft c, double d)
+        {
+            Vector3 pos = c.GlobalPosition; Find(pos); int k = I + 7; TrackPath r = Road;
+            if (r != Main && k >= r.Count - 1) { k = Main.Wrap(Main.BranchTo + k - r.Count + 1); r = Main; }
+            Vector3 to = r.Points[r.Wrap(k)] - pos, nose = -c.GlobalTransform.Basis.Z; to.Y = nose.Y = 0;
+            Steer = Mathf.Clamp(-nose.SignedAngleTo(to, Vector3.Up) * Steering, -1, 1); Throttle = 1; Brake = 0; Drift = Boost = false;
+        }
+        void Find(Vector3 pos)
+        {
+            float best = 1e9f; int at = I; for (int k = -6; k <= 14; k++) { int j = Road.Wrap(I + k); if (Road != Main && (I + k < 0 || I + k >= Road.Count)) continue; float d = Road.Points[j].DistanceSquaredTo(pos); if (d < best) { best = d; at = j; } }
+            I = at; if (Road != Main && I >= Road.Count - 2) { Road = Main; I = Main.BranchTo; }
+        }
+    }
+    class Run { public HoverCraft C; public Aim A; public string How; public LapTimer Laps; public int From, Backs; public Vector3 V, Mark; public double Since; public bool Done; }
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    TrackPath _p; readonly Queue<(TrackPath r, int i, float side, float yaw, float v)> _todo = new(); readonly List<Run> _runs = new(); double _t; int _all, _held; readonly List<string> _log = new(); CraftTuning _tune; readonly SortedDictionary<string, int> _where = new();
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        InputSetup.EnsureActions(); int mode = (int)F("mode", 5);
+        _p = mode == 3 ? TrackDefinitions.MidnightSkyway() : mode == 4 ? TrackDefinitions.RivieraKeys() : TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
+        CarProfile car = Array.Find(CarProfile.All, q => q.Id == S("car", CarProfile.All[1].Id)); _tune = new CraftTuning(); _tune.Load("res://tuning/craft.cfg", out _, car.Id); _car = car;
+        TrackPath r = S("road", "m") == "a" ? _p.Branch : _p; var part = S("part", "0/1").Split('/').Select(int.Parse).ToArray(); int n = 0; float outBy = F("out", 6);
+        for (int i = (int)F("from", 0); i <= (int)F("to", r.Count - 1); i += (int)F("step", 4))
+            foreach (float s in L("sides", "-1,-0.6,0,0.6,1")) foreach (float yaw in L("yaws", "-75,-30,0,30,75")) foreach (float v in L("speeds", "5,50,130"))
+            {
+                if (r.Gap[r.Wrap(i)]) continue; if (n++ % part[1] != part[0]) continue;
+                float side = Mathf.Abs(s) < 1 ? s * r.HalfWidth(i) : s * (r.HalfWidth(i) + outBy); bool run = r.HasTube(i); if (run) side = s * (r.Tubes[r.Wrap(i)].Floor + 5);
+                if (!run && Mathf.Abs(s) == 1 && (s < 0 ? r.LeftWalls[r.Wrap(i)] : r.RightWalls[r.Wrap(i)]) != 0) side = s * (r.HalfWidth(i) - 1.6f);
+                _todo.Enqueue((r, r.Wrap(i), side, yaw, v));
+            }
+    }
+    CarProfile _car; readonly List<(double t, string s)> _slow = new();
+    float[] L(string k, string d) => S(k, d).Split(',').Select(q => float.Parse(q, CultureInfo.InvariantCulture)).ToArray();
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d;
+        if (_t < 0.1) return;
+        while (_runs.Count < 160 && _todo.Count > 0)
+        {
+            var q = _todo.Dequeue(); var c = new HoverCraft(); Vector3 up = q.r.Ups[q.i]; var b = new Basis(q.r.Rights[q.i], up, -q.r.Tangents[q.i]).Orthonormalized().Rotated(up, -Mathf.DegToRad(q.yaw));
+            Vector3 at = q.r.Points[q.i] + q.r.Rights[q.i] * q.side + up * 1.4f;
+            if (q.r.HasTube(q.i)) { up = q.r.TubeUp(q.i, q.side); Vector3 f = q.r.Tangents[q.i]; b = new Basis(f.Cross(up), up, -f).Orthonormalized().Rotated(up, -Mathf.DegToRad(q.yaw)); at = q.r.TubePoint(q.i, q.side, 1.3f); }
+            else { var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 4, at + Vector3.Down * 12, 1)); if (hit.Count > 0) at.Y = ((Vector3)hit["position"]).Y + 1.4f; }
+            AddChild(c); c.SetCar(_car, _tune); c.GlobalTransform = new Transform3D(b, at); c.LinearVelocity = -b.Z * (q.v / 3.6f);
+            var a = new Aim { Road = q.r, Main = _p, I = q.i }; c.Controls = a; _all++;
+            int main = q.r == _p ? q.i : _p.BranchToMain(q.i); LapTimer laps = null; if (A.ContainsKey("put")) { laps = new LapTimer(_p); laps.Restart(main); laps.StartClock(); int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= main) cp++; foreach (var (f, v) in new (string, object)[] { ("_nextCheckpoint", cp % _p.Checkpoints.Length), ("_lastCheckpoint", cp - 1), ("_safeIndex", q.r == _p ? q.i : q.i), ("_safeOnBranch", q.r != _p), ("_onBranch", q.r != _p), ("_branchIndex", q.i) }) typeof(LapTimer).GetField(f, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(laps, v); }
+            _runs.Add(new Run { Laps = laps, From = main, C = c, A = a, How = $"{(q.r == _p ? "m" : "a")}{q.i} side {q.side:0} yaw {q.yaw:0} at {q.v:0} km/h", Mark = at, Since = _t });
+        }
+        for (int k = _runs.Count - 1; k >= 0; k--)
+        {
+            var r = _runs[k]; Vector3 pos = r.C.GlobalPosition;
+            if (r.Laps != null)
+            {
+                Transform3D? back = r.Laps.Update(r.C, d); double old = _t - r.Since;
+                if (back.HasValue) { r.C.RequestTeleport(back.Value); r.Backs++; r.How += $" | {old:0.0}s {r.Laps.LastEvent} ({r.Laps.OffReason}) to m{r.Laps.Index}"; r.A.Road = r.Laps.OnAlternateRoute ? _p.Branch : _p; r.A.I = r.Laps.OnAlternateRoute ? r.Laps.BranchIndex : r.Laps.Index; continue; }
+                int on = _p.Wrap(r.Laps.Index - r.From); bool past = on >= F("past", 25) && on < _p.Count / 2;
+                if (past || old > F("wait", 14)) { _slow.Add((old, $"{old:0.0}s, {r.Backs} put-backs <- {r.How}")); if (!past) { _held++; _log.Add($"NEVER GOT ON at m{r.Laps.Index} {r.C.SpeedKmh:0} km/h <- {r.How}"); } Drop(r, k); }
+                continue;
+            }
+
+             bool fell = pos.Y < _p.Points[_p.Wrap(0)].Y - 60 || pos.Y < r.A.Road.Points[r.A.I].Y - 12;
+            r.V = pos; float moved = pos.DistanceTo(r.Mark); double age = _t - r.Since;
+            if (moved > 45 || fell) { Drop(r, k); continue; }
+            if (age > 0.02 && age > F("wait", 6))
+            {
+                _held++; string at = $"{(r.A.Road == _p ? "m" : "a")}{r.A.I}"; Vector3 off = pos - r.A.Road.Points[r.A.I]; string near = "";
+                for (int s = 0; s < r.C.GetSlideHits().Count; s++) near += r.C.GetSlideHits()[s] + " ";
+                _log.Add($"HELD at {at} side {off.Dot(r.A.Road.Rights[r.A.I]):0.0}, {r.C.SpeedKmh:0} km/h, rays {r.C.GroundedRays}, moved {moved:0} m, tilt {Mathf.RadToDeg(r.C.GlobalBasis.Y.AngleTo(Vector3.Up)):0}, touching [{near.Trim()}]  <- {r.How}"); string key = at[0] + (r.A.I / 5 * 5).ToString("0000"); _where[key] = _where.GetValueOrDefault(key) + 1; Drop(r, k);
+            }
+        }
+        if (_runs.Count == 0 && _todo.Count == 0) { GD.Print($"STUCK {_all} starts, {_held} held up; near {string.Join(" ", _where.Select(w => $"{w.Key}:{w.Value}"))}"); foreach (var l in _log.Take((int)F("show", 25))) GD.Print("  " + l); foreach (var l in _slow.OrderByDescending(q => q.t).Take(_slow.Count == 0 ? 0 : (int)F("show", 12))) GD.Print("  " + l.s); GetTree().Quit(); }
+    }
+    void Drop(Run r, int k) { r.C.QueueFree(); _runs.RemoveAt(k); }
+}
+static class Touch
+{
+    public static List<string> GetSlideHits(this HoverCraft c)
+    {
+        var l = new List<string>(); var q = new PhysicsShapeQueryParameters3D { Shape = new BoxShape3D { Size = new Vector3(2.6f, 1.2f, 4.6f) }, Transform = c.GlobalTransform, CollisionMask = 2 };
+        foreach (var h in c.GetWorld3D().DirectSpaceState.IntersectShape(q, 6)) l.Add(((Node)h["collider"]).Name + "/" + ((Node)h["collider"]).GetParent().Name); return l;
+    }
+}

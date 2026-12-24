@@ -178,10 +178,31 @@ namespace HoverRacer
                 return;
             }
 
+            if (_alternate != null && _i > _line.ForkAt && _i < _line.JoinAt && !On(_line, _i, pos))
+            {
+                // Knocked across at the fork: drive the road the car is on, or it aims at the other one through the wall.
+                RacingLine other = _line == _main ? _alternate : _main;
+                int k = other.Find(pos);
+                if (On(other, k, pos))
+                {
+                    _line = other;
+                    _i = k;
+                    _drift = false;
+                    _shift = _wantShift = (pos - other.Centre[k]).Dot(other.Right[k]) - other.Offset[k];
+                }
+            }
+
             if (before > _line.Count * 3 / 4 && _i < _line.Count / 4)
             {
                 ChooseRoute(); // a new lap; both routes count samples the same way until they part
             }
+        }
+
+        private static bool On(RacingLine line, int i, Vector3 pos)
+        {
+            Vector3 off = pos - line.Centre[i];
+            float across = off.Dot(line.Right[i]);
+            return line.Run[i] || (across > line.Left[i] - RacingLine.EdgeRoom && across < line.RightEdge[i] + RacingLine.EdgeRoom && Mathf.Abs(off.Dot(line.Up[i])) < 5.0f);
         }
 
         /// <summary>Just placed on the road (the grid, or put back after leaving it).</summary>
