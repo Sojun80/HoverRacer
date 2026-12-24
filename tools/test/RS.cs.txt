@@ -14,6 +14,7 @@ public partial class RS : Node
         for (int i = 0; i < n; i++) grid.Add(new Entrant(i == at ? "You" : names[i], i == at ? Driver.Player : Driver.Computer, i, i == at ? S("me", "car_1") : CarProfile.All[(i + 1) % 3].Id));
         _r = _m.StartRace(new RaceSetup((int)F("mode", 5), (int)F("laps", 4), grid) { Level = (AiLevel)(int)F("level", 1) });
         _r.Player.Craft.Controls = new Me(new ComputerDriver(_r, _r.Player), this);
+        if (A.ContainsKey("norivals")) _ga.SetRivals(null);
         if (A.ContainsKey("rec")) foreach (var b in new[] { "Music", "Car", "Rivals", "Master" }) { var e = new AudioEffectRecord(); int i = AudioServer.GetBusIndex(b); AudioServer.AddBusEffect(i, e); e.SetRecordingActive(true); _rec[b] = e; }
     }
     public float Off; int Ix => _r.Player.Laps.OnAlternateRoute ? -1 : _r.Player.Laps.Index;
