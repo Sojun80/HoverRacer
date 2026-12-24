@@ -1,0 +1,5 @@
+# Same line endings on every machine, so the shell scripts also run from a Windows clone.
+* text=auto eol=lf
+*.wav binary
+*.ogg binary
+*.png binary

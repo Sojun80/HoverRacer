@@ -1,7 +1,7 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
 // Network races between copies of the game. One per process, in real time:
-//   godot --headless --path . res://NR.tscn -- role=host name=DAD players=2 mode=1 laps=2 computers=2 races=2 end=quit
-//   godot --headless --path . res://NR.tscn -- role=find name=SON            (or role=join at=127.0.0.1:24800)
+//   godot --headless --path . res://NR.tscn -- role=host name=ONE players=2 mode=1 laps=2 computers=2 races=2 end=quit
+//   godot --headless --path . res://NR.tscn -- role=find name=TWO            (or role=join at=127.0.0.1:24800)
 // quitat=SECONDS into a race leaves then; killat=SECONDS drops dead with no goodbye; freeze=SECONDS stops answering for 3 s.
 public partial class NR : Node
 {

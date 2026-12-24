@@ -1,32 +1,48 @@
-# Hover Racer, step 1: hover box driving lab
+# Hover Racer
 
-A box that floats on four spring rays over a big checkered floor. You drive it
-with throttle, brake and steering, a camera follows it, and every handling
-number lives in `tuning/craft.cfg`, which reloads while the game runs.
+A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Five tracks (Oval, Figure 8,
+Riviera Keys, Midnight Skyway and Icefall Pass), three cars, time trials with ghosts, races against AI
+drivers, and network races for up to eight PCs.
 
-## One-time setup on Windows (about 15 minutes)
+Working on it with Claude Code? It reads [CLAUDE.md](CLAUDE.md) by itself. How the work is shared is in
+[tools/WORKFLOW.md](tools/WORKFLOW.md), and what's open is in [OPEN-WORK.md](OPEN-WORK.md).
 
-1. **Install the .NET 10 SDK.** Godot 4.8 needs .NET 10 for C#.
+## One-time setup on Windows
+
+1. **Install Git for Windows** from https://git-scm.com/download/win. It brings Git Bash, which
+   `tools/build.sh` needs.
+2. **Install the .NET 10 SDK.** Godot 4.8 needs .NET 10 for C#.
    Go to https://dotnet.microsoft.com/download, pick .NET 10.0, and run the
    "SDK x64" Windows installer. To check it worked, open a new Command Prompt
    and type `dotnet --version`. It should print a number starting with 10.
-2. **Download Godot 4.8, the .NET version.** On
+3. **Download Godot 4.8, the .NET version.** On
    https://godotengine.org/download/windows choose **Godot Engine - .NET**
    (x86_64). The Steam, itch.io and Epic versions have no C# support, so don't
    use those.
-3. **Unzip Godot** somewhere simple, like `C:\Godot\`. Keep the `GodotSharp`
+4. **Unzip Godot** into `C:\Godot\`, where `tools/build.sh` looks for it. Keep the `GodotSharp`
    folder next to the `.exe`. There's no installer; you just run
    `Godot_v4.8-stable_mono_win64.exe`.
-4. **Unzip this project** somewhere like `Documents\GodotProjects\HoverRacer`.
-5. In Godot's Project Manager, click **Import**, pick the `project.godot` file
-   in that folder, then **Import & Edit**.
-6. Click the **Build** button (hammer icon, top right). The first build takes
+5. **Get the project:** `git clone https://github.com/Sojun80/HoverRacer.git`
+6. In Godot's Project Manager, click **Import**, pick the `project.godot` file
+   in that folder, then **Import & Edit**. The first time takes a while, because Godot
+   prepares the sounds.
+7. Click the **Build** button (hammer icon, top right). The first build takes
    a minute because it downloads Godot's C# packages.
-7. Press **F5** (or the Play arrow, top right) to drive.
+8. Press **F5** (or the Play arrow, top right) to drive.
 
-A code editor isn't needed for this step. Later, VS Code with the C# Dev Kit,
-JetBrains Rider, or Visual Studio 2026 all work (Visual Studio 2022 stops at
-.NET 9, so it can't build Godot 4.8 C# projects).
+Any code editor works: VS Code with the C# Dev Kit, JetBrains Rider, or Visual Studio 2026
+(Visual Studio 2022 stops at .NET 9, so it can't build Godot 4.8 C# projects).
+
+## Build from the command line
+
+In Git Bash, from the project folder:
+
+    tools/build.sh --check-only     compile, start the game once with no window, and look for errors
+    tools/build.sh                  the same, then the Windows zip in dist/
+
+The zip also needs Godot's export templates, once: in the editor, **Editor > Manage Export Templates >
+Download and Install**. If Godot is somewhere else, say where first:
+`export GODOT="/d/Tools/Godot/Godot_v4.8-stable_mono_win64_console.exe"` (the `_console` one).
 
 ## Main menu
 
@@ -121,6 +137,8 @@ backward over the start line or a checkpoint never counts. Not in the test space
 | Brake, then reverse | S or Down | Left trigger |
 | Steer | A D or Left Right | Left stick |
 | Drift (hold while steering) | Space or Shift | LB or RB |
+| Energy boost (hold) | Ctrl or Enter | A |
+| Mark this spot (saves a small zip for a bug report) | F9 | Right stick press |
 | Top speed up / down 10 km/h | = / - | D-pad up / down |
 | Top speed back to craft.cfg | 0 | D-pad left |
 | Restart (on a track: back to the start line) | R | Back / View |
@@ -250,7 +268,8 @@ leaves you slow.
 - **Minimap (middle of the left edge):** the track with your car as an
   arrow and the start line in red. Not shown on the open floor.
   `[hud]` map_opacity.
-- **Energy bar:** under the minimap. Nothing uses energy yet.
+- **Energy bar:** under the minimap. Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills
+  by itself and slides fill it faster; the numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
   graphics card took to draw the last frame) beside it. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).

@@ -1,23 +1,26 @@
-# Working on HoverRacer with git
+# Working on Hover Racer together
 
-The game lives in one git repository, kept in the shared folder:
-`/mnt/project-files/racing-game/HoverRacer.git` (a bare repository; nothing to edit in there).
-The shared folder syncs slowly, so always work in a clone on local disk and push.
+Two sides work on this game: **Claude Code** on Sojun's PC, and the **cloud side** (the Claude sessions
+in Sojun's chat). `main` on https://github.com/Sojun80/HoverRacer is the one true version for both.
 
-## Start
+## The rules
 
-    git config --global --add safe.directory /mnt/project-files/racing-game/HoverRacer.git
-    git clone /mnt/project-files/racing-game/HoverRacer.git /tmp/hr-<your-topic>
-    cd /tmp/hr-<your-topic>
-    git switch -c <your-topic>          # e.g. riviera-jumps, engine-tweak
+1. **Look first.** `git pull`, then read [OPEN-WORK.md](../OPEN-WORK.md). Leave alone what the other side
+   has. Put your name on what you take, and push that right away on your branch.
+2. **One branch per topic**, from the latest main: `cc/<topic>` for Claude Code, `cloud/<topic>` for the
+   cloud side. Never commit straight to main, never force push, and don't push to the other side's branches.
+3. **Small pull requests.** One topic each, so it can be tried in a minute. Say what changed, how you
+   checked it and what Sojun should try. Update OPEN-WORK.md in the same pull request.
+4. **Who merges:** Claude Code's pull requests are merged by Sojun, or by Claude Code when Sojun says so.
+   The cloud side merges its own branches, in one session (its release session), after Sojun has seen them.
+   Before merging, bring your branch up to date with main and run `tools/build.sh --check-only`.
+5. **Only the cloud side numbers builds** (`tools/build.sh --release`), so two different
+   zips never share a number. Claude Code makes its own zips with plain `tools/build.sh`; those show
+   as `4+dev-abc1234`. If Sojun wants a numbered build made on the PC, that's fine, one side at a time.
 
-Commit as you go. When it's ready, rebase on the latest main and push the branch:
-
-    git fetch origin && git rebase origin/main
-    git push origin <your-topic>
-
-Then hand over the **branch name** (not a patch) to the beta thread, with a few lines on what
-changed and what you checked. The beta thread merges it into main and releases the build.
+Some files are in nearly every change: `src/vehicle/HoverCraft.cs`, `src/Main.cs`,
+`src/audio/GameAudio.cs`, `tuning/craft.cfg` and `README.md`. Keep edits there small, and put new things in
+new files (C# `partial` classes make that easy, as in `HoverCraft.Ice.cs`).
 
 ## Build and check
 
@@ -25,11 +28,44 @@ changed and what you checked. The beta thread merges it into main and releases t
     tools/build.sh --check-only     compile and quick start check only
     tools/build.sh --laps "4"       add robot laps, only on maps whose geometry you changed
                                     (1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys, 5 Icefall Pass)
+    tools/build.sh --check-only --test "RC mode=1 cars=8 laps=1 secs=60"
+                                    add one scene from tools/test/ with its settings
 
-Only the beta thread runs `tools/build.sh --release`: it takes the next build number, tags
-`build-N`, pushes, and copies both zips to the shared folder, and keeps the Windows zip as `builds/HoverRacer-build-N.zip`. The number shows small in the
-game's bottom left, so a screenshot tells us which build it is. To go back to any build:
-`git checkout build-N`.
+These robot map numbers are the game's own (`Main.SetMode`). In the menu, Riviera Keys is 3 and Midnight
+Skyway is 4. On Windows, run it in Git Bash. If it can't find Godot, set `GODOT` (see README.md).
+
+`--test "X args"` runs `X.tscn` as fast as the PC can. The scratch copy stays in `/tmp/hrbuild/check`, for
+scenes that need real time, like the network races (NR). The scenes are listed under Test tools.
+
+The build number shows small in the game's bottom left, so a screenshot tells us which build it is.
+`tools/release/BUILDS.txt` lists every build with its commit, so `git checkout <commit>` goes back to it.
+
+## Cloud side only
+
+The cloud sessions also share a bare repository, `$SHARED/HoverRacer.git` (`SHARED` is at the top of
+`tools/build.sh`). Its `main` must always match GitHub's. Work in a clone on local disk, never in the
+shared folder itself, which syncs slowly.
+
+    git config --global --add safe.directory <shared folder>/HoverRacer.git
+    git clone <shared folder>/HoverRacer.git /tmp/hr-<topic> && cd /tmp/hr-<topic>
+    git remote add github https://github.com/Sojun80/HoverRacer.git
+    git fetch github && git switch -c cloud/<topic> github/main
+
+Push the branch to `origin` and hand its name to the release session, with a few lines on what changed and
+what you checked. The release session does this for every merge:
+
+    git switch main && git pull origin main && git pull github main     # Claude Code's work first
+    git merge --no-ff origin/cloud/<topic>
+    tools/build.sh --check-only
+    git push origin main
+
+The release session can read GitHub but not push to it. It reports the merged commit, and the session that can
+push sends it on with `git fetch origin && git push github origin/main:main`: a plain fast-forward, never forced.
+If GitHub's `main` has moved in the meantime, that session stops, and the release session merges it first.
+
+`tools/build.sh --release` stops if either `main` has work this clone lacks. It then takes the next number,
+adds it to `BUILDS.txt`, tags it, pushes (GitHub is sent on as above), and copies the zips to the shared folder (`builds/HoverRacer-build-N.zip`).
+The shared folder's `HoverRacer/` is a plain copy refreshed at each release, for reading only.
 
 ## Test tools
 
@@ -66,8 +102,6 @@ which prints the moment, any sudden speed loss and its contacts, and draws a map
 - Small fixes go out in their own build; they don't wait for bigger work.
 - Lap a map only when its geometry changed, and only that map.
 - Keep build output and zips out of git (`.gitignore` does this).
-- `racing-game/HoverRacer/` in the shared folder is a plain copy refreshed at each release,
-  for reading only. Don't make patches against it any more.
 
 ## Races: cars, drivers and controls
 
