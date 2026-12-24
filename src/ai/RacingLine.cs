@@ -132,7 +132,7 @@ namespace HoverRacer
                 int length = 0;
                 while (road[Wrap(j + length)].path.Gap[road[Wrap(j + length)].i] && length < 100) length++;
                 for (int k = -45; k < length + 25; k++) Steady[Wrap(j + k)] = true;
-                for (int k = -70; k <= 0; k++) NeedSpeed[Wrap(j + k)] = (clear + 25.0f) / 3.6f;
+                for (int k = -70; k <= 0; k++) NeedSpeed[Wrap(j + k)] = (clear + 38.0f) / 3.6f;
             }
         }
 
