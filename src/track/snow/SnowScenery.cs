@@ -71,6 +71,7 @@ namespace HoverRacer
             AddCrevasseEdges(snow, path, land);
             if (path.Branch != null) AddCave(snow, path, land, solid, lit);
             AddSigns(snow, path, solid, lit);
+            CoastKit.Show(snow, "Boards", _boards, lit);
             CoastKit.Show(snow, "Structures", solid, painted, true);
             snow.AddChild(new Snowfall { Name = "Snowfall" });
         }
@@ -449,8 +450,11 @@ namespace HoverRacer
 
         // ---- Signs ------------------------------------------------------------
 
+        private static SurfaceTool _boards; // lit from inside, so they read in the shade too
+
         private static void AddSigns(Node3D snow, TrackPath path, SurfaceTool paint, Material lit)
         {
+            _boards = CoastKit.Begin();
             AddGantry(snow, path, 3, 9.0f, EdgeColor, path.Name.ToUpperInvariant(), paint);
             foreach (int turnIn in path.BrakeBoards)
             {
@@ -518,7 +522,7 @@ namespace HoverRacer
         {
             Transform3D t = path.SpawnTransform(i, 0.0f);
             float middle = (from + to) * 0.5f, size = Mathf.Min(1.75f, (to - from) * 1.25f / text.Length);
-            AddBox(paint, t * CoastKit.Box(new Vector3(middle, height + 1.4f, 0.0f), new Vector3(to - from, 2.8f, 0.5f)), color);
+            AddBox(_boards, t * CoastKit.Box(new Vector3(middle, height + 1.4f, 0.0f), new Vector3(to - from, 2.8f, 0.5f)), color);
             AddBox(paint, t * CoastKit.Box(new Vector3(middle, height + 3.0f, 0.0f), new Vector3(to - from + 0.4f, 0.45f, 1.0f)), White); // snow on top
             snow.AddChild(new Label3D
             {

@@ -8,7 +8,8 @@ namespace HoverRacer
     {
         /// <summary>
         /// Ice meshes carry, on top of a normal: metres across and metres along (UV), how
-        /// much light comes through from behind and how far the surface leans (UV2).
+        /// much light comes through from behind and how high up a wall it is (UV2). White ones
+        /// (the runs) also get course markings.
         /// </summary>
         internal static SurfaceTool BeginIce()
         {
@@ -17,10 +18,10 @@ namespace HoverRacer
             return st;
         }
 
-        private static void IceCorner(SurfaceTool st, Vector3 p, Vector3 normal, float across, float along, float light, float lean)
+        private static void IceCorner(SurfaceTool st, Vector3 p, Vector3 normal, float across, float along, float light, float lean, bool marked = false)
         {
             st.SetNormal(normal);
-            st.SetColor(Colors.Black);
+            st.SetColor(marked ? Colors.White : Colors.Black);
             st.SetUV(new Vector2(across, along));
             st.SetUV2(new Vector2(light, lean));
             st.AddVertex(p);
@@ -50,7 +51,7 @@ namespace HoverRacer
                     {
                         // UV2.y: how high up the wall, 0 on the floor to 1 at the very top.
                         float reach = slice.Reach(across < 0 ? -1 : 1), up = Mathf.Max(Mathf.Abs(across) - slice.Floor, 0.0f) / Mathf.Max(reach - slice.Floor, 0.01f);
-                        IceCorner(ice, path.TubePoint(s, across), path.TubeUp(s, across), across, at, 0.35f, up);
+                        IceCorner(ice, path.TubePoint(s, across), path.TubeUp(s, across), across, at, 0.35f, up, true);
                     }
 
                     Corner(i, a, a0, along); Corner(i, a, a1, along); Corner(j, b, b1, along + TrackPath.Step);

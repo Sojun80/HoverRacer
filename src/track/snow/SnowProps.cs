@@ -458,9 +458,10 @@ namespace HoverRacer
                 // Ribs of different sizes, fuller toward the foot, stepping out over two ledges.
                 float rib = Mathf.Abs(Mathf.Sin(x * 0.61f + Mathf.Sin(x * 0.23f) * 2.0f)) * 2.6f + Mathf.Abs(Mathf.Sin(x * 1.37f + 0.7f)) * 1.5f;
                 float ledge = (f < 0.34f ? 6.0f : (f < 0.68f ? 3.0f : 0.0f)) + 7.0f * (1.0f - f) * (1.0f - f);
-                float edge = Mathf.Clamp(Mathf.Min(u, 1.0f - u) * 9.0f, 0.0f, 1.0f);
-                float top = h * (0.80f + 0.20f * edge) + 1.5f * Mathf.Sin(x * 0.4f);
-                return foot + across * ((u - 0.5f) * w) + facing * ((rib * (1.15f - 0.5f * f) + ledge) * edge - 7.0f) + Vector3.Up * (f * top - 2.0f);
+                float edge = Mathf.Clamp(Mathf.Min(u, 1.0f - u) * 5.0f, 0.0f, 1.0f);
+                float top = h * (0.42f + 0.60f * Mathf.Sqrt(edge)) + 3.0f * Mathf.Sin(x * 0.4f) + 2.0f * Mathf.Sin(x * 1.1f);
+                u = Mathf.Lerp(u, 0.5f, 0.16f * f); // narrower at the top
+                return foot + across * ((u - 0.5f) * w) + facing * ((rib * (1.15f - 0.5f * f) + ledge) * edge - 2.0f) + Vector3.Up * (f * top - 2.0f);
             }
 
             SurfaceTool st = SnowScenery.BeginIce();

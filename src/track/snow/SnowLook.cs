@@ -164,10 +164,11 @@ void fragment() {
         if (inside) c *= vec3(0.62, 0.78, 0.92); // deeper blue under the glacier
         float wx = fwidth(UV.x), wy = fwidth(UV.y);
         light = mix(0.10, 0.62, UV2.x);
+        if (COLOR.r < 0.5 && !inside) c = mix(c * 0.85, vec3(0.80, 0.87, 0.93), smoothstep(0.50, 0.85, up.y + (w.r - 0.5) * 0.9)); // snow on every ledge
         // Skate marks along the run, a pale band every 8 m to read speed by, and course lines under the ice.
         c *= 1.0 + 0.22 * (texture(wear, vec2(UV.x / 5.0, UV.y / 90.0)).a - 0.5);
-        c = mix(c, vec3(0.62, 0.84, 0.90), 0.30 * bars(UV.y, wy, 8.0, 1.2) * step(0.0, UV2.x));
-        float wall = step(0.02, UV2.y) * step(UV2.y, 0.99);
+        c = mix(c, vec3(0.62, 0.84, 0.90), 0.30 * bars(UV.y, wy, 8.0, 1.2) * COLOR.r);
+        float wall = step(0.02, UV2.y) * COLOR.r;
         c = mix(c, vec3(0.85, 0.10, 0.09), 0.85 * band(abs(UV.x), wx, 9.2, 9.6) * wall);
         c = mix(c, vec3(0.05, 0.12, 0.45), 0.85 * band(abs(UV.x), wx, 13.6, 14.0) * wall);
         // Snow packed into the top of the wall.
