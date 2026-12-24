@@ -1,0 +1,44 @@
+HOVER RACER: RACING ON TWO PCs
+
+Both PCs need the same build. The number is in the bottom left of
+every screen. The easiest way: unzip the same HoverRacer-Windows.zip on
+both PCs.
+
+Both PCs need to be on the same home network: plugged into the same
+router, or on the same Wi-Fi. A guest Wi-Fi or a VPN can keep them apart.
+
+HOST (one PC)
+1. Start HoverRacer and pick NETWORK RACE, then HOST A RACE.
+2. The first time, Windows asks whether HoverRacer may use the network.
+   Tick "Private networks" and press Allow access.
+3. Pick the track, laps, how many AI racers and how good they are.
+   Wait for the other player to show up in the list, then START RACE.
+
+JOIN (the other PC)
+1. Start HoverRacer and pick NETWORK RACE, then JOIN A RACE.
+   If Windows asks about the network here too, press Allow access.
+2. The host's race shows up in the list by itself. Pick it.
+3. If it doesn't show up after a few seconds, type the address that the
+   host's screen shows (like 192.168.1.20:24800) and press CONNECT.
+4. Pick your car and colour while the host sets up the race.
+
+AFTER THE RACE
+The host can pick RACE AGAIN for a rematch, or go back to change the
+track. The winner starts at the back next time. Races never change your
+time trial records or ghosts.
+
+LEAVING
+Esc or Start opens a menu; in a network race everyone else keeps
+driving. LEAVE RACE takes you out. If a PC crashes or loses the network,
+the others see "Lost the connection" after a few seconds and the race
+goes on without it.
+
+IF IT DOESN'T CONNECT
+- Check the build numbers match.
+- If Allow wasn't pressed: Windows Security > Firewall & network
+  protection > Allow an app through firewall > Change settings, then
+  tick HoverRacer for Private (add it with "Allow another app" if it
+  isn't in the list).
+- If Windows calls your home network "Public", set it to Private:
+  Settings > Network & internet > your Wi-Fi or Ethernet > Private network.
+- The game uses UDP ports 24800 (the race) and 24801 (finding races).

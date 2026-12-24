@@ -409,7 +409,7 @@ namespace HoverRacer
             }
 
             // Start lights: a beep for each red, then GO.
-            if (countdown.Counting && (countdown.Lit != _lit || !_counting))
+            if (countdown.Counting && countdown.Lit > 0 && (countdown.Lit != _lit || !_counting))
             {
                 Play("count", _raceLevel);
             }
@@ -438,6 +438,14 @@ namespace HoverRacer
                 Play("wrong_way", _raceLevel);
                 _wrongWayTimer = 0.9f;
             }
+        }
+
+        /// <summary>Another car knocked into this one, at this speed in m/s.</summary>
+        public void Knock(float speed)
+        {
+            if (_quitting || !Driving) return;
+            float hard = Mathf.Clamp((speed - 1.0f) / 14.0f, 0.0f, 1.0f);
+            Play(speed > 6.0f ? $"wall_hard_{_random.RandiRange(1, 3)}" : $"wall_soft_{_random.RandiRange(1, 2)}", (0.45f + 0.55f * hard) * _hitLevel, 1.25f - 0.15f * hard, 0.05f, 0.12f);
         }
 
         /// <summary>The craft was put back on the road.</summary>

@@ -23,6 +23,7 @@ namespace HoverRacer
         public bool ComingToLine => _nextCheckpoint == 0;
 
         private int _index;
+        private float _past;              // metres past the nearest sample
         // Off-road tracks: the last piece of road the craft was properly on, to put it back near.
         private int _safeIndex;
         private bool _safeOnBranch;
@@ -100,7 +101,8 @@ namespace HoverRacer
                     done = done - leg < n - done ? leg : done - n; // past it without driving through, or backing up
                 }
 
-                return ((Lap - 1) * n + last + done) * TrackPath.Step;
+                // Plus how far it is past that sample, so two cars side by side don't swap places every 2 m.
+                return ((Lap - 1) * n + last + done) * TrackPath.Step + (done < leg ? _past : 0.0f);
             }
         }
 
@@ -108,6 +110,14 @@ namespace HoverRacer
         public int Index => _index;
         /// <summary>The nearest sample of the alternate route, while on it.</summary>
         public int BranchIndex => _branchIndex;
+
+        /// <summary>Show where another PC says its own car is.</summary>
+        public void Show(int index, bool onBranch, int branchIndex)
+        {
+            _index = Path.Wrap(index);
+            _onBranch = onBranch && Path.Branch != null;
+            _branchIndex = _onBranch ? Mathf.Clamp(branchIndex, 0, Path.Branch.Count - 1) : 0;
+        }
 
         /// <summary>Put the car back on the road at the next tick, for a racer who is stuck.</summary>
         public void AskPutBack()
@@ -195,6 +205,7 @@ namespace HoverRacer
                 }
             }
 
+            _past = Mathf.Clamp((pos - road.Points[at]).Dot(road.Tangents[at]), -0.5f * TrackPath.Step, 0.5f * TrackPath.Step);
             float dist = road.Points[at].DistanceTo(pos);
             if (Path.OffRoad && dist > road.HalfWidth(at) + ReacquireDistance)
             {

@@ -1,0 +1,34 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Pictures of the race screens: what=title|race|network|find|lobby|guest|drive|results|pause out=/path.png mode=4 at=SECONDS of racing
+public partial class RP : Node
+{
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d;
+    Main _m; MainMenu _menu; bool _shot; int _f;
+    public override async void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { int i = a.IndexOf('='); A[a[..i]] = a[(i + 1)..]; }
+        ProcessMode = ProcessModeEnum.Always; RenderingServer.RenderLoopEnabled = false;
+        _m = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable }; AddChild(_m); _menu = (MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        SceneryDetail.Level = float.Parse(S("detail", "0.5")); string what = S("what", "title");
+        await Frames(5);
+        if (what == "race") _menu.Show(MainMenu.Screen.Race);
+        if (what == "network") _menu.Show(MainMenu.Screen.Network);
+        if (what == "find") { _menu.Show(MainMenu.Screen.Find); }
+        if (what == "lobby") { _m.Net.Host("Dad", 0, "heavy"); _menu.Show(MainMenu.Screen.Lobby); }
+        if (what is "drive" or "results" or "pause" or "finish")
+        {
+            int mode = int.Parse(S("mode", "4")); _m.StartSoloRace(mode, int.Parse(S("laps", "4")), 8, AiLevel.Medium, true); _menu.Show(MainMenu.Screen.Hidden); Race r = _m.CurrentRace; double at = double.Parse(S("at", "5"));
+            void Drive() { if (r.Player.Craft.Controls is PlayerControls) r.Player.Craft.Controls = new ComputerDriver(r, r.Player); }
+            GetTree().PhysicsFrame += Drive;
+            while (r.Clock < at) await Frames(1);
+            // Rather than draw a whole race: call it finished where it stands.
+            if (what is "finish" or "results") { double t = 83.4; foreach (var c in r.Standings.ToList()) { c.BestLap = 20.1 + c.Place * 0.13; if (c.Place < 7) r.Finish(c, t += 0.7 + 0.1 * c.Place); } if (!r.Player.Finished) r.Finish(r.Player, t + 1.3); for (int i = 0; i < 12; i++) await Frames(1); }
+            if (what == "results") { while (_menu.Current != MainMenu.Screen.Results) await Frames(1); }
+            if (what == "pause") _menu.Show(MainMenu.Screen.RacePause);
+            GetTree().PhysicsFrame -= Drive;
+        }
+        await Frames(6); RenderingServer.RenderLoopEnabled = true; _m.ProcessMode = ProcessModeEnum.Disabled; await Frames(4);
+        await ToSignal(RenderingServer.Singleton, "frame_post_draw"); GetViewport().GetTexture().GetImage().SavePng(S("out", "/tmp/rp.png")); GD.Print($"SHOT {what}"); GetTree().Quit();
+    }
+    async System.Threading.Tasks.Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), "process_frame"); }
+}

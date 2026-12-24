@@ -1,0 +1,46 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Drives the real menus, as a player would, from a script in the arguments, one step each:
+//   press=TEXT (a visible button starting with it)  left=TEXT right=TEXT  type=TEXT (into the visible box)  key=Escape
+//   until=Screen  players=N  racing  clock=SECONDS  over  wait=SECONDS  say  quit      (the car drives itself)
+public partial class MT : Node
+{
+    readonly List<(string Do, string With)> _steps = new(); int _at; double _in; Main _m; MainMenu _menu; string _me = "?";
+    void Log(string s) => GD.Print($"{_me} {Time.GetTicksMsec() / 1000.0:0.0}s {s}");
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { int i = a.IndexOf('='); string k = i < 0 ? a : a[..i], v = i < 0 ? "" : a[(i + 1)..].Replace('_', ' '); if (k == "me") _me = v; else _steps.Add((k, v)); }
+        ProcessMode = ProcessModeEnum.Always; Engine.MaxFps = 60; _m = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable }; AddChild(_m);
+        _menu = (MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+    }
+    IEnumerable<T> Seen<T>(Node n) where T : Control { foreach (var c in n.GetChildren()) { if (c is T t && t.IsVisibleInTree()) yield return t; foreach (var d in Seen<T>(c)) yield return d; } }
+    void Send(string action) { foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = down, Strength = down ? 1 : 0 }); }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_m.CurrentRace is { Started: true } r && r.Player is { Finished: false } me && me.Craft.Controls is PlayerControls) me.Craft.Controls = new ComputerDriver(r, me);
+    }
+    public override void _Process(double d)
+    {
+        _in += d; if (_at >= _steps.Count) return; var (what, with) = _steps[_at]; var race = _m.CurrentRace;
+        if (_in > 60) { Log($"STUCK at {what} {with}: screen {_menu.Current}; {Words()}"); GetTree().Quit(1); _at = 999; return; }
+        if (_in < 0.4) return;
+        bool done = true;
+        switch (what)
+        {
+            case "press": case "left": case "right":
+                var b = Seen<Button>(_menu).FirstOrDefault(x => x.Text.StartsWith(with, StringComparison.OrdinalIgnoreCase) && !x.Disabled); if (b == null) { done = false; break; }
+                b.GrabFocus(); Send(what == "press" ? "ui_accept" : "ui_" + what); break;
+            case "type": var box = Seen<LineEdit>(_menu).First(); box.GrabFocus(); box.Text = with; box.EmitSignal(LineEdit.SignalName.TextChanged, with); break;
+            case "key": var key = Enum.Parse<Key>(with); foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); break;
+            case "until": done = _menu.Current.ToString() == with; break;
+            case "players": done = _m.Net.Players.Count == int.Parse(with); break;
+            case "racing": done = race is { Started: true }; break;
+            case "clock": done = race != null && race.Clock > double.Parse(with, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "over": done = race is { Over: true } && _menu.Current == MainMenu.Screen.Results; break;
+            case "wait": done = _in > double.Parse(with, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "say": Log($"[{_menu.Current}] {Words()}"); break;
+            case "quit": GameAudio.QuitGame(GetTree()); break;
+        }
+        if (done) { if (what != "say" && what != "wait") Log($"{what} {with}  -> {_menu.Current}{(GetTree().Paused ? " (paused)" : "")}"); _at++; _in = 0; }
+    }
+    string Words() => string.Join(" | ", Seen<Label>(_menu).Select(l => l.Text).Concat(Seen<Button>(_menu).Select(b => (b.HasFocus() ? "*" : "") + "[" + b.Text + (b.Disabled ? " off" : "") + "]")).Where(t => t.Trim().Length > 0)).Replace("\n", " / ");
+}

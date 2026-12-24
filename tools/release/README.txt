@@ -13,7 +13,7 @@ The game opens on the main menu. Time Trial > pick a track (1 Oval,
 Test Space (under Developer) is the open floor with pillars and turn poles.
 Move with arrows, D-pad or left stick; pick with Enter, Space or A;
 back with Esc or B. The mouse works too.
-In a race, Esc, P or Start pauses: Resume, Restart, Choose Track,
+While driving, Esc, P or Start pauses: Resume, Restart, Choose Track,
 Main Menu. Best laps show in the menus for this session only.
 
 START
@@ -61,6 +61,33 @@ boost; a band inside shows the drift charge). Minimap and energy bar at
 the middle of the left edge.
 If the frame rate drops on a slower PC, turn the mirror off or lower
 [hud] mirror_resolution in craft.cfg.
+
+RACES (Dec 24)
+RACE on the title screen: you against up to seven AI racers. Pick the
+track, laps (4 to start with), how many cars, EASY, MEDIUM or HARD, and
+catch-up, which keeps the AI racers near you. You start at the back.
+
+NETWORK RACE: up to eight people, each on their own PC. Step by step,
+with the Windows firewall question: see RACE-ONLINE.txt.
+1. Put this same folder on both PCs. They need the same build (the number
+   in the bottom left).
+2. On one PC: NETWORK RACE > HOST A RACE. If Windows asks whether to let
+   the game use the network, press Allow.
+3. On the other: NETWORK RACE > JOIN A RACE. The race shows up by itself;
+   pick it. If it doesn't, type the address the first PC shows.
+4. The host picks the track, laps and AI racers, then START RACE. Everyone
+   can pick a car and color.
+Nothing shows up, or "No answer"? Both PCs must be on the same network. If
+Allow wasn't pressed: Windows Security > Firewall & network protection >
+Allow an app through firewall > Change settings, then tick HoverRacer.
+The host's craft.cfg handling numbers count for everyone in the race.
+Ports: UDP 24800 for the race, 24801 for finding it.
+
+In a race: your place is bottom right with everyone's order above it. R or
+Back puts you back on the road if you're stuck. Cars bump, but can't spin
+or flip each other. Esc or Start opens a menu; in a network race everyone
+else keeps going. Next race, the winner starts at the back. Races don't
+change your time trial records or ghosts.
 
 MOMENTUM
 Keep the throttle down near top speed and your top speed slowly climbs,
