@@ -140,7 +140,9 @@ if [ $release = 1 ]; then
   git commit -q -m "Build $number" tools/release/BUILDS.txt
   git tag -a "build-$number" -m "Build $number, zip sent $now"
   for r in $remotes; do
-    git push -q "$r" HEAD:main; echo "== pushed to $r"
+    if git push -q "$r" HEAD:main; then echo "== pushed to $r"
+    elif [ "$r" = github ]; then echo "== WARNING: couldn't push to github, so its main is behind until a session that can push sends this commit: $(git rev-parse --short HEAD)"; continue
+    else echo "== couldn't push to $r, so the zips stay in $REPO/dist"; exit 1; fi
     git push -q "$r" "build-$number" || echo "== WARNING: $r didn't take the tag build-$number. The build is still in tools/release/BUILDS.txt"
   done
   if [ -d "$SHARED" ]; then

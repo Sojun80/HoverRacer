@@ -57,10 +57,14 @@ what you checked. The release session does this for every merge:
     git switch main && git pull origin main && git pull github main     # Claude Code's work first
     git merge --no-ff origin/cloud/<topic>
     tools/build.sh --check-only
-    git push github main && git push origin main
+    git push origin main
+
+The release session can read GitHub but not push to it. It reports the merged commit, and the session that can
+push sends it on with `git fetch origin && git push github origin/main:main`: a plain fast-forward, never forced.
+If GitHub's `main` has moved in the meantime, that session stops, and the release session merges it first.
 
 `tools/build.sh --release` stops if either `main` has work this clone lacks. It then takes the next number,
-adds it to `BUILDS.txt`, tags it, pushes to both, and copies the zips to the shared folder (`builds/HoverRacer-build-N.zip`).
+adds it to `BUILDS.txt`, tags it, pushes (GitHub is sent on as above), and copies the zips to the shared folder (`builds/HoverRacer-build-N.zip`).
 The shared folder's `HoverRacer/` is a plain copy refreshed at each release, for reading only.
 
 ## Test tools
