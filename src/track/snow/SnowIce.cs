@@ -10,7 +10,7 @@ namespace HoverRacer
         /// Ice meshes carry, on top of a normal: metres across and metres along (UV), how
         /// much light comes through from behind and how far the surface leans (UV2).
         /// </summary>
-        private static SurfaceTool BeginIce()
+        internal static SurfaceTool BeginIce()
         {
             var st = new SurfaceTool();
             st.Begin(Mesh.PrimitiveType.Triangles);
@@ -27,7 +27,7 @@ namespace HoverRacer
         }
 
         /// <summary>A flat piece of ice: a-b along its top, d-c along its foot.</summary>
-        private static void IceQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, float across, float down, float light)
+        internal static void IceQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, float across, float down, float light)
         {
             float wide = a.DistanceTo(b), deep = a.DistanceTo(d);
             IceCorner(st, a, normal, across, down, light, 1); IceCorner(st, b, normal, across + wide, down, light, 1); IceCorner(st, c, normal, across + wide, down + deep, light, 1);
@@ -74,6 +74,7 @@ namespace HoverRacer
         // ---- The cave ---------------------------------------------------------
 
         private const int VaultStrips = 14;
+        private static ShaderMaterial _ground; // the snow's own material, for what has to match it
 
         /// <summary>The cave's roof at sample i, from the top of the left wall of the run over to the right one.</summary>
         private static Vector3 Vault(TrackPath path, int i, int k)
@@ -140,7 +141,7 @@ namespace HoverRacer
                     }
                 }
 
-                ShaderMaterial ice = IceMaterial(true);
+                ShaderMaterial ice = IceMaterial(true, true);
                 CoastKit.Show(snow, "CaveRoof", roof, ice);
             }
 
@@ -189,10 +190,35 @@ namespace HoverRacer
                 Vector3 am = a.Lerp(d, 0.45f) + along * (2.2f + Lump(k, 3.0f)), bm = b.Lerp(c, 0.45f) + along * (2.2f + Lump(k + 1, 3.0f));
                 IceQuad(st, am, bm, b, a, along, k * 3.0f, 0.0f, 0.75f);
                 IceQuad(st, d - along * 2.0f, c - along * 2.0f, bm, am, along, k * 3.0f, 4.0f, 0.55f);
-                IceQuad(st, d - along * 14.0f + Vector3.Down * 3.0f, c - along * 14.0f + Vector3.Down * 3.0f, c - along * 2.0f, d - along * 2.0f, Vector3.Up, k * 3.0f, 8.0f, 0.4f);
             }
 
             CoastKit.Show(snow, "CaveFront", st, IceMaterial(true));
+
+            // Snow over the first stretch of the cave, from the top of the front back to the hill.
+            SurfaceTool cover = CoastKit.Begin();
+            Vector3 Back(int k, int ring)
+            {
+                int at = i - (int)way * ring * 5;
+                Vector3 d = Outer(k) - centre;
+                float x = d.Dot(across), up = d.Y;
+                return path.Points[at] + CoastKit.Flat(path.Rights[at]) * x + Vector3.Up * (up + centre.Y - path.Points[at].Y + Lump(k + ring * 2.0f, 1.0f) * (ring == 0 ? 0.0f : 0.8f)) - (ring == 0 ? along * 2.0f : Vector3.Zero);
+            }
+
+            for (int ring = 0; ring < 4; ring++)
+            {
+                for (int k = 0; k < n; k++)
+                {
+                    foreach (var (r, m) in new[] { (ring, k), (ring, k + 1), (ring + 1, k + 1), (ring, k), (ring + 1, k + 1), (ring + 1, k) })
+                    {
+                        Vector3 up = (Back(Mathf.Min(m + 1, n), r) - Back(Mathf.Max(m - 1, 0), r)).Cross(CoastKit.Flat(path.Tangents[i])).Normalized();
+                        cover.SetNormal(up.Y < 0.0f ? -up : up);
+                        cover.SetColor(Colors.Black);
+                        cover.AddVertex(Back(m, r));
+                    }
+                }
+            }
+
+            CoastKit.Show(snow, "CaveCover", cover, _ground);
         }
 
         private static bool NearRoad(TrackPath road, Vector3 p)

@@ -149,23 +149,23 @@ namespace HoverRacer
             TrackPathBuilder Layout(float x, float y)
             {
                 var b = new TrackPathBuilder(start, startHeading) { SmoothKeys = true, BankAboutCentre = true, Open = true };
-                a[0] = b.Arc(140.0f, 22.0f).Distance;
+                a[0] = b.Arc(130.0f, 30.0f).Distance;
                 a[1] = b.Straight(x).Distance;
-                a[2] = b.Arc(58.0f, 60.0f).Distance;
-                a[3] = b.Straight(50.0f).Distance;
-                a[4] = b.Arc(58.0f, -40.0f).Distance;
+                a[2] = b.Arc(58.0f, 105.0f).Distance;
+                a[3] = b.Straight(60.0f).Distance;
+                a[4] = b.Arc(58.0f, -85.0f).Distance;
                 a[5] = b.Straight(40.0f).Distance;
-                a[6] = b.Arc(62.0f, turn - 22.0f - 60.0f + 40.0f + 14.0f).Distance;
+                a[6] = b.Arc(62.0f, turn - 30.0f - 105.0f + 85.0f - 20.0f).Distance;
                 a[7] = b.Straight(y).Distance;
-                a[8] = b.Arc(140.0f, -14.0f).Straight(6.0f).Distance;
+                a[8] = b.Arc(130.0f, 20.0f).Straight(6.0f).Distance;
                 return b;
             }
 
             Vector2 solved = TrackPathBuilder.SolveLengths((x, y) => Layout(x, y).Position, end);
             TrackPathBuilder branch = Layout(solved.X, solved.Y);
             branch.Grade(0.0f, top, 10.0f).Grade(a[0] + 40.0f, top, 50.0f)
-                .Grade(a[2] + 20.0f, top - 11.0f, 80.0f).Grade(a[5], top - 11.0f, 80.0f)
-                .Grade(a[7] - 10.0f, top, 70.0f).Grade(a[8] + 5.0f, top, 10.0f);
+                .Grade(a[2] + 30.0f, top - 16.0f, 100.0f).Grade(a[4], top - 16.0f, 100.0f)
+                .Grade(a[6] + 20.0f, top, 70.0f).Grade(a[8] + 5.0f, top, 10.0f);
             branch.RoadWidth(0.0f, width).RoadWidth(a[8] + 5.0f, width);
             const float high = 110.0f, low = 40.0f, both = 70.0f;
             branch.Tube(a[0] + 22.0f, width * 0.5f, 0.0f, 0.0f)
@@ -176,8 +176,8 @@ namespace HoverRacer
                 .Tube(a[4], 3.5f, both, high)
                 .Tube(a[5] + 6.0f, 3.5f, high, both)
                 .Tube(a[6] + 6.0f, 3.5f, high, low)
-                .Tube(a[7] - 8.0f, 5.5f, 60.0f, 20.0f)
-                .Tube(a[7] + 14.0f, width * 0.5f, 0.0f, 0.0f);
+                .Tube(a[6] + 40.0f, 4.5f, 75.0f, 12.0f)
+                .Tube(a[6] + 78.0f, width * 0.5f, 0.0f, 0.0f);
             TrackPath cave = branch.Build("The Glacier Cave", width, 0.0f, 1);
             cave.Snow = true;
             path.AttachBranch(cave);
@@ -210,15 +210,15 @@ namespace HoverRacer
             m.Jump = b.Straight(150.0f).Distance;
             m.Chute = b.Straight(290.0f).Distance;
             m.Bend1End = b.Arc(75.0f, 110.0f).Distance;
-            m.Bend2 = b.Straight(50.0f).Distance;
+            m.Bend2 = b.Straight(70.0f).Distance;
             m.Bend2End = b.Arc(65.0f, -140.0f).Distance;
-            m.Bend3 = b.Straight(50.0f).Distance;
+            m.Bend3 = b.Straight(70.0f).Distance;
             m.ChuteEnd = b.Arc(80.0f, 95.0f).Distance;
             m.Lake = b.Straight(260.0f).Distance;
             m.Fork = m.Lake - 90.0f;
-            m.LakeEnd = b.Arc(160.0f, 120.0f).Distance;
-            m.Moraine = b.Straight(190.0f).Distance;
-            m.Join = m.Moraine - 60.0f;
+            m.LakeEnd = b.Arc(200.0f, 120.0f).Distance;
+            m.Moraine = b.Straight(300.0f).Distance;
+            m.Join = m.Moraine - 40.0f;
             m.MoraineEnd = b.Arc(120.0f, -45.0f).Distance;
             m.Moraine2 = b.Straight(40.0f).Distance;
             m.Moraine2End = b.Arc(80.0f, 85.0f).Distance;

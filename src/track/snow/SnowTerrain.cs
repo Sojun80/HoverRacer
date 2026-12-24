@@ -28,6 +28,11 @@ namespace HoverRacer
         public Vector2 Max => _origin + new Vector2(_nx - 1, _nz - 1) * Cell;
         public float LakeLevel => _lake;
 
+        /// <summary>The frozen waterfall at the head of the lake: the middle of its foot, and the way it faces.</summary>
+        public Vector3 Icefall { get; private set; }
+        public Vector3 IcefallFacing { get; private set; }
+        public const float IcefallWide = 96.0f, IcefallTall = 52.0f;
+
         public SnowTerrain(TrackPath path, TrackPath[] roads)
         {
             _path = path;
@@ -49,7 +54,13 @@ namespace HoverRacer
             _height = new float[_nx * _nz];
             _far = new float[_nx * _nz];
             _ice = new float[_nx * _nz];
+            // Straight ahead as you come out of the Chute, across the lake.
+            int out_ = path.Snowfields.LakeFrom + 26;
+            IcefallFacing = -CoastKit.Flat(path.Tangents[out_]);
+            Icefall = path.Points[out_] - IcefallFacing * 236.0f;
+            Icefall = new Vector3(Icefall.X, _lake, Icefall.Z);
             Shape();
+            RaiseIcefall();
             Carve();
             CutCrevasse();
         }
@@ -143,11 +154,26 @@ namespace HoverRacer
             }
         }
 
+        /// <summary>The cliff the frozen waterfall hangs from: a shelf of land behind it, level with its top.</summary>
+        private void RaiseIcefall()
+        {
+            Vector3 across = Vector3.Up.Cross(IcefallFacing);
+            for (int n = 0; n < _height.Length; n++)
+            {
+                Vector2 p = At(n);
+                var off = new Vector3(p.X - Icefall.X, 0.0f, p.Y - Icefall.Z);
+                float behind = -off.Dot(IcefallFacing), w = Mathf.Abs(off.Dot(across));
+                float wide = 1.0f - Mathf.Clamp((w - IcefallWide * 0.5f) / 60.0f, 0.0f, 1.0f);
+                if (behind > 5.0f) _height[n] = Mathf.Max(_height[n], _lake + (IcefallTall - 1.0f) * wide * Mathf.Clamp(1.6f - behind / 220.0f, 0.0f, 1.0f));
+                else if (behind > -46.0f && w < IcefallWide * 0.5f + 14.0f) _height[n] = Mathf.Min(_height[n], _lake + Mathf.Max(0.0f, w - IcefallWide * 0.5f) * 0.6f);
+            }
+        }
+
         /// <summary>True inside the loop the main road makes.</summary>
         private bool Inside(Vector2 p)
         {
             bool inside = false;
-            for (int i = 0, j = _path.Count - 8; i < _path.Count - 7; j = i, i += 8)
+            for (int i = 0, j = (_path.Count - 1) / 8 * 8; i < _path.Count; j = i, i += 8)
             {
                 Vector3 a = _path.Points[i], b = _path.Points[j];
                 if ((a.Z > p.Y) != (b.Z > p.Y) && p.X < (b.X - a.X) * (p.Y - a.Z) / (b.Z - a.Z) + a.X) inside = !inside;

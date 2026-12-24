@@ -19,7 +19,7 @@ namespace HoverRacer
                 BackgroundMode = Godot.Environment.BGMode.Sky,
                 Sky = new Sky { SkyMaterial = SkyMaterial(), RadianceSize = Sky.RadianceSizeEnum.Size32, ProcessMode = Sky.ProcessModeEnum.Quality },
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.60f, 0.74f, 1.0f),
+                AmbientLightColor = new Color(0.62f, 0.80f, 1.0f),
                 AmbientLightEnergy = 0.62f,
                 ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
                 TonemapMode = Godot.Environment.ToneMapper.Linear,
@@ -106,7 +106,7 @@ void fragment() {
     vec3 n = normalize(up);
     if (n.y < 0.0) n = -n;
     vec4 broad = texture(wear, world.xz / 97.0), mid = texture(wear, world.xz / 23.0 + 0.3);
-    vec3 snow = vec3(0.74, 0.78, 0.84) * mix(0.93, 1.05, broad.r) * mix(0.95, 1.03, mid.r);
+    vec3 snow = vec3(0.80, 0.83, 0.86) * mix(0.93, 1.05, broad.r) * mix(0.95, 1.03, mid.r);
     float steep = 1.0 - n.y;
     vec4 cliff = texture(wear, vec2(world.x + world.z, world.y * 1.7) / 31.0);
     vec3 rock = vec3(0.17, 0.18, 0.22) * (0.65 + 0.8 * cliff.r);
@@ -137,13 +137,14 @@ void fragment() {
         /// white cracks, unlike anything else in the scene. On a run (own = true) it also
         /// has lines along it that show which way it bends and how high up the wall you are.
         /// </summary>
-        public static ShaderMaterial IceMaterial(bool own)
+        public static ShaderMaterial IceMaterial(bool own, bool inside = false)
         {
             ShaderMaterial material = RoadSurface.Make(@"
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 " + RoadSurface.Common + @"
 uniform bool own;
+uniform bool inside = false; // in the cave: no sun
 uniform vec3 sun;
 uniform vec3 haze : source_color;
 varying vec3 world;
@@ -160,6 +161,7 @@ void fragment() {
     c = mix(c, vec3(0.78, 0.92, 0.96), clamp(w.g * 0.75 + w2.g * 0.5 * smoothstep(0.1, 0.5, detail), 0.0, 1.0) * 0.75);
     float light = 0.12;
     if (own) {
+        if (inside) c *= vec3(0.62, 0.78, 0.92); // deeper blue under the glacier
         float wx = fwidth(UV.x), wy = fwidth(UV.y);
         light = mix(0.10, 0.62, UV2.x);
         // Skate marks along the run, a pale band every 8 m to read speed by, and course lines under the ice.
@@ -175,14 +177,15 @@ void fragment() {
     float rim = pow(1.0 - clamp(-dot(look, n), 0.0, 1.0), 4.0);
     vec3 sky = mix(haze, vec3(0.16, 0.38, 0.72), smoothstep(0.0, 0.5, back.y));
     vec3 shine = sky * (0.05 + 0.55 * rim) * (own ? 0.7 : 1.0);
-    shine += vec3(1.0, 0.86, 0.66) * pow(max(dot(back, sun), 0.0), 220.0) * 0.9 * (own ? step(UV2.x, 0.5) : 1.0);
-    ALBEDO = c * 0.80;
+    shine += vec3(1.0, 0.86, 0.66) * pow(max(dot(back, sun), 0.0), 260.0) * 0.8 * (inside ? 0.0 : 1.0);
+    ALBEDO = c * (inside ? 0.22 : 0.80);
     EMISSION = c * light + shine * (0.5 + 0.5 * smoothstep(0.0, 0.3, detail));
     NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-    ROUGHNESS = 0.12;
-    SPECULAR = 0.3;
+    ROUGHNESS = 0.35;
+    SPECULAR = 0.05;
 }");
             material.SetShaderParameter("own", own);
+            material.SetShaderParameter("inside", inside);
             material.SetShaderParameter("sun", ToSun);
             material.SetShaderParameter("haze", HazeColor);
             return material;
@@ -250,8 +253,8 @@ void fragment() {
     vec2 slope = g.rg - 0.5;
     NORMAL = normalize(up - (right * slope.x + ahead * slope.y) * 0.9 * smoothstep(0.1, 0.5, detail));
     ALBEDO = c;
-    ROUGHNESS = mix(0.42, 0.92, white);
-    SPECULAR = 0.4;
+    ROUGHNESS = mix(0.55, 0.92, white);
+    SPECULAR = 0.10;
 }");
         }
     }

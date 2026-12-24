@@ -389,7 +389,7 @@ namespace HoverRacer
                     }
                 }
 
-                ApplyForce(up * Mathf.Max(0.0f, accel) * Mass * 0.25f, offset);
+                ApplyForce(up * Mathf.Max(-RunShare * t.RunHold, accel) * Mass * 0.25f, offset); // on an ice run the pads also hold on a little
             }
 
             // Coming down on a slope, one end's pads find the road first and throw the

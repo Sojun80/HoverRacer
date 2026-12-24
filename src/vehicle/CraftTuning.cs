@@ -127,6 +127,7 @@ namespace HoverRacer
         public float RunGrip = 0.35f;
         public float RunFollow = 4.0f;
         public float RunCarry = 4.0f;
+        public float RunHold = 14.0f;
 
         // [start]
         public float StartStepTime = 1.0f;
@@ -295,6 +296,7 @@ namespace HoverRacer
             IceGrip = Mathf.Clamp(Get(file, "surface", "ice_grip", IceGrip), 0.05f, 1.0f);
             RunGrip = Mathf.Clamp(Get(file, "surface", "run_grip", RunGrip), 0.05f, 1.0f);
             RunCarry = Mathf.Clamp(Get(file, "surface", "run_carry", RunCarry), 0.0f, 20.0f);
+            RunHold = Mathf.Clamp(Get(file, "surface", "run_hold", RunHold), 0.0f, 60.0f);
             RunFollow = Mathf.Clamp(Get(file, "surface", "run_follow", RunFollow), 0.0f, 20.0f);
 
             StartStepTime = Mathf.Clamp(Get(file, "start", "step_time", StartStepTime), 0.1f, 3.0f);

@@ -34,6 +34,7 @@ namespace HoverRacer
             CurrentLand = land;
             ShaderMaterial ground = LandMaterial();
             surfaces.Follow(ground);
+            _ground = ground;
             foreach (TrackPath road in roads) OpenEdges(path, road);
 
             land.AddTo(snow, ground);
@@ -43,8 +44,9 @@ namespace HoverRacer
             props.Place(surfaces);
 
             StandardMaterial3D painted = CoastKit.Paint(), lit = CoastKit.Glow(), clear = CoastKit.Glow(1.0f, true);
-            ShaderMaterial ice = IceMaterial(true);
+            ShaderMaterial ice = IceMaterial(true), caveIce = IceMaterial(true, true);
             surfaces.Follow(ice);
+            surfaces.Follow(caveIce);
             var solid = CoastKit.Begin();
             foreach (TrackPath road in roads)
             {
@@ -54,11 +56,13 @@ namespace HoverRacer
                     SurfaceTool paint = CoastKit.Begin(), glow = CoastKit.Begin(), glass = CoastKit.Begin(), run = BeginIce();
                     AddEdges(path, road, from, to, paint, glow);
                     AddBarriers(road, from, to, paint, glass, glow);
-                    AddRun(road, from, to, run, glow);
+                    SurfaceTool caveRun = BeginIce();
+                    for (int i = from; i < to; i++) AddRun(road, i, i + 1, InCave(path, road, i) ? caveRun : run, glow);
                     CoastKit.Show(snow, "Furniture", paint, painted);
                     CoastKit.Show(snow, "Lights", glow, lit);
                     CoastKit.Show(snow, "Glass", glass, clear);
                     CoastKit.Show(snow, "IceRun", run, ice);
+                    CoastKit.Show(snow, "CaveRun", caveRun, caveIce);
                 }
             }
 
@@ -79,6 +83,8 @@ namespace HoverRacer
             int j = path.Wrap(i + 1);
             return path.LeftEdge[i] + path.HalfWidth(i) < 0.05f && path.LeftEdge[j] + path.HalfWidth(j) < 0.05f;
         }
+
+        private static bool InCave(TrackPath main, TrackPath path, int i) { return path != main && i >= main.Snowfields.CaveFrom && i < main.Snowfields.CaveTo; }
 
         // ---- Barriers -----------------------------------------------------
 
@@ -343,13 +349,13 @@ namespace HoverRacer
             AddBody(snow, "OpenGround", land.DrivableFaces(130.0f, ClearOfRoad), TrackBuilder.RoadLayer, TrackBuilder.OffRoadGroup, 0.15f);
         }
 
-        private static void AddFace(List<Vector3> faces, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        internal static void AddFace(List<Vector3> faces, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
             faces.Add(a); faces.Add(b); faces.Add(c);
             faces.Add(a); faces.Add(c); faces.Add(d);
         }
 
-        private static void AddBody(Node3D parent, string name, List<Vector3> faces, uint layer, string group, float friction)
+        internal static void AddBody(Node3D parent, string name, List<Vector3> faces, uint layer, string group, float friction)
         {
             if (faces.Count == 0) return;
             var body = new StaticBody3D { Name = name, CollisionLayer = layer, CollisionMask = 0, PhysicsMaterialOverride = new PhysicsMaterial { Friction = friction, Bounce = 0.0f } };
