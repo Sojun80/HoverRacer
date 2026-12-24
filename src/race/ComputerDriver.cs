@@ -148,7 +148,8 @@ namespace HoverRacer
 
             if (_slip == 3) Throttle = Mathf.Min(Throttle, 0.35f);
 
-            Slide(craft, line, i, speed);
+            if (line.Run[i]) _drift = false; // no sliding up the wall of an ice run
+            else Slide(craft, line, i, speed);
             Boost = Skill.Boost > 0.0f && !coolDown && Throttle > 0.95f && !_drift && !settled && WantsBoost(line, i, speed);
             BackUp(craft, speed, angle, dt);
         }
