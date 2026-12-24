@@ -187,3 +187,9 @@ Dec 24, late build:
 
 Credits: the Japanese sign lettering is drawn from outlines of Noto Sans
 CJK Bold, licensed under the SIL Open Font License 1.1.
+
+Build number and marks (Dec 24): the build number is in the bottom left of
+every screen. If something odd happens, press F9 (or press the right stick
+in) right away: the game saves a screenshot, where you were and the last
+8 seconds of driving as one small zip. Pause, choose OPEN MARKS FOLDER, and
+drop the zip into the chat. The game never sends anything by itself.

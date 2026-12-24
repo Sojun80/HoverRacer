@@ -40,6 +40,18 @@ Shots + shoot.sh (pictures, software Vulkan). `tools/build.sh --laps` copies the
 for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
 project and run `godot --headless --path . res://X.tscn -- args`.
 
+## Marks from playtests
+
+In the game, F9 (or pressing the right stick in) marks the spot: one zip per press in the marks
+folder (pause menu: OPEN MARKS FOLDER; on Windows it's
+`%APPDATA%\Godot\app_userdata\Hover Racer\marks`). Each zip holds a screenshot, one line of
+data (build, track, route, lap, position, speed, slide, air, detail, FPS, GPU ms, graphics card,
+controller) and the last 8 seconds of driving with inputs and wall or road contacts. Read one with
+
+    python3 tools/marks/show_mark.py mark-....zip
+
+which prints the moment, any sudden speed loss and its contacts, and draws a map beside the zip.
+
 ## Rules of thumb
 
 - Small fixes go out in their own build; they don't wait for bigger work.

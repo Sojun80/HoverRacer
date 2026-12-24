@@ -106,6 +106,7 @@ namespace HoverRacer
             AddGap(_pause, 18);
             _pauseEngine = AddButton(_pause, "", "", () => SwitchEngine(1));
             _pauseGhost = AddButton(_pause, "", "", SwitchGhost);
+            _pauseMarks = AddButton(_pause, "OPEN MARKS FOLDER   ·   F9 or right stick marks a spot", "", SpotMarker.OpenFolder);
             ShowGhost();
             if (GraphicsQuality.SliderEnabled)
             {
@@ -209,6 +210,7 @@ namespace HoverRacer
             _pauseEngine.Text = $"{car.Name.ToUpper()} ENGINE   <  {car.Engine.Label}  >";
         }
 
+        private Button _pauseMarks;
         private readonly List<Button> _detailButtons = new List<Button>();
 
         /// <summary>One step of the detail slider (five steps from plain to max). Pressing wraps round; left and right stop at the ends.</summary>

@@ -18,6 +18,7 @@ namespace HoverRacer
         public const string ToggleHelp = "toggle_help";
         public const string ToggleMirror = "toggle_mirror";
         public const string NextEngine = "next_engine";
+        public const string MarkSpot = "mark_spot";
         // Number keys match the menu's track list; the test space is on the key left of 1.
         public const string TestSpace = "track_test_space";
         public const string Track1 = "track_1_oval";
@@ -73,6 +74,7 @@ namespace HoverRacer
             AddAction(ToggleHelp, 0.5f, Key(Godot.Key.H));
             AddAction(ToggleMirror, 0.5f, Key(Godot.Key.M));
             AddAction(NextEngine, 0.5f, Key(Godot.Key.E), Button(JoyButton.DpadRight));
+            AddAction(MarkSpot, 0.5f, Key(Godot.Key.F9), Button(JoyButton.RightStick));
             AddAction(TestSpace, 0.5f, Key(Godot.Key.Quoteleft));
             AddAction(Track1, 0.5f, Key(Godot.Key.Key1));
             AddAction(Track2, 0.5f, Key(Godot.Key.Key2));
