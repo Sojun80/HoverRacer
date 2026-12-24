@@ -59,3 +59,18 @@ which prints the moment, any sudden speed loss and its contacts, and draws a map
 - Keep build output and zips out of git (`.gitignore` does this).
 - `racing-game/HoverRacer/` in the shared folder is a plain copy refreshed at each release,
   for reading only. Don't make patches against it any more.
+
+## Races: cars, drivers and controls
+
+- `src/input/CarControls.cs`: what drives a car. The car calls `Update(craft, delta)` once per
+  physics tick, then reads Throttle, Brake, Steer, Drift and Boost. `PlayerControls` is the person
+  at this PC. Never read `Input` in anything that belongs to a car: use `craft.Controls`.
+- `src/race/ComputerDriver.cs`: the computer driver, a `CarControls` made for each computer car with
+  its `Race` and `Racer`. It can see the track (`race.Track`), every car (`race.Racers`,
+  `race.Standings`) and where each one is (`racer.Laps.Index`, `.OnAlternateRoute`, `.BranchIndex`,
+  `racer.Distance`, `racer.Craft`). `Race.ControlsFor` is the only place that hands out controls.
+- `src/race/Race.cs`: grid, laps, places, put-backs, finish. `Main.StartRace(new RaceSetup(mode, laps,
+  grid))` starts one, each `Entrant` being a name, a `Driver` (Player, Computer or Remote) and a paint.
+- `src/race/CarBumps.cs`: cars touching. There is no hard contact between cars.
+- Test: `RC.tscn -- mode=1 cars=8 laps=4 secs=120` runs a race and prints places, knocks and put-backs
+  (`swerve=0.4` makes them barge about, `rematch=1` runs it again). `--fixed-fps 120` runs it fast.

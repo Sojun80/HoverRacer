@@ -602,8 +602,8 @@ namespace HoverRacer
             float f = speed / Mathf.Max(Craft.BaseTopSpeed, 1.0f);  // 1 = normal top speed, about 1.2 with full momentum
             bool grounded = Craft.GroundedRays > 0;
             float touching = grounded ? 1.0f : 0.0f;
-            float throttle = Input.GetActionStrength(InputSetup.Throttle);
-            float brake = Craft.Held ? 0.0f : Input.GetActionStrength(InputSetup.Brake);
+            float throttle = Craft.Controls.Throttle;
+            float brake = Craft.Held ? 0.0f : Craft.Controls.Brake;
 
             // Engine: pitch follows speed, and jumps a little with the throttle, so it
             // never sounds stuck. On the start line the throttle revs it.
