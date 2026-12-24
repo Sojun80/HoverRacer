@@ -71,7 +71,7 @@ The shared folder's `HoverRacer/` is a plain copy refreshed at each release, for
 
 `tools/test/` holds the robot driver and checks as `.cs.txt` (so they never go into the game):
 T (laps), Edge (open road edges), Road (road under every point), Holes and Drop (Riviera Keys
-ground), SnowHoles (Icefall Pass ground, or Redbark Hollow with `mode=6`),
+ground), SnowHoles (Icefall Pass ground, or Redbark Hollow with `mode=6`), Reach (ground out past the put-back line), Launch (throws a car off the road all round a track; it must never stay under the land),
 Fps (frame rate at each DETAIL step, needs a real graphics card),
 Stuck (hundreds of cars dropped crooked on a stretch of any track: does each get going again?), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
 Nrg (energy boost rules), Pads (boost pads on flat road and ice), TR (does the camera, mirror or car end up inside a tree on Redbark Hollow? Needs a real window), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
