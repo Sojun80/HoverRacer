@@ -70,10 +70,7 @@ namespace HoverRacer
 
             (RaceSetup setup, float[] tuning) = _toLoad.Value;
             _toLoad = null;
-            CraftTuning own = _craft.Tuning;
-            StartRace(setup, false);
-            CraftTuning shared = TuningNumbers.With(own, tuning);
-            foreach (Racer racer in _race.Racers) racer.Craft.ApplyTuning(shared);
+            StartRace(setup, false, car => TuningNumbers.With(TuningFor(car), car, tuning));
             _menu.Show(MainMenu.Screen.Hidden);
             Net.Loaded(_race);
         }
@@ -82,14 +79,16 @@ namespace HoverRacer
         /// Set up a race and count it down. At most one entrant is Driver.Player, and
         /// that one gets the car the camera and the HUD already follow.
         /// </summary>
-        public Race StartRace(RaceSetup setup, bool countdown = true)
+        public Race StartRace(RaceSetup setup, bool countdown = true, System.Func<CarProfile, CraftTuning> tuningFor = null)
         {
             EndRace();
             SetMode(setup.Mode);
             _lapTimer = null;
             _ghost.Begin(null, null); // no ghost, and no lap records from a race
             _craft.TopSpeedOffset = 0.0f;
-            _race = new Race(_track, setup, _craft);
+            _race = new Race(_track, setup, _craft, tuningFor ?? TuningFor);
+            _hud.ApplyTuning(_craft.Tuning); // it may be another car than the one picked in the menu
+            _audio.SetEngine(_craft.Profile.Engine.Voice);
             AddChild(_race);
             _race.PlayerPutBack += why =>
             {
@@ -116,9 +115,7 @@ namespace HoverRacer
         /// <summary>This PC's handling numbers, for everyone in a race it hosts.</summary>
         public float[] SharedTuning()
         {
-            if (_race == null) return TuningNumbers.From(_craft.Tuning);
-            var own = new CraftTuning();
-            return TuningNumbers.From(own.Load(_tuningPath, out _) ? own : _craft.Tuning);
+            return TuningNumbers.From(TuningFor);
         }
 
         /// <summary>Loaded, and waiting on the line for someone else to be.</summary>
@@ -127,17 +124,11 @@ namespace HoverRacer
             _hud.ShowNotice(words);
         }
 
-        /// <summary>A race on this PC against computer drivers, with the player on the last starting spot.</summary>
-        public void StartSoloRace(int mode, int laps, int cars)
+        /// <summary>A race on this PC against AI racers, with the player on the last starting spot.</summary>
+        public void StartSoloRace(int mode, int laps, int cars, AiLevel level, bool catchUp)
         {
-            var grid = new List<Entrant>();
-            for (int i = 0; i < cars - 1; i++)
-            {
-                grid.Add(new Entrant(ComputerNames.For(i), Driver.Computer, i + 1));
-            }
-
-            grid.Add(new Entrant("YOU", Driver.Player, 0));
-            StartRace(new RaceSetup(mode, laps, grid));
+            var you = new[] { new Entrant("You", Driver.Player, 0, CarProfile.Current.Id) };
+            StartRace(new RaceSetup(mode, laps, AiRoster.FillGrid(you, cars)) { Level = level, CatchUp = catchUp });
         }
 
         /// <summary>The same race again, from the grid.</summary>
@@ -178,8 +169,8 @@ namespace HoverRacer
             _craft.Controls = new PlayerControls();
             _craft.SetStartTransform(_track.SpawnTransform(-6));
             _craft.RequestReset();
-            ReloadTuning(); // a network race may have used the host's
             _lapTimer = new LapTimer(_track);
+            PutPlayerIn(CarProfile.Current);
             _ghost.Begin(MakeTrack(_mode), _lapTimer); // the track as defined: building it changed some walls
             _hud.SetWrongWay(false);
             _hud.SetRace(null);

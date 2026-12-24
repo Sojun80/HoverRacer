@@ -17,6 +17,8 @@ namespace HoverRacer
 
         public TrackPath Track { get; }
         public RaceSetup Setup { get; }
+        /// <summary>What the AI racers share: racing lines and where every car is.</summary>
+        public AiField Computers { get; }
         public int LapCount => Setup.Laps;
         /// <summary>Every car, in grid order.</summary>
         public IReadOnlyList<Racer> Racers => _racers;
@@ -47,11 +49,13 @@ namespace HoverRacer
         private readonly List<Racer> _standings;
         private readonly List<double> _passed = new List<double>(); // when the first car reached each 2 m of the race
 
-        public Race(TrackPath track, RaceSetup setup, HoverCraft playersCar)
+        /// <summary>tuningFor gives each car's own handling numbers.</summary>
+        public Race(TrackPath track, RaceSetup setup, HoverCraft playersCar, Func<CarProfile, CraftTuning> tuningFor)
         {
             Name = "Race";
             Track = track;
             Setup = setup;
+            Computers = new AiField(this);
             for (int spot = 0; spot < setup.Grid.Count; spot++)
             {
                 Entrant entrant = setup.Grid[spot];
@@ -65,6 +69,7 @@ namespace HoverRacer
                     Place = spot + 1,
                 };
                 _racers.Add(racer);
+                racer.Craft.SetCar(entrant.Profile, tuningFor(entrant.Profile));
                 if (player)
                 {
                     Player = racer;
@@ -73,7 +78,6 @@ namespace HoverRacer
                 {
                     if (!racer.RunHere) racer.Craft.BecomePuppet();
                     AddChild(racer.Craft);
-                    racer.Craft.ApplyTuning(playersCar.Tuning);
                     racer.Craft.AddChild(NameTag(racer));
                 }
 
@@ -210,7 +214,7 @@ namespace HoverRacer
         {
             racer.Untouchable = Math.Max(0.0, racer.Untouchable - delta);
             Transform3D? putBack = racer.Laps.Update(racer.Craft, delta);
-            if (putBack.HasValue && !racer.Finished)
+            if (putBack.HasValue && (!racer.Finished || racer.Driver == Driver.Computer))
             {
                 racer.Craft.RequestTeleport(Clear(racer, putBack.Value));
                 racer.Untouchable = UntouchableTime;
@@ -284,7 +288,7 @@ namespace HoverRacer
             racer.FinishTime = time;
             racer.Lap = LapCount;
             racer.Distance = LapCount * Track.Count * TrackPath.Step;
-            if (racer.RunHere)
+            if (racer.RunHere && racer.Driver != Driver.Computer) // those roll on round the track by themselves
             {
                 racer.Craft.Controls = new ParkControls();
             }

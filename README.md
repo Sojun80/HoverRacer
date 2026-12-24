@@ -54,6 +54,26 @@ and turns yellow for a moment each time you cross the line. A lit board over the
 start line shows the lap you're about to start: it's dark on your first lap until
 you're nearly round, then reads LAP 2, LAP 3 and so on. Restarting goes back to 1.
 
+## Cars
+
+Pick your car on the **CAR** row, on the title screen or the track list: left and right, on
+keyboard or controller. It's remembered. Each car has its own best times and ghosts.
+
+- **Swift:** light. Quickest off the line and sharpest in turns, and it swaps slides fast. It has
+  the lowest top speed, small slide boosts, and a wall hit costs most of its extra speed.
+- **Kingfisher:** the all-rounder.
+- **Condor:** heavy, with big engines. Slow to get going and it turns wide, then it has the highest
+  top speed and the biggest slide boosts. It carries on better over sand and rough ground, keeps
+  most of its extra speed after a wall, and knocks lighter cars aside.
+
+`tuning/craft.cfg` holds the Kingfisher's handling. The other two start from the same numbers and
+change what's in their own sections at the end, such as `[light.drive]` and `[heavy.boost]`.
+
+To add a car: a line in `src/vehicle/CarProfile.cs`, a body in `src/vehicle/CarHulls.cs` (built from
+the pieces in `HullKit.cs`), an engine in `src/audio/EngineVoice.cs`, and its sections in craft.cfg.
+Every car on the track has its own `HoverCraft.Profile`; `CarProfile.Current` is only what's picked
+in the menu. In a race, `Entrant.Car` says which car each racer drives.
+
 ## Best lap ghost
 
 Once you've done a lap, a see-through gold copy of your best one starts each lap
@@ -65,10 +85,24 @@ You can't touch it, and it fades out when it's on top of you or right in front o
 the camera. Switch it off with **Ghost** on the track list or the pause menu; laps
 are still recorded while it's off.
 
-Best times and ghosts are kept between runs, one file per track, in
+Best times and ghosts are kept between runs, one file per track
+and car, in
 `%APPDATA%\Godot\app_userdata\Hover Racer\ghosts` on Windows. Delete a track's
 file to start it fresh. If a track's shape changes in a new version of the game,
 its old best and ghost are left out and it starts fresh too.
+
+## AI racers
+Races can be filled up with AI racers: Vesper, Rook, Juno, Pike, Tansy, Brick and Dot, each with its own
+colour, car and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route).
+They use the same controls and the same cars as you, energy boost included, and get no extra speed.
+
+- **Easy:** gentle corners, no energy boost, waits for you.
+- **Medium:** about 58 to 61 seconds a lap on Riviera Keys.
+- **Hard:** about 53 to 55 seconds, flat out.
+
+Mild catch-up keeps the pack near: racers well ahead of you ease off, ones well behind push a little. With
+two people racing, half the field keeps company with whoever is in front and half with whoever is behind.
+Pace, mistakes and catch-up are in `src/ai/AiRoster.cs`; catch-up is one switch when a race is set up.
 
 ## Wrong way
 
@@ -332,11 +366,9 @@ and are saved between runs.
 
 - **Engine:** pitch follows speed and jumps a little with the throttle. It keeps
   climbing past 270 km/h as momentum builds. On the start line the throttle revs it.
-  The car has two versions of it, Less hiss and Even less hiss: press E or D-pad right
+  Each car has its own: the Swift a light electric one (Glide), the Condor a low one (Deep).
+  The Kingfisher has two versions, Less hiss and Even less hiss: press E or D-pad right
   while driving, or use the ENGINE row on the pause screen. Your choice is saved.
-- **Cars:** this one is called the Kingfisher. A car's name and engine sounds are together in
-  `src/vehicle/CarProfile.cs`; the sounds themselves are in `src/audio/EngineVoice.cs`, where
-  two more engines (Deep and Glide) wait for later cars.
 - **Slides:** a puff as the slide kicks in, then tearing air that gets louder the
   wider it is. A tone climbs while a boost charges, a chime marks each level, and
   the boost itself is short for level 1, longer and deeper for level 2. Losing a

@@ -6,7 +6,7 @@ using System.Linq;
 namespace HoverRacer
 {
     /// <summary>
-    /// The menu screens for races: against computer drivers on this PC, and between PCs
+    /// The menu screens for races: against AI racers on this PC, and between PCs
     /// (host, find, lobby), with the pause and results screens they share.
     /// </summary>
     public partial class MainMenu
@@ -27,6 +27,9 @@ namespace HoverRacer
 
         // A race on this PC alone.
         private int _soloMode = 4, _soloLaps = RaceSetup.DefaultLaps, _soloCars = RaceSetup.MaxCars;
+        private AiLevel _level = AiLevel.Medium;
+        private bool _catchUp = true;
+        private static readonly string[] Levels = { "EASY", "MEDIUM", "HARD" };
 
         // Between PCs.
         private readonly GameFinder _finder = new GameFinder();
@@ -36,30 +39,37 @@ namespace HoverRacer
         private Label _networkNote, _findNote, _lobbyTitle, _lobbyAddress, _lobbyPlayers, _lobbyNote, _lobbyRace, _resultsTitle, _resultsNote, _loadingNote;
         private Button _startRace, _again, _resultsBack, _dontWait, _racePauseRestart, _racePauseLeave, _lobbyLeave;
         private VBoxContainer _found;
-        private readonly List<Button> _hostRows = new List<Button>();
+        private readonly List<Button> _hostRows = new List<Button>(), _aiRows = new List<Button>();
         private GridContainer _table;
         private string _foundShown = "", _tableShown = "";
         private ulong _lookingSince;
 
         private void BuildRaceScreens()
         {
-            _myName = GameSettings.LoadText("player", "name", "PLAYER");
+            _myName = GameSettings.LoadText("player", "name", "Player");
             _myPaint = Mathf.Clamp(GameSettings.LoadNumber("player", "paint", 0), 0, CarPaint.Colors.Length - 1);
             _soloMode = GameSettings.LoadNumber("race", "track", 4);
             if (!Main.IsRaceTrack(_soloMode)) _soloMode = 4;
 
-            // Against computer drivers.
+            _level = (AiLevel)Mathf.Clamp(GameSettings.LoadNumber("race", "level", 1), 0, 2);
+            _catchUp = GameSettings.LoadNumber("race", "catch_up", 1) > 0;
+
+            // Against AI racers.
             VBoxContainer solo = AddScreen(Screen.Race, "RACE", 44);
-            AddHeading(solo, "You against computer drivers, from the last starting spot", 22, Dim);
+            AddHeading(solo, "You against AI racers, from the last starting spot", 22, Dim);
             AddGap(solo, 16);
             AddChoice(solo, () => $"TRACK   <  {Main.TrackName(_soloMode).ToUpper()}  >", d => _soloMode = StepTrack(_soloMode, d));
             AddChoice(solo, () => $"LAPS   <  {_soloLaps}  >", d => _soloLaps = Round(_soloLaps + d, 1, 9));
             AddChoice(solo, () => $"CARS   <  {_soloCars}  >", d => _soloCars = Round(_soloCars + d, 2, RaceSetup.MaxCars));
+            AddChoice(solo, () => $"AI RACERS   <  {Levels[(int)_level]}  >", d => _level = (AiLevel)Round((int)_level + d, 0, 2));
+            AddChoice(solo, () => CatchUpText(_catchUp), _ => _catchUp = !_catchUp);
+            AddCarRow(solo);
             AddGap(solo, 10);
             AddButton(solo, "START RACE", "", () =>
             {
                 GameSettings.SaveNumber("race", "track", _soloMode);
-                Game.StartSoloRace(_soloMode, _soloLaps, _soloCars);
+                SaveLevel();
+                Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp);
                 Show(Screen.Hidden);
             });
             AddButton(solo, "BACK", "", () => Show(Screen.Title));
@@ -102,13 +112,16 @@ namespace HoverRacer
             RaceOptions Options() => Game.Net.Options;
             _hostRows.Add(AddChoice(lobby, () => $"TRACK   <  {Main.TrackName(Options().Mode).ToUpper()}  >", d => { Options().Mode = StepTrack(Options().Mode, d); Game.Net.OptionsChanged(); }));
             _hostRows.Add(AddChoice(lobby, () => $"LAPS   <  {Options().Laps}  >", d => { Options().Laps = Round(Options().Laps + d, 1, 9); Game.Net.OptionsChanged(); }));
-            _hostRows.Add(AddChoice(lobby, () => $"COMPUTER CARS   <  {Options().Computers}  >", d => { Options().Computers = Round(Options().Computers + d, 0, RaceSetup.MaxCars - 1); Game.Net.OptionsChanged(); }));
+            _hostRows.Add(AddChoice(lobby, () => $"AI RACERS   <  {(Options().Computers == 0 ? "NONE" : Options().Computers.ToString())}  >", d => { Options().Computers = Round(Options().Computers + d, 0, RaceSetup.MaxCars - 1); Game.Net.OptionsChanged(); }));
+            _aiRows.Add(AddChoice(lobby, () => $"AI LEVEL   <  {Levels[(int)Options().Level]}  >", d => { Options().Level = _level = (AiLevel)Round((int)Options().Level + d, 0, 2); SaveLevel(); Game.Net.OptionsChanged(); }));
+            _aiRows.Add(AddChoice(lobby, () => CatchUpText(Options().CatchUp), _ => { Options().CatchUp = _catchUp = !Options().CatchUp; SaveLevel(); Game.Net.OptionsChanged(); }));
             AddChoice(lobby, () => $"YOUR COLOR   <  {CarPaint.Names[Game.Net.Players.FirstOrDefault(p => p.Id == Game.Net.MyId)?.Paint ?? _myPaint]}  >", d =>
             {
                 Game.Net.StepPaint(d);
                 _myPaint = Game.Net.Players.FirstOrDefault(p => p.Id == Game.Net.MyId)?.Paint ?? _myPaint;
                 SaveMe();
             });
+            AddCarRow(lobby);
             AddGap(lobby, 6);
             _startRace = AddButton(lobby, "START RACE", "", () => Game.Net.StartRace(Game.SharedTuning()));
             _lobbyLeave = AddButton(lobby, "LEAVE", "", LeaveNetwork);
@@ -194,6 +207,23 @@ namespace HoverRacer
             return Main.RaceTracks[Round(at + direction, 0, Main.RaceTracks.Length - 1)];
         }
 
+        private void AddCarRow(Control parent)
+        {
+            AddChoice(parent, () => $"YOUR CAR   <  {CarProfile.Current.Name.ToUpper()}  >", d =>
+            {
+                StepCar(d);
+                if (Game.Net.On) Game.Net.SetCar(CarProfile.Current.Id);
+            });
+        }
+
+        private static string CatchUpText(bool on) => $"CATCH-UP   <  {(on ? "ON" : "OFF")}  >   ·   AI racers stay near you";
+
+        private void SaveLevel()
+        {
+            GameSettings.SaveNumber("race", "level", (int)_level);
+            GameSettings.SaveNumber("race", "catch_up", _catchUp ? 1 : 0);
+        }
+
         // ---------------------------------------------------------------- showing
 
         /// <summary>Bring a race screen's words up to date.</summary>
@@ -216,10 +246,11 @@ namespace HoverRacer
                 _lobbyAddress.Text = "On the other PC, pick NETWORK RACE, then JOIN A RACE."
                     + (addresses.Count > 0 ? $"\nIf this race isn't in its list, type  {string.Join("  or  ", addresses.Take(2).Select(a => a + port))}" : "\nThis PC doesn't seem to be on a network.")
                     + $"\n{Allow}";
-                _lobbyPlayers.Text = string.Join("\n", net.Players.Select((p, i) => $"{i + 1}   {p.Name}{(p.Id == net.MyId ? "   (you)" : "")}   ·   {CarPaint.Names[p.Paint].ToLower()}"));
+                _lobbyPlayers.Text = string.Join("\n", net.Players.Select((p, i) => $"{i + 1}   {p.Name}{(p.Id == net.MyId ? "   (you)" : "")}   ·   {CarPaint.Names[p.Paint].ToLower()} {CarProfile.Find(p.Car)?.Name}"));
                 _lobbyRace.Visible = !host;
                 _lobbyRace.Text = $"{Main.TrackName(net.Options.Mode)}   ·   {net.Options.Laps} laps   ·   {Computers(net)}";
                 foreach (Button row in _hostRows) row.Visible = host;
+                foreach (Button row in _aiRows) row.Visible = host && net.Options.Computers > 0;
                 _startRace.Visible = host;
                 bool enough = net.Players.Count + net.Options.Computers > 1;
                 SetEnabled(_startRace, enough);
@@ -242,7 +273,7 @@ namespace HoverRacer
         private static string Computers(NetSession net)
         {
             int n = Math.Min(net.Options.Computers, RaceSetup.MaxCars - net.Players.Count);
-            return n == 0 ? "no computer cars" : (n == 1 ? "1 computer car" : $"{n} computer cars");
+            return n == 0 ? "no AI racers" : $"{n} AI racer{(n == 1 ? "" : "s")}, {Levels[(int)net.Options.Level].ToLower()}";
         }
 
         private static void SetEnabled(Button button, bool on)
@@ -383,7 +414,9 @@ namespace HoverRacer
         private void Host()
         {
             SaveMe();
-            _networkNote.Text = Game.Net.Host(_myName, _myPaint);
+            Game.Net.Options.Level = _level;
+            Game.Net.Options.CatchUp = _catchUp;
+            _networkNote.Text = Game.Net.Host(_myName, _myPaint, CarProfile.Current.Id);
             if (Game.Net.On)
             {
                 _lobbyNote.Text = "";
@@ -406,7 +439,7 @@ namespace HoverRacer
 
             SaveMe();
             _lobbyNote.Text = "";
-            _findProblem = Game.Net.Join(address, _myName, _myPaint, port);
+            _findProblem = Game.Net.Join(address, _myName, _myPaint, CarProfile.Current.Id, port);
         }
 
         private void LeaveNetwork()

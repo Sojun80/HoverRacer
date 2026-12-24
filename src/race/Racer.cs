@@ -14,9 +14,13 @@ namespace HoverRacer
         Remote,
     }
 
-    /// <summary>One line of the grid: who is in it, and in what. Paint is an index into CarPaint.Colors.</summary>
-    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "car_1", bool RemoteComputer = false)
+    /// <summary>
+    /// One line of the grid: who is in it, and in what. Paint is an index into CarPaint.Colors, Car a
+    /// CarProfile Id. Leave Car out for the car picked in the menu (the player) or the Kingfisher (anyone else).
+    /// </summary>
+    public sealed record Entrant(string Name, Driver Driver, int Paint, string Car = "", bool RemoteComputer = false)
     {
+        public CarProfile Profile => CarProfile.Find(Car) ?? (Driver == Driver.Player ? CarProfile.Current : CarProfile.First);
         /// <summary>A computer driver, whichever PC runs it.</summary>
         public bool Computer => Driver == Driver.Computer || RemoteComputer;
     }
@@ -26,6 +30,11 @@ namespace HoverRacer
     {
         public const int MaxCars = 8;
         public const int DefaultLaps = 4;
+
+        /// <summary>How hard the AI racers are to beat.</summary>
+        public AiLevel Level { get; init; } = AiLevel.Medium;
+        /// <summary>AI racers far ahead of the people ease off and ones far behind try harder. False = a straight race.</summary>
+        public bool CatchUp { get; init; } = true;
     }
 
     /// <summary>One car in a race and how it is doing.</summary>

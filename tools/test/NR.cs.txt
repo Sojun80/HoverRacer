@@ -16,14 +16,14 @@ public partial class NR : Node
         ProcessMode = ProcessModeEnum.Always; ProcessPhysicsPriority = 10; Engine.MaxFps = (int)F("fps", 60);
         _m = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable }; AddChild(_m); _menu = (MainMenu)Priv(_m, "_menu");
         N.Ended += w => { Log($"ENDED '{w}' screen {_menu.Current}"); _over = 0.1; }; N.Notice += w => Log($"NOTICE {w}");
-        if (S("role", "") == "host") { Log("host: " + N.Host(Me, 0) + $" port {N.HostPort} listed {N.InTheList} addresses {string.Join(",", GameFinder.MyAddresses())}"); N.Options.Mode = (int)F("mode", 1); N.Options.Laps = (int)F("laps", 2); N.Options.Computers = (int)F("computers", 2); _menu.Show(MainMenu.Screen.Lobby); }
+        if (S("role", "") == "host") { Log("host: " + N.Host(Me, 0, S("car", "car_1")) + $" port {N.HostPort} listed {N.InTheList} addresses {string.Join(",", GameFinder.MyAddresses())}"); N.Options.Mode = (int)F("mode", 1); N.Options.Laps = (int)F("laps", 2); N.Options.Computers = (int)F("computers", 2); N.Options.Level = (AiLevel)(int)F("level", 1); N.Options.CatchUp = F("catchup", 0) > 0; _menu.Show(MainMenu.Screen.Lobby); }
         else if (S("role", "") == "find") { _f.Look(); _menu.Show(MainMenu.Screen.Network); }
-        else { Log("join: " + N.Join(S("at", "127.0.0.1"), Me, 0)); }
+        else { Log("join: " + N.Join(S("at", "127.0.0.1"), Me, 0, S("car", "car_1"))); }
     }
     public override void _Process(double d)
     {
         _t += d; if ((int)_menu.Current != _screenWas) { _screenWas = (int)_menu.Current; Log($"screen {_menu.Current} phase {N.Now} paused {GetTree().Paused}"); }
-        if (S("role", "") == "find" && !_joined) { _f.Update(); var g = _f.Games.FirstOrDefault(); if (g != null) { Log($"found {g}"); _f.Stop(); _joined = true; N.Join(g.Address, Me, 0, g.Port); } }
+        if (S("role", "") == "find" && !_joined) { _f.Update(); var g = _f.Games.FirstOrDefault(); if (g != null) { Log($"found {g}"); _f.Stop(); _joined = true; N.Join(g.Address, Me, 0, S("car", "car_1"), g.Port); } }
         if (!_joined && N.Now == NetSession.Phase.Lobby) { _joined = true; } if (_joined && N.Now == NetSession.Phase.Lobby && _menu.Current != MainMenu.Screen.Lobby) _menu.Show(MainMenu.Screen.Lobby);
         if (N.IsHost && N.Now == NetSession.Phase.Lobby && N.Players.Count >= F("players", 2) && _races < F("races", 1)) { _asked += d; if (_asked > 1) { _asked = 0; Log($"START with {string.Join(",", N.Players.Select(p => p.Name + p.Paint))}"); N.StartRace(_m.SharedTuning()); } }
         if (_over > 0) { _over += d; if (_over > 1.5) { Log("bye"); GameAudio.QuitGame(GetTree()); _over = -1e9; } }
@@ -31,7 +31,7 @@ public partial class NR : Node
     }
     public override void _PhysicsProcess(double d)
     {
-        if (_m.CurrentRace != _r) { _r = _m.CurrentRace; _was.Clear(); if (_r != null) { _races++; Log($"race {_races}: " + string.Join(" ", _r.Racers.Select(c => $"{c.Name}/{c.Driver}")) + $" max speed {_r.Racers[0].Craft.Tuning.MaxSpeed:0.0}"); _r.CarFinished += c => Log($"FINISH {c.Name} {Main.FormatTime(c.FinishTime)} place {c.Place}"); } }
+        if (_m.CurrentRace != _r) { _r = _m.CurrentRace; _was.Clear(); if (_r != null) { _races++; Log($"race {_races}: " + string.Join(" ", _r.Racers.Select(c => $"{c.Name}/{c.Driver}/{c.Craft.Profile.Name}/{c.Craft.Mass:0}/{c.Craft.Tuning.MaxSpeed:0.0}"))); _r.CarFinished += c => Log($"FINISH {c.Name} {Main.FormatTime(c.FinishTime)} place {c.Place}"); } }
         if (_r == null || !_r.Started) return;
         if (_r.Player is { Finished: false } me && me.Craft.Controls is PlayerControls) me.Craft.Controls = new Rough(new ComputerDriver(_r, me), me.Index, (float)F("swerve", 0.3));
         foreach (var c in _r.Racers.Where(c => !c.RunHere && !c.Left && !c.Finished))

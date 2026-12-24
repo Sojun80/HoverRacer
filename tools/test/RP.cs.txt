@@ -14,10 +14,10 @@ public partial class RP : Node
         if (what == "race") _menu.Show(MainMenu.Screen.Race);
         if (what == "network") _menu.Show(MainMenu.Screen.Network);
         if (what == "find") { _menu.Show(MainMenu.Screen.Find); }
-        if (what == "lobby") { _m.Net.Host("DAD", 0); _menu.Show(MainMenu.Screen.Lobby); }
+        if (what == "lobby") { _m.Net.Host("Dad", 0, "heavy"); _menu.Show(MainMenu.Screen.Lobby); }
         if (what is "drive" or "results" or "pause" or "finish")
         {
-            int mode = int.Parse(S("mode", "4")); _m.StartSoloRace(mode, int.Parse(S("laps", "4")), 8); _menu.Show(MainMenu.Screen.Hidden); Race r = _m.CurrentRace; double at = double.Parse(S("at", "5"));
+            int mode = int.Parse(S("mode", "4")); _m.StartSoloRace(mode, int.Parse(S("laps", "4")), 8, AiLevel.Medium, true); _menu.Show(MainMenu.Screen.Hidden); Race r = _m.CurrentRace; double at = double.Parse(S("at", "5"));
             void Drive() { if (r.Player.Craft.Controls is PlayerControls) r.Player.Craft.Controls = new ComputerDriver(r, r.Player); }
             GetTree().PhysicsFrame += Drive;
             while (r.Clock < at) await Frames(1);

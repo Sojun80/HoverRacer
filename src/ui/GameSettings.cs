@@ -72,6 +72,10 @@ namespace HoverRacer
         public static void SaveText(string section, string key, string value) => Save(section, key, value);
         public static void SaveNumber(string section, string key, int value) => Save(section, key, value);
 
+        /// <summary>The car driven last time, by its Id, or "" on a first run.</summary>
+        public static string LoadCar() => LoadText("race", "car", "");
+        public static void SaveCar(string car) => Save("race", "car", car);
+
         private static void Save(string section, string key, Variant value)
         {
             var config = new ConfigFile();

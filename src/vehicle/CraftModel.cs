@@ -4,8 +4,10 @@ using System.Collections.Generic;
 namespace HoverRacer
 {
     /// <summary>
-    /// The look of the player's craft: the pale arrowhead on dark, cyan-edged
-    /// wings from the cover of the design plan, built as low-poly meshes in code.
+    /// The look of the player's craft, built as low-poly meshes in code: jets, engine
+    /// glow, flames and trails for any CarShape, plus the first car's own hull (the
+    /// Kingfisher: the pale arrowhead on dark, cyan-edged wings from the cover of the
+    /// design plan). Other cars' hulls are in CarHulls.cs.
     /// Purely visual. It has no collision and knows nothing about handling.
     ///
     /// Use: add it under the craft's visual node, then each tick call SetJet for
@@ -16,9 +18,9 @@ namespace HoverRacer
     {
         // ----- Proportions (metres). The cover art is 1.8x wider than it is long;
         // ----- the game craft is stretched lengthwise to sit over a 2 x 4 m hull.
-        private const float HalfSpan = 1.85f;    // wing tip distance from the centre line
+        internal const float HalfSpan = 1.85f;    // wing tip distance from the centre line
         private const float NoseZ = -2.2f;
-        private const float RearZ = 1.85f;
+        internal const float RearZ = 1.85f;
         private const float WidthCurve = 0.9f;   // below 1 widens the middle of the craft a little more than the wings
         private const float TipRise = 0.42f;     // how far the wing tips sweep up, which keeps them out of banked roads
         private const float LineWidth = 0.05f;
@@ -30,24 +32,25 @@ namespace HoverRacer
         private static readonly Color NavyDark = new Color("#0d1c2c");
         private static readonly Color Gunmetal = new Color("#435e69");
         private static readonly Color Dark = new Color("#0a121a");
-        private static readonly Color Cyan = new Color("#00bcd0");
+        internal static readonly Color Cyan = new Color("#00bcd0");
         private static readonly Color JetOff = new Color(0.05f, 0.09f, 0.12f);
 
-        private static readonly Vector3[] JetPositions =
+        internal static readonly Vector3[] JetPositions =
         {
             new Vector3(-0.84f, 0.31f, -0.45f), new Vector3(0.84f, 0.31f, -0.45f),
             new Vector3(-1.38f, 0.37f, 0.36f), new Vector3(1.38f, 0.37f, 0.36f),
         };
-        private const float JetRadius = 0.19f;
+        internal const float JetRadius = 0.19f;
         private const float JetTilt = 0.42f; // radians the jet discs lean back toward the chase camera
 
-        private static readonly Vector3 NozzleCentre = new Vector3(0.55f, 0.13f, 1.86f);
-        private const float NozzleRadius = 0.2f;
+        internal static readonly Vector3 NozzleCentre = new Vector3(0.55f, 0.13f, 1.86f);
+        internal const float NozzleRadius = 0.2f;
 
         private readonly StandardMaterial3D[] _jetMaterials = new StandardMaterial3D[4];
         private readonly StandardMaterial3D[] _jetHaloMaterials = new StandardMaterial3D[4];
         private readonly MeshInstance3D[] _jetHalos = new MeshInstance3D[4];
-        private readonly MeshInstance3D[] _flames = new MeshInstance3D[2];
+        private readonly CarShape _shape;
+        private readonly MeshInstance3D[] _flames;
         private StandardMaterial3D _engineMaterial;
         private StandardMaterial3D _panelMaterial;
         private StandardMaterial3D _flameMaterial;
@@ -58,18 +61,24 @@ namespace HoverRacer
         /// <summary>Triangles in the whole craft, effects included.</summary>
         public int TriangleCount { get; private set; }
 
-        public CraftModel()
+        public CraftModel() : this(CarShape.Kingfisher)
         {
+        }
+
+        public CraftModel(CarShape shape)
+        {
+            _shape = shape;
+            _flames = new MeshInstance3D[shape.Nozzles.Length];
             Name = "CraftModel";
             BuildBody();
             BuildJets();
             BuildExhaust();
             for (int j = 0; j < 4; j++)
             {
-                SetJet(j, 0.0f, Cyan, 0.0f);
+                SetJet(j, 0.0f, shape.Accent, 0.0f);
             }
 
-            SetEngine(0.0f, 0.0f, 0.0f, Cyan);
+            SetEngine(0.0f, 0.0f, 0.0f, shape.Accent);
         }
 
         /// <summary>
@@ -96,16 +105,18 @@ namespace HoverRacer
         {
             speed = Mathf.Clamp(speed, 0.0f, 1.0f);
             float power = Mathf.Clamp(0.25f + 0.55f * throttle + 0.2f * speed, 0.0f, 1.0f);
-            Color hot = new Color(0.25f, 0.9f, 1.0f).Lerp(boostColor, boost);
+            Color hot = _shape.Flame.Lerp(boostColor, boost);
             _engineMaterial.Emission = hot;
             _engineMaterial.EmissionEnergyMultiplier = 0.8f + 2.2f * power + 2.0f * boost;
             _panelMaterial.EmissionEnergyMultiplier = 0.7f + 0.4f * power + 0.6f * boost;
 
             float length = 0.25f + 1.0f * throttle + 0.5f * speed * throttle + 1.8f * boost;
             float width = 1.0f + 0.35f * boost;
-            foreach (MeshInstance3D flame in _flames)
+            for (int k = 0; k < _flames.Length; k++)
             {
-                flame.Scale = new Vector3(width, width, length);
+                CarNozzle n = _shape.Nozzles[k];
+                float size = n.Radius / NozzleRadius;
+                _flames[k].Scale = new Vector3(width * size * n.Stretch.X, width * size * n.Stretch.Y, length * n.FlameLength);
             }
 
             _flameMaterial.AlbedoColor = new Color(hot.R, hot.G, hot.B, 0.35f + 0.5f * power + 0.15f * boost);
@@ -114,7 +125,7 @@ namespace HoverRacer
             float streak = Mathf.Clamp((speed - 0.25f) / 0.75f, 0.0f, 1.0f);
             _trails.Visible = streak > 0.01f;
             _trails.Scale = new Vector3(1.0f, 1.0f, 0.5f + 2.5f * streak + 1.5f * boost);
-            Color streakColor = Cyan.Lerp(boostColor, boost * 0.7f);
+            Color streakColor = _shape.Accent.Lerp(boostColor, boost * 0.7f);
             _trailMaterial.AlbedoColor = new Color(streakColor.R, streakColor.G, streakColor.B, 0.55f * streak);
         }
 
@@ -126,14 +137,14 @@ namespace HoverRacer
         /// </summary>
         public void KeepOffWalls(RigidBody3D body, uint wallMask, float dt)
         {
-            const float reach = HalfSpan + 0.05f;
+            float reach = _shape.HalfSpan + 0.05f;
             Transform3D xf = body.GlobalTransform;
             PhysicsDirectSpaceState3D space = body.GetWorld3D().DirectSpaceState;
             float shift = 0.0f;
             for (int side = -1; side <= 1; side += 2)
             {
                 // From the centre line out past the wing tip, at the tip's place along the craft.
-                Vector3 from = xf * new Vector3(0.0f, 0.1f, Z(200));
+                Vector3 from = xf * new Vector3(0.0f, 0.1f, _shape.WidestZ);
                 Vector3 to = from + xf.Basis.X * side * reach;
                 // Disposed straight away: one of these is made every tick, and left to
                 // the garbage collector they piled up and could crash Godot on quit.
@@ -185,7 +196,27 @@ namespace HoverRacer
             var glass = new MeshPart();
             var lines = new MeshPart();
             var panels = new MeshPart();
+            _shape.Hull(paint, glass, lines, panels);
 
+            Color accent = _shape.Accent;
+            var paintMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.1f, Roughness = 0.62f };
+            var glassMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.55f, Roughness = 0.14f };
+            var lineMaterial = new StandardMaterial3D { AlbedoColor = accent * 0.25f, EmissionEnabled = true, Emission = accent, EmissionEnergyMultiplier = 1.25f };
+            _panelMaterial = new StandardMaterial3D { AlbedoColor = accent * 0.35f, EmissionEnabled = true, Emission = accent, Roughness = 0.35f };
+
+            var mesh = new ArrayMesh();
+            paint.AddTo(mesh, paintMaterial);
+            glass.AddTo(mesh, glassMaterial);
+            lines.AddTo(mesh, lineMaterial);
+            panels.AddTo(mesh, _panelMaterial);
+            AddMesh("Hull", mesh, null, true);
+        }
+
+        internal static float WingTipZ => Z(200);
+
+        /// <summary>The Kingfisher's own hull, for CarShape.Kingfisher.</summary>
+        internal static void KingfisherHull(MeshPart paint, MeshPart glass, MeshPart lines, MeshPart panels)
+        {
             // --- Dark wing: outline from the nose, round the tip, to the rear notch.
             Vector3[] wing =
             {
@@ -248,18 +279,6 @@ namespace HoverRacer
             paint.Side = 1;
             BuildNozzles(paint);
             BuildJetPods(paint);
-
-            var paintMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.1f, Roughness = 0.62f };
-            var glassMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.55f, Roughness = 0.14f };
-            var lineMaterial = new StandardMaterial3D { AlbedoColor = Cyan * 0.25f, EmissionEnabled = true, Emission = Cyan, EmissionEnergyMultiplier = 1.25f };
-            _panelMaterial = new StandardMaterial3D { AlbedoColor = Cyan * 0.35f, EmissionEnabled = true, Emission = Cyan, Roughness = 0.35f };
-
-            var mesh = new ArrayMesh();
-            paint.AddTo(mesh, paintMaterial);
-            glass.AddTo(mesh, glassMaterial);
-            lines.AddTo(mesh, lineMaterial);
-            panels.AddTo(mesh, _panelMaterial);
-            AddMesh("Hull", mesh, null, true);
         }
 
         /// <summary>The faceted top of the pale body (one half).</summary>
@@ -404,7 +423,7 @@ namespace HoverRacer
             }
         }
 
-        private static Basis JetBasis(int index)
+        internal static Basis JetBasis(int index)
         {
             float outward = index % 2 == 0 ? 1.0f : -1.0f;
             return new Basis(Vector3.Right, JetTilt) * new Basis(Vector3.Back, outward * 0.12f);
@@ -453,13 +472,14 @@ namespace HoverRacer
         private void BuildJets()
         {
             const int n = 16;
+            float radius = _shape.JetRadius;
             var disc = new MeshPart();
             var halo = new MeshPart();
             for (int i = 0; i < n; i++)
             {
                 Vector3 d0 = Flat(i, n), d1 = Flat(i + 1, n);
-                disc.Tri(Vector3.Zero, d0 * JetRadius, d1 * JetRadius, Vector3.Up, Colors.White);
-                halo.Fade(Vector3.Zero, d0 * JetRadius * 3.0f, d1 * JetRadius * 3.0f, 1.0f, 0.0f, 0.0f);
+                disc.Tri(Vector3.Zero, d0 * radius, d1 * radius, Vector3.Up, Colors.White);
+                halo.Fade(Vector3.Zero, d0 * radius * 3.0f, d1 * radius * 3.0f, 1.0f, 0.0f, 0.0f);
             }
 
             var discMesh = new ArrayMesh();
@@ -471,7 +491,7 @@ namespace HoverRacer
             {
                 _jetMaterials[j] = new StandardMaterial3D { EmissionEnabled = true, Roughness = 1.0f, MetallicSpecular = 0.1f } /* no sun glint, or an idle jet looks lit */;
                 _jetHaloMaterials[j] = GlowMaterial();
-                var t = new Transform3D(JetBasis(j), JetPositions[j]);
+                var t = new Transform3D(JetBasis(j), _shape.Jets[j]);
                 AddMesh($"Jet{j}", discMesh, _jetMaterials[j], false).Transform = t.TranslatedLocal(new Vector3(0.0f, 0.005f, 0.0f));
                 _jetHalos[j] = AddMesh($"JetHalo{j}", haloMesh, _jetHaloMaterials[j], false);
                 _jetHalos[j].Transform = t.TranslatedLocal(new Vector3(0.0f, 0.06f, 0.0f));
@@ -487,21 +507,25 @@ namespace HoverRacer
             for (int i = 0; i < n; i++)
             {
                 Vector3 d0 = Around(i, n), d1 = Around(i + 1, n);
-                float r = NozzleRadius * 0.8f;
-                for (int side = -1; side <= 1; side += 2)
+                foreach (CarNozzle nozzle in _shape.Nozzles)
                 {
-                    Vector3 c = new Vector3(NozzleCentre.X * side, NozzleCentre.Y, NozzleCentre.Z - 0.08f);
-                    disc.Tri(c, c + d0 * r, c + d1 * r, Vector3.Back, Colors.White);
+                    float nr = nozzle.Radius * 0.8f;
+                    var stretch = new Vector3(nozzle.Stretch.X, nozzle.Stretch.Y, 1.0f);
+                    var spread = new Vector3(0.352f, 0.352f, 0.0f); // how far the glow reaches past the rim
+                    Vector3 c = nozzle.Centre - new Vector3(0, 0, 0.08f);
+                    disc.Tri(c, c + d0 * stretch * nr, c + d1 * stretch * nr, Vector3.Back, Colors.White);
                     Vector3 h = c + new Vector3(0, 0, 0.12f);
-                    halo.Fade(h, h + d0 * r * 3.2f, h + d1 * r * 3.2f, 1.0f, 0.0f, 0.0f);
+                    halo.Fade(h, h + d0 * (stretch * nr + spread), h + d1 * (stretch * nr + spread), 1.0f, 0.0f, 0.0f);
                 }
+
+                float r = NozzleRadius * 0.8f; // flames are scaled to their nozzle in SetEngine
 
                 // Flame: a bright inner cone inside a soft outer one, one metre long before scaling.
                 AddCone(flame, d0, d1, r * 0.9f, 1.0f, 0.5f);
                 AddCone(flame, d0, d1, r * 0.5f, 0.6f, 0.9f);
             }
 
-            _engineMaterial = new StandardMaterial3D { AlbedoColor = Cyan, EmissionEnabled = true };
+            _engineMaterial = new StandardMaterial3D { AlbedoColor = _shape.Accent, EmissionEnabled = true };
             _engineHaloMaterial = GlowMaterial();
             _flameMaterial = GlowMaterial();
             _trailMaterial = GlowMaterial();
@@ -515,17 +539,17 @@ namespace HoverRacer
 
             var flameMesh = new ArrayMesh();
             flame.AddTo(flameMesh, null);
-            for (int k = 0; k < 2; k++)
+            for (int k = 0; k < _flames.Length; k++)
             {
                 _flames[k] = AddMesh($"Flame{k}", flameMesh, _flameMaterial, false);
-                _flames[k].Position = new Vector3(NozzleCentre.X * (k == 0 ? -1 : 1), NozzleCentre.Y, NozzleCentre.Z - 0.04f);
+                _flames[k].Position = _shape.Nozzles[k].Centre - new Vector3(0.0f, 0.0f, 0.04f);
             }
 
             // The five thin light trails from the cover. They stretch with speed.
             var trail = new MeshPart();
             for (int i = -2; i <= 2; i++)
             {
-                float x = i * 0.275f, w = 0.018f;
+                float x = i * _shape.TrailGap, w = 0.018f;
                 Vector3 a = new Vector3(x - w, 0, 0), b = new Vector3(x + w, 0, 0), back = new Vector3(0, 0, 1.0f);
                 trail.Fade(a, b, b + back, 1.0f, 1.0f, 0.0f);
                 trail.Fade(a, b + back, a + back, 1.0f, 0.0f, 0.0f);
@@ -534,7 +558,7 @@ namespace HoverRacer
             var trailMesh = new ArrayMesh();
             trail.AddTo(trailMesh, null);
             _trails = AddMesh("Trails", trailMesh, _trailMaterial, false);
-            _trails.Position = new Vector3(0.0f, 0.0f, RearZ - 0.1f);
+            _trails.Position = new Vector3(0.0f, 0.0f, _shape.RearZ - 0.1f);
         }
 
         // ------------------------------------------------------------------
@@ -630,7 +654,7 @@ namespace HoverRacer
         /// rough outward direction and is flipped to match, so nothing ends up
         /// inside out, on either side of the mirror line.
         /// </summary>
-        private sealed class MeshPart
+        internal sealed class MeshPart
         {
             /// <summary>1 = as given, -1 = mirrored to the left half.</summary>
             public int Side { get; set; } = 1;

@@ -42,11 +42,12 @@ sed -i "s/public const string Number = \"[^\"]*\";/public const string Number = 
 cd "$WORK/HoverRacer"
 timeout 300 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 "$GODOT" --headless --path . --build-solutions --quit >/dev/null 2>&1 || true
-if ! dotnet build HoverRacer.sln 2>&1 | tee "$WORK/dotnet.log" | grep -q "Build succeeded"; then grep -E " error " "$WORK/dotnet.log" | head -20; echo "== build FAILED"; exit 1; fi
+dotnet build HoverRacer.sln >"$WORK/dotnet.log" 2>&1 || true
+if ! grep -q "Build succeeded" "$WORK/dotnet.log"; then grep -E " error " "$WORK/dotnet.log" | head -20 || true; echo "== build FAILED"; exit 1; fi
 echo "== compiled"
 
 # Quick check: the game starts, runs 400 frames and quits with no errors.
-out=$(timeout 180 "$GODOT" --headless --path . --quit-after 400 2>&1 || true)
+out=$(timeout 180 "$GODOT" --headless --path . -- --check-frames 400 2>&1 || true)
 if echo "$out" | grep -qE "ERROR|Exception|FATAL"; then echo "$out" | grep -E "ERROR|Exception|FATAL" | head -10; echo "== quick check FAILED"; exit 1; fi
 echo "== quick check passed (starts, runs, quits cleanly)"
 
@@ -55,12 +56,13 @@ if [ -n "$laps" ]; then
   rm -rf "${WORK:?}/check"; cp -r "$WORK/HoverRacer" "$WORK/check"
   for f in "$REPO"/tools/test/*.cs.txt; do cp "$f" "$WORK/check/$(basename "${f%.txt}")"; done
   cp "$REPO"/tools/test/*.tscn "$WORK/check/"
-  cd "$WORK/check"; dotnet build HoverRacer.sln 2>&1 | grep -E " error " | head -5 || true
+  cd "$WORK/check"; dotnet build HoverRacer.sln >"$WORK/check.log" 2>&1 || true; grep -E " error " "$WORK/check.log" | head -5 || true
   "$GODOT" --headless --path . --build-solutions --quit >/dev/null 2>&1 || true
   for m in $laps; do
     echo "== laps, map $m"
     route=""; [ "$m" = 3 ] || [ "$m" = 4 ] && route="route=mix"
-    timeout 600 "$GODOT" --headless --path . res://T.tscn --fixed-fps 120 -- mode=$m $route laps=3 secs=250 2>&1 | grep -E "^LAP|^RESULT|Exception" | head -8
+    timeout 600 "$GODOT" --headless --path . res://T.tscn --fixed-fps 120 -- mode=$m $route laps=3 secs=250 >"$WORK/laps-$m.log" 2>&1 || true
+    grep -E "^LAP|^RESULT|Exception" "$WORK/laps-$m.log" | head -8 || true
   done
   cd "$WORK/HoverRacer"
 fi

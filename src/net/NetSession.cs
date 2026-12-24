@@ -7,7 +7,7 @@ using System.Linq;
 namespace HoverRacer
 {
     /// <summary>One place on the grid of a network race: whose PC runs it.</summary>
-    public sealed record NetSeat(int Owner, bool Computer, string Name, int Paint);
+    public sealed record NetSeat(int Owner, bool Computer, string Name, int Paint, string Car);
 
     /// <summary>
     /// Racing between PCs. One hosts; the others join it by its address. The host keeps the
@@ -58,7 +58,7 @@ namespace HoverRacer
         private ENetConnection _connection;
         private ENetPacketPeer _host;     // on a joining PC
         private ulong _since, _lastFrame, _hostHeard;
-        private string _name = "PLAYER", _address = "";
+        private string _name = "Player", _address = "", _car = "";
         private int _paint, _nextId = 1;
         private Func<int, string> _trackName = mode => "";
 
@@ -112,7 +112,7 @@ namespace HoverRacer
         // ---------------------------------------------------------------- starting and stopping
 
         /// <summary>Host a race. Returns "" or what went wrong.</summary>
-        public string Host(string name, int paint)
+        public string Host(string name, int paint, string car)
         {
             Close();
             Error error = Error.Failed;
@@ -135,7 +135,7 @@ namespace HoverRacer
             _nextId = 1;
             _offset = 0.0;
             _name = NetPacket.CleanName(name);
-            _players.Add(new NetPlayer { Id = 0, Name = _name, Paint = paint });
+            _players.Add(new NetPlayer { Id = 0, Name = _name, Paint = paint, Car = car });
             Now = Phase.Lobby;
             _lastOrder.Clear();
             InTheList = _answering.Answer(() => new FoundGame("", HostPort, BuildInfo.Number, _name, _trackName(Options.Mode), _players.Count, Now != Phase.Lobby));
@@ -144,7 +144,7 @@ namespace HoverRacer
         }
 
         /// <summary>Join the race at an address: an IP, a PC's name, or either with :port. Returns "" or what went wrong.</summary>
-        public string Join(string address, string name, int paint, int port = Port)
+        public string Join(string address, string name, int paint, string car, int port = Port)
         {
             Close();
             address = address.Trim();
@@ -179,6 +179,7 @@ namespace HoverRacer
             _address = address;
             _name = NetPacket.CleanName(name);
             _paint = paint;
+            _car = car;
             _pings.Clear();
             _since = _hostHeard = Time.GetTicksMsec();
             Now = Phase.Joining;
@@ -261,13 +262,29 @@ namespace HoverRacer
             }
 
             me.Paint = _paint = wanted;
+            SendLook(me);
+        }
+
+        /// <summary>Drive another car in the next race.</summary>
+        public void SetCar(string car)
+        {
+            NetPlayer me = _players.FirstOrDefault(p => p.Id == MyId);
+            if (me != null)
+            {
+                me.Car = _car = car;
+                SendLook(me);
+            }
+        }
+
+        private void SendLook(NetPlayer me)
+        {
             if (IsHost)
             {
                 SendLobby();
             }
             else
             {
-                _host.Send(0, NetPacket.Make(NetMessage.Paint, w => w.Write((byte)wanted)), (int)ENetPacketPeer.FlagReliable);
+                _host.Send(0, NetPacket.Make(NetMessage.Look, w => { w.Write((byte)me.Paint); w.Write(me.Car); }), (int)ENetPacketPeer.FlagReliable);
             }
 
             LobbyChanged?.Invoke();
@@ -288,11 +305,11 @@ namespace HoverRacer
         {
             SendAll(NetPacket.Make(NetMessage.Lobby, w =>
             {
-                w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); w.Write((byte)Options.Computers); w.Write(Now != Phase.Lobby);
+                w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); w.Write((byte)Options.Computers); w.Write((byte)Options.Level); w.Write(Options.CatchUp); w.Write(Now != Phase.Lobby);
                 w.Write((byte)_players.Count);
                 foreach (NetPlayer p in _players)
                 {
-                    w.Write((byte)p.Id); w.Write(p.Name); w.Write((byte)p.Paint);
+                    w.Write((byte)p.Id); w.Write(p.Name); w.Write((byte)p.Paint); w.Write(p.Car);
                 }
             }), true);
         }
@@ -310,7 +327,7 @@ namespace HoverRacer
         }
 
         /// <summary>
-        /// The starting spots. First race: computers in front, then the players who joined, then
+        /// The starting spots. First race: AI racers in front, then the players who joined, then
         /// the host. After that the last race turned round, so whoever won starts at the back.
         /// </summary>
         private NetSeat[] MakeGrid()
@@ -321,15 +338,10 @@ namespace HoverRacer
                 players = players.OrderByDescending(p => _lastOrder.Contains(p.Id) ? _lastOrder.IndexOf(p.Id) : 99).ToList();
             }
 
-            int computers = Math.Clamp(Options.Computers, 0, RaceSetup.MaxCars - players.Count);
-            var free = Enumerable.Range(0, CarPaint.Colors.Length).Where(c => players.All(p => p.Paint != c)).ToList();
-            var seats = new List<NetSeat>();
-            for (int i = 0; i < computers; i++)
-            {
-                seats.Add(new NetSeat(0, true, ComputerNames.For(i), free[i % Math.Max(1, free.Count)]));
-            }
-
-            seats.AddRange(players.Select(p => new NetSeat(p.Id, false, p.Name, p.Paint)));
+            // The roster wants entrants; who they belong to is remembered by name, which is unique among people.
+            var people = players.Select(p => new Entrant(p.Name, Driver.Remote, p.Paint, p.Car)).ToList();
+            var seats = AiRoster.FillGrid(people, Math.Min(RaceSetup.MaxCars, people.Count + Options.Computers))
+                .Select(e => e.Driver == Driver.Computer ? new NetSeat(0, true, e.Name, e.Paint, e.Car) : new NetSeat(players.First(p => p.Name == e.Name).Id, false, e.Name, e.Paint, e.Car));
             return seats.ToArray();
         }
 
@@ -342,7 +354,7 @@ namespace HoverRacer
                 w.Write(_raceNumber); w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); w.Write((byte)seats.Length);
                 foreach (NetSeat s in seats)
                 {
-                    w.Write((byte)s.Owner); w.Write(s.Computer); w.Write(s.Name); w.Write((byte)s.Paint);
+                    w.Write((byte)s.Owner); w.Write(s.Computer); w.Write(s.Name); w.Write((byte)s.Paint); w.Write(s.Car);
                 }
 
                 w.Write((ushort)_tuning.Length);
@@ -360,8 +372,8 @@ namespace HoverRacer
             _since = Time.GetTicksMsec();
             RaceGoingOn = false;
             Now = Phase.Loading;
-            var grid = seats.Select(s => new Entrant(s.Name, s.Owner != MyId ? Driver.Remote : (s.Computer ? Driver.Computer : Driver.Player), s.Paint, RemoteComputer: s.Computer && s.Owner != MyId)).ToList();
-            SetUpRace?.Invoke(new RaceSetup(mode, laps, grid), _tuning);
+            var grid = seats.Select(s => new Entrant(s.Name, s.Owner != MyId ? Driver.Remote : (s.Computer ? Driver.Computer : Driver.Player), s.Paint, s.Car, RemoteComputer: s.Computer && s.Owner != MyId)).ToList();
+            SetUpRace?.Invoke(new RaceSetup(mode, laps, grid) { Level = Options.Level, CatchUp = Options.CatchUp }, _tuning);
         }
 
         /// <summary>This PC has the race loaded and its cars on the grid.</summary>
@@ -600,7 +612,7 @@ namespace HoverRacer
             {
                 peer.Send(0, NetPacket.Make(NetMessage.Hello, w =>
                 {
-                    w.Write(NetPacket.Mark); w.Write(BuildInfo.Number); w.Write(_name); w.Write((byte)_paint);
+                    w.Write(NetPacket.Mark); w.Write(BuildInfo.Number); w.Write(_name); w.Write((byte)_paint); w.Write(_car);
                 }), (int)ENetPacketPeer.FlagReliable);
             }
         }
@@ -709,8 +721,9 @@ namespace HoverRacer
                 case NetMessage.Finished:
                     if (HearFinished(r, player.Id)) Relay(packet, player.Id, true);
                     break;
-                case NetMessage.Paint:
+                case NetMessage.Look:
                     int wanted = r.ReadByte();
+                    player.Car = CarProfile.Find(r.ReadString())?.Id ?? player.Car;
                     player.Paint = -1;
                     player.Paint = FreePaint(wanted % CarPaint.Colors.Length);
                     SendLobby();
@@ -746,7 +759,7 @@ namespace HoverRacer
             string name = NetPacket.CleanName(r.ReadString());
             string unique = name;
             for (int n = 2; _players.Any(p => p.Name == unique); n++) unique = $"{name} {n}";
-            var player = new NetPlayer { Id = _nextId++, Name = unique, Paint = FreePaint(r.ReadByte() % CarPaint.Colors.Length), Peer = peer, Heard = Time.GetTicksMsec() };
+            var player = new NetPlayer { Id = _nextId++, Name = unique, Paint = FreePaint(r.ReadByte() % CarPaint.Colors.Length), Car = CarProfile.Find(r.ReadString())?.Id ?? CarProfile.First.Id, Peer = peer, Heard = Time.GetTicksMsec() };
             _players.Add(player);
             peer.Send(0, NetPacket.Make(NetMessage.Welcome, w => w.Write((byte)player.Id)), (int)ENetPacketPeer.FlagReliable);
             SendLobby();
@@ -827,13 +840,15 @@ namespace HoverRacer
             Options.Mode = r.ReadByte();
             Options.Laps = r.ReadByte();
             Options.Computers = r.ReadByte();
+            Options.Level = (AiLevel)Math.Min((int)r.ReadByte(), (int)AiLevel.Hard);
+            Options.CatchUp = r.ReadBoolean();
             bool racing = r.ReadBoolean();
             RaceGoingOn = racing && Now == Phase.Lobby;
             int count = r.ReadByte();
             var players = new List<NetPlayer>();
             for (int i = 0; i < count; i++)
             {
-                players.Add(new NetPlayer { Id = r.ReadByte(), Name = NetPacket.CleanName(r.ReadString()), Paint = r.ReadByte() % CarPaint.Colors.Length });
+                players.Add(new NetPlayer { Id = r.ReadByte(), Name = NetPacket.CleanName(r.ReadString()), Paint = r.ReadByte() % CarPaint.Colors.Length, Car = CarProfile.Find(r.ReadString())?.Id ?? CarProfile.First.Id });
             }
 
             _players.Clear();
@@ -848,7 +863,7 @@ namespace HoverRacer
             var seats = new NetSeat[count];
             for (int i = 0; i < count; i++)
             {
-                seats[i] = new NetSeat(r.ReadByte(), r.ReadBoolean(), NetPacket.CleanName(r.ReadString()), r.ReadByte() % CarPaint.Colors.Length);
+                seats[i] = new NetSeat(r.ReadByte(), r.ReadBoolean(), NetPacket.CleanName(r.ReadString()), r.ReadByte() % CarPaint.Colors.Length, CarProfile.Find(r.ReadString())?.Id ?? CarProfile.First.Id);
             }
 
             var tuning = new float[r.ReadUInt16()];

@@ -21,7 +21,7 @@ namespace HoverRacer
         Left = 9,     // host: this player has gone
         ToLobby = 10, // host: the race is over, back to the lobby
         Bye = 11,     // leaving on purpose
-        Paint = 12,   // joining PC: change my color
+        Look = 12,    // joining PC: change my color and car
         Ping = 20,
         Pong = 21,
         Cars = 30,    // where the cars I run are, about 60 times a second
@@ -35,6 +35,7 @@ namespace HoverRacer
         public int Id;
         public string Name = "";
         public int Paint;
+        public string Car = "";        // CarProfile Id
         public bool Ready;             // has the race loaded
         public ENetPacketPeer Peer;    // on the host only
         public ulong Heard;            // when a packet last came, ms
@@ -46,6 +47,8 @@ namespace HoverRacer
         public int Mode = 4;
         public int Laps = RaceSetup.DefaultLaps;
         public int Computers = 4;
+        public AiLevel Level = AiLevel.Medium;
+        public bool CatchUp;           // AI racers only
     }
 
     /// <summary>Where one car is and what it is doing, as sent between PCs.</summary>
@@ -121,12 +124,12 @@ namespace HoverRacer
         public static BinaryReader Read(byte[] packet) => new BinaryReader(new MemoryStream(packet, false), Encoding.UTF8);
 
         /// <summary>A name fit to show: one short line of ordinary characters.</summary>
-        public static string CleanName(string name, string fallback = "PLAYER")
+        public static string CleanName(string name, string fallback = "Player")
         {
             var kept = new StringBuilder();
             foreach (char c in (name ?? "").Trim())
             {
-                if (!char.IsControl(c) && !char.IsSurrogate(c) && kept.Length < 14) kept.Append(char.ToUpperInvariant(c));
+                if (!char.IsControl(c) && !char.IsSurrogate(c) && kept.Length < 14) kept.Append(c);
             }
 
             string clean = kept.ToString().Trim();
