@@ -27,7 +27,7 @@ changed and what you checked. The beta thread merges it into main and releases t
                                     (1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys, 5 Icefall Pass)
 
 Only the beta thread runs `tools/build.sh --release`: it takes the next build number, tags
-`build-N`, pushes, and copies both zips to the shared folder. The number shows small in the
+`build-N`, pushes, and copies both zips to the shared folder, and keeps the Windows zip as `builds/HoverRacer-build-N.zip`. The number shows small in the
 game's bottom left, so a screenshot tells us which build it is. To go back to any build:
 `git checkout build-N`.
 
