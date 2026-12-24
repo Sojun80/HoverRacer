@@ -14,7 +14,7 @@ in Sojun's chat). `main` on https://github.com/Sojun80/HoverRacer is the one tru
 4. **Who merges:** Claude Code's pull requests are merged by Sojun, or by Claude Code when Sojun says so.
    The cloud side merges its own branches, in one session (its release session), after Sojun has seen them.
    Before merging, bring your branch up to date with main and run `tools/build.sh --check-only`.
-5. **Only the cloud side numbers builds** (`tools/build.sh --release`, tags `build-N`), so two different
+5. **Only the cloud side numbers builds** (`tools/build.sh --release`), so two different
    zips never share a number. Claude Code makes its own zips with plain `tools/build.sh`; those show
    as `4+dev-abc1234`. If Sojun wants a numbered build made on the PC, that's fine, one side at a time.
 
@@ -38,7 +38,7 @@ Skyway is 4. On Windows, run it in Git Bash. If it can't find Godot, set `GODOT`
 scenes that need real time, like the network races (NR). The scenes are listed under Test tools.
 
 The build number shows small in the game's bottom left, so a screenshot tells us which build it is.
-To go back to any build: `git checkout build-N`.
+`tools/release/BUILDS.txt` lists every build with its commit, so `git checkout <commit>` goes back to it.
 
 ## Cloud side only
 
@@ -60,7 +60,7 @@ what you checked. The release session does this for every merge:
     git push github main && git push origin main
 
 `tools/build.sh --release` stops if either `main` has work this clone lacks. It then takes the next number,
-tags it, pushes to both, and copies the zips to the shared folder (`builds/HoverRacer-build-N.zip`).
+adds it to `BUILDS.txt`, tags it, pushes to both, and copies the zips to the shared folder (`builds/HoverRacer-build-N.zip`).
 The shared folder's `HoverRacer/` is a plain copy refreshed at each release, for reading only.
 
 ## Test tools

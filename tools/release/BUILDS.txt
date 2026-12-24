@@ -1,0 +1,6 @@
+# Every numbered build: number, commit, when it was sent. tools/build.sh reads the last number from here.
+# From build 5 on, the commit is the one called "Build N", which adds the line.
+1 2d6afb18f9 2026-12-24 05:50 UTC
+2 cc7777d9d1 2026-12-24 06:18 UTC
+3 b0aabe1da1 2026-12-24 07:10 UTC
+4 2acf97d339 2026-12-24 07:24 UTC

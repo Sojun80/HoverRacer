@@ -72,7 +72,8 @@ if [ $release = 1 ]; then
   done
   [ -n "$remotes" ] || { echo "Can't reach any remote."; exit 1; }
 fi
-last=$(git tag -l 'build-*' | sed 's/^build-//' | sort -n | tail -1); last=${last:-0}
+# The last build's number: from the list, or from the tags if they are ahead of it.
+last=$( { sed -n 's/^\([0-9][0-9]*\) .*/\1/p' tools/release/BUILDS.txt; git tag -l 'build-*' | sed 's/^build-//'; } | sort -n | tail -1)
 if [ $release = 1 ]; then
   number=$((last + 1)); label="$number"
 else
@@ -134,8 +135,14 @@ echo "== zips in $REPO/dist (build $label)"
 
 if [ $release = 1 ]; then
   cd "$REPO"
-  git tag -a "build-$number" -m "Build $number, zip sent $(date -u '+%Y-%m-%d %H:%M UTC')"
-  for r in $remotes; do git push -q "$r" HEAD:main "build-$number"; echo "== pushed to $r"; done
+  now=$(date -u '+%Y-%m-%d %H:%M UTC')
+  echo "$number - $now" >> tools/release/BUILDS.txt
+  git commit -q -m "Build $number" tools/release/BUILDS.txt
+  git tag -a "build-$number" -m "Build $number, zip sent $now"
+  for r in $remotes; do
+    git push -q "$r" HEAD:main; echo "== pushed to $r"
+    git push -q "$r" "build-$number" || echo "== WARNING: $r didn't take the tag build-$number. The build is still in tools/release/BUILDS.txt"
+  done
   if [ -d "$SHARED" ]; then
     cp dist/HoverRacer-Windows.zip dist/HoverRacer-source.zip "$SHARED/"
     mkdir -p "$SHARED/builds"
