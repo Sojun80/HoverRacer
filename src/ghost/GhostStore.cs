@@ -64,6 +64,11 @@ namespace HoverRacer
                     n.AddRange(new[] { p.From, p.To, p.Centre, p.Width, p.Water ? 1.0f : 0.0f });
                 }
 
+                foreach (BoostPad p in road.Pads)
+                {
+                    n.AddRange(new[] { p.From, p.Length, p.Centre, p.Width });
+                }
+
                 foreach (int checkpoint in road.Checkpoints)
                 {
                     n.Add(checkpoint);

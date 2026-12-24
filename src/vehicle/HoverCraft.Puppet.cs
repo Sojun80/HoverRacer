@@ -127,6 +127,7 @@ namespace HoverRacer
             _boostFiredLevel = boost2 ? 2 : 1;
             _boostLength = 0.2f;
             _boostTimer = boost1 || boost2 ? 0.12f : 0.0f;
+            _padTimer = (_word.Flags & CarState.FlagPad) != 0 ? 0.12f : 0.0f;
             _yawRate = _word.Spin.Dot(GlobalTransform.Basis.Y);
             UpdateVisualBank(speed, dt);
             for (int j = 0; j < 4; j++) _jetTargets[j] = 0.0f;
@@ -143,6 +144,7 @@ namespace HoverRacer
             if (IsDrifting) flags |= CarState.FlagDrift;
             if (IsDriftBoosting) flags |= _boostFiredLevel == 2 ? CarState.FlagBoost2 : CarState.FlagBoost1;
             if (Energy.Boosting) flags |= CarState.FlagEnergy;
+            if (IsPadBoosting) flags |= CarState.FlagPad;
             if (untouchable) flags |= CarState.FlagUntouchable;
             if (laps.OnAlternateRoute) flags |= CarState.FlagBranch;
             return new CarState

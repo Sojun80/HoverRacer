@@ -98,6 +98,9 @@ namespace HoverRacer
         // [energy]
         public EnergyTuning Energy { get; } = new EnergyTuning();
 
+        // [pads]
+        public PadTuning Pads { get; } = new PadTuning();
+
         // [camera]
         public float CameraDistance = 6.5f;
         public float CameraHeight = 2.4f;
@@ -267,6 +270,7 @@ namespace HoverRacer
             BoostWallHitLoss = Mathf.Max(1.0f, Get(file, "boost", "wall_hit_loss", BoostWallHitLoss));
 
             Energy.Load(file);
+            Pads.Load(file);
 
             CameraDistance = Get(file, "camera", "distance", CameraDistance);
             CameraHeight = Get(file, "camera", "height", CameraHeight);
