@@ -3,8 +3,9 @@ using Godot;
 namespace HoverRacer
 {
     /// <summary>
-    /// The energy bar. Holding the boost button spends it; it comes back slowly by
-    /// itself, and faster from slides that earn a drift boost. Only boosting uses it today.
+    /// The energy bar. Holding the boost button spends it. It comes back slowly by itself,
+    /// faster while the car is near its full speed, and in one go from slides that earn a
+    /// drift boost. Only boosting uses it today.
     /// </summary>
     public sealed class EnergyTank
     {
@@ -13,6 +14,9 @@ namespace HoverRacer
 
         /// <summary>True while the boost is on. It stays on through the air, where nothing is spent.</summary>
         public bool Boosting { get; private set; }
+
+        /// <summary>True while the car's speed is filling it, for the HUD.</summary>
+        public bool FillingFast { get; private set; }
 
         /// <summary>Goes up each time the boost runs dry or is asked for with too little left, for the HUD and sound.</summary>
         public int Refusals { get; private set; }
@@ -30,6 +34,7 @@ namespace HoverRacer
         {
             Level = level;
             Boosting = boosting;
+            FillingFast = false;
         }
 
         /// <summary>Pay in a slide's share.</summary>
@@ -47,8 +52,9 @@ namespace HoverRacer
         /// <summary>
         /// One physics tick. allowed: boosting makes sense here (not held on the line,
         /// braking or off the road). pushing: the craft is on the ground, so the boost does something.
+        /// fast: at or over fast_share of the car's full speed, however it got there.
         /// </summary>
-        public void Step(EnergyTuning e, bool pressed, bool allowed, bool pushing, float dt)
+        public void Step(EnergyTuning e, bool pressed, bool allowed, bool pushing, bool fast, float dt)
         {
             if (!pressed)
             {
@@ -63,9 +69,11 @@ namespace HoverRacer
             }
 
             Boosting = wanted;
+            FillingFast = !Boosting && fast && e.FastRefillTime > 0.0f && Level < 1.0f;
             if (!Boosting)
             {
-                Level = e.RefillTime > 0.0f ? Mathf.Min(1.0f, Level + dt / e.RefillTime) : Level;
+                float fill = (e.RefillTime > 0.0f ? dt / e.RefillTime : 0.0f) + (FillingFast ? dt / e.FastRefillTime : 0.0f);
+                Level = Mathf.Min(1.0f, Level + fill);
             }
             else if (pushing)
             {

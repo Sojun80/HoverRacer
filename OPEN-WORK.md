@@ -9,6 +9,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | --- | --- | --- |
 | Slide boosts: the first one 33% sooner, to pay off in small turns | `slide-charge` | Sojun: smaller first boost, or the big one sooner too? |
 | Boost pads (`>>>`) on the Icefall Pass ice banks | `boost-pads` | Sojun's word on the clip |
+| Energy from speed: 90% of a car's full speed fills the bar | `cloud/energy-at-speed` | Sojun's word on the clip |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 | Riviera Keys: a beach drop, a bridge gap, more linked slides | none yet | Sojun's pick of what to build first |
 | Build 5 | main | the first two rows |

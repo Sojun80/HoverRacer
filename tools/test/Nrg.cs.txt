@@ -17,7 +17,7 @@ public partial class Nrg : Node3D
         if (_set > 0 && --_set == 0) _c.LinearVelocity = new Vector3(0, 0, -_v / 3.6f);
         switch (_step)
         {
-            case 0: if (s > 0.5) { Buttons(); Say(L == 1, $"starts full ({L:0.00})"); Hold(InputSetup.Throttle, true); Run(270); Next(); } break;
+            case 0: if (s > 0.5) { Buttons(); _c.Tuning.Energy.FastRefillTime = 0; Say(L == 1, $"starts full ({L:0.00})"); Hold(InputSetup.Throttle, true); Run(270); Next(); } break;
             case 1: if (s > 1.5) { _a = k; Hold(InputSetup.Boost, true); Next(); } break;
             case 2:
                 if (s > 1.0 && _b == 0) _b = k;
@@ -39,7 +39,18 @@ public partial class Nrg : Node3D
             case 17: if (Slid(s)) Next(); break;
             case 18: if (s > 0.2) { Slide(2.2f); Next(); } break;
             case 19: if (Slid(s)) Next(); break;
-            case 20: GD.Print(_bad == 0 ? "NRG all good" : $"NRG {_bad} FAILED"); GetTree().Quit(); _step++; break;
+            // Speed fills it: at 90% of max_speed + max_extra, each car by its own numbers.
+            case 20: { string say = ""; bool ok = true; foreach (var (car, want) in new[] { (CarProfile.Light, 279), (CarProfile.Heavy, 301), (CarProfile.First, 288) }) { _m.SetCar(car); say += $" {car.Name} {_c.FillSpeedKmh:0}"; ok &= Math.Abs(_c.FillSpeedKmh - want) < 1; } Say(ok, "fill speeds:" + say); _slow = _c.Tuning.Energy.RefillTime; _quick = _c.Tuning.Energy.FastRefillTime; Hold(InputSetup.Throttle, true); Next(); } break;
+            case 21: if (s > 0.5) { Run(300); Next(); } break;
+            case 22: Extra(14); if (s > 0.2) { Empty(); Next(); } break;
+            case 23: Extra(14); if (s > 2) { float want = 0.05f + 2 / _slow + 2 / _quick; Say(_c.Energy.FillingFast && Math.Abs(L - want) < 0.01f, $"{k:0} km/h: filling, 0.05 to {L:0.00} in 2 s"); Hold(InputSetup.Boost, true); Next(); } break;
+            case 24: Extra(14); if (s > 0.3) { Say(_c.Energy.Boosting && !_c.Energy.FillingFast, $"boosting at {k:0} km/h: speed fills nothing"); Hold(InputSetup.Boost, false); Run(280); Next(); } break;
+            case 25: Extra(3); if (s > 0.2) { Empty(); Next(); } break;
+            case 26: Extra(3); if (s > 2) { Say(!_c.Energy.FillingFast && Math.Abs(L - 0.05f - 2 / _slow) < 0.01f, $"{k:0} km/h: only the slow refill, 0.05 to {L:0.00} in 2 s"); Run(270); Next(); } break;
+            case 27: Extra(0); if (s > 0.2) { Empty(); _c.Energy.Earn(0.45f); Hold(InputSetup.Boost, true); Next(); } break;
+            case 28: Extra(0); if (s > 1) { Hold(InputSetup.Boost, false); Next(); } break;
+            case 29: Extra(0); if (s > 4) { float spent = 1 / _c.Tuning.Energy.BoostTime, back = L - (0.5f - spent + 4 / _slow); Say(back >= 0 && back < 0.3f * spent, $"a 1 s boost from {_c.BaseTopSpeed * 3.6f:0} km/h costs {spent:0.00} and its leftover speed gives back {back:0.00}"); Next(); } break;
+            case 30: GD.Print(_bad == 0 ? "NRG all good" : $"NRG {_bad} FAILED"); GetTree().Quit(); _step++; break;
         }
     }
     void Buttons()
@@ -49,6 +60,7 @@ public partial class Nrg : Node3D
         Say(Is(K(Key.Ctrl, true), InputSetup.Boost) && Is(K(Key.Enter, false), InputSetup.Boost) && Is(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true }, InputSetup.Boost), "Ctrl, Enter and A boost");
         Say(Is(K(Key.W, true), InputSetup.Throttle) && Is(K(Key.A, true), InputSetup.SteerLeft) && Is(K(Key.Right, true), InputSetup.SteerRight) && Is(K(Key.Space, true), InputSetup.Drift) && Is(K(Key.Shift, true), InputSetup.Drift), "with Ctrl down, throttle, steering and drift keys still work");
     }
+    float _slow, _quick; void Extra(float v) => typeof(HoverCraft).GetProperty("MomentumBonus").SetValue(_c, v);
     float _slideTime; bool _paid;
     void Slide(float time) { _slideTime = time; _paid = false; Hold(InputSetup.Throttle, true); Run(180); }
     bool Slid(double s)

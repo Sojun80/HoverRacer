@@ -47,6 +47,9 @@ namespace HoverRacer
         /// <summary>Top speed right now, including momentum, m/s.</summary>
         public float CurrentTopSpeed => BaseTopSpeed + MomentumBonus;
 
+        /// <summary>The speed that fills the energy bar, km/h: a share of the fastest this car goes without a boost, so it follows the car's own numbers.</summary>
+        public float FillSpeedKmh => (BaseTopSpeed + Tuning.MomentumMax) * Tuning.Energy.FastShare * 3.6f;
+
         /// <summary>Drift boost charged so far: 0 = none, 1 = small, 2 = big.</summary>
         public int BoostChargeLevel { get; private set; }
 
@@ -439,7 +442,7 @@ namespace HoverRacer
             }
 
             bool canBoost = !Held && OffRoadShare < 0.5f && Controls.Brake < 0.3f;
-            Energy.Step(t.Energy, Controls.Boost, canBoost, grounded > 0, dt);
+            Energy.Step(t.Energy, Controls.Boost, canBoost, grounded > 0, SpeedKmh >= FillSpeedKmh, dt);
 
             if (grounded == 0)
             {

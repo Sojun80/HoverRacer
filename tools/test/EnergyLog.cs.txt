@@ -1,0 +1,26 @@
+using Godot; using HoverRacer; using System.Linq;
+// Where a car's energy comes from and goes, for the T and AI scenes. Call Tick once per physics tick after the car moved.
+public sealed class EnergyLog
+{
+    static readonly int[] Shares = { 70, 75, 80, 85, 90, 95 }; readonly double[] _over = new double[6];
+    double _t, _fast, _after, _boost; double _gSlow, _gFast, _gSlide; float _was = -1;
+    /// <summary>Try other fill times without touching craft.cfg (below 0 = leave it).</summary>
+    public static void Set(HoverCraft c, float fast, float slow) { if (fast >= 0) c.Tuning.Energy.FastRefillTime = fast; if (slow >= 0) c.Tuning.Energy.RefillTime = slow; }
+    public void Tick(HoverCraft c, double dt)
+    {
+        var e = c.Tuning.Energy; float now = c.Energy.Level; _t += dt; bool fast = c.SpeedKmh >= c.FillSpeedKmh;
+        float share = c.SpeedKmh / (c.FillSpeedKmh / e.FastShare); for (int i = 0; i < 6; i++) if (!c.Energy.Boosting && share * 100 >= Shares[i]) _over[i] += dt;
+        if (c.Energy.Boosting) { _boost += dt; }
+        else
+        {
+            if (fast) { _fast += dt; if (c.SpeedKmh > c.CurrentTopSpeed * 3.6f + 2) _after += dt; }
+        }
+        if (_was >= 0 && now > _was)
+        {
+            float gain = now - _was, slow = c.Energy.Boosting || e.RefillTime <= 0 ? 0 : Mathf.Min(gain, (float)dt / e.RefillTime), speed = c.Energy.FillingFast ? Mathf.Min(gain - slow, (float)dt / e.FastRefillTime) : 0;
+            _gSlow += slow; _gFast += speed; _gSlide += gain - slow - speed;
+        }
+        _was = now;
+    }
+    public string Say(int laps) { double n = System.Math.Max(1, laps); return $"ENERGY at fill speed without boosting {100 * _fast / _t:0}% of the time ({100 * _after / System.Math.Max(_fast, 0.01):0}% of that above top speed, a boost or what is left of one), a lap: boost {_boost / n:0.0} s, bar gained {_gSlow / n:0.00} slow + {_gFast / n:0.00} speed + {_gSlide / n:0.00} slides; not boosting and over " + string.Join(", ", Enumerable.Range(0, 6).Select(i => $"{Shares[i]}%: {100 * _over[i] / _t:0}%")); }
+}

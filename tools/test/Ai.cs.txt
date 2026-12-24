@@ -4,7 +4,7 @@ using Godot; using HoverRacer; using System; using System.Collections.Generic; u
 public partial class Ai : Node
 {
     readonly Dictionary<string,string> A=new(); string S(string k,string d)=>A.TryGetValue(k,out var v)?v:d; float F(string k,float d)=>A.TryGetValue(k,out var v)?float.Parse(v,System.Globalization.CultureInfo.InvariantCulture):d;
-    class Car{public Racer R;public List<double> Laps=new();public int Backs,Bumps,Walls,Lap=1,Ch,Slides,B1,B2;public double Still,MaxStill,Boost,Last=-1;public Dictionary<string,int> Did=new();public string Pd="";public Vector3 V;public bool D;public float Top;public ComputerDriver Dr=>R.Craft.Controls as ComputerDriver;}
+    class Car{public Racer R;public List<double> Laps=new();public int Backs,Bumps,Walls,Lap=1,Ch,Slides,B1,B2;public double Still,MaxStill,Boost,Last=-1;public Dictionary<string,int> Did=new();public string Pd="";public Vector3 V;public bool D;public float Top;public readonly EnergyLog En=new();public ComputerDriver Dr=>R.Craft.Controls as ComputerDriver;}
     readonly List<Car> _cars=new(); Main _m; Race _r; bool _v,_done; readonly List<string> _log=new(); readonly List<string> _firstMin=new(); int[] _order; int _changes; double _sum; int _n; int _t; double _over; int _early; System.Diagnostics.Stopwatch _sw=new();
     public override void _Ready(){
         foreach(var a in OS.GetCmdlineUserArgs()){var k=a.Split('=');A[k[0]]=k.Length>1?k[1]:"1";}
@@ -23,7 +23,7 @@ public partial class Ai : Node
     public override void _PhysicsProcess(double dt){ if(_done)return;_t++; if(!_r.Started)return;
         foreach(var c in _cars){var x=c.R.Craft;var d=c.Dr;
             if(d!=null){if(d.Drift&&!c.D)c.Slides++;c.D=d.Drift;if(d.Doing!=c.Pd){c.Did[d.Doing]=c.Did.GetValueOrDefault(d.Doing)+1;c.Pd=d.Doing;}}
-            if(x.Energy.Boosting)c.Boost+=dt;c.Top=Mathf.Max(c.Top,x.SpeedKmh);int ch=x.BoostChargeLevel;if(ch==0&&c.Ch>0&&x.IsDriftBoosting){if(c.Ch==2)c.B2++;else c.B1++;}c.Ch=ch;
+            if(x.Energy.Boosting)c.Boost+=dt;if(!c.R.Finished)c.En.Tick(x,dt);EnergyLog.Set(x,F("fill",-1),F("refill",-1));c.Top=Mathf.Max(c.Top,x.SpeedKmh);int ch=x.BoostChargeLevel;if(ch==0&&c.Ch>0&&x.IsDriftBoosting){if(c.Ch==2)c.B2++;else c.B1++;}c.Ch=ch;
             float before=c.V.Length(),lost=before-x.LinearVelocity.Length();c.V=x.LinearVelocity;
             if(!c.R.Finished&&lost>20&&x.LinearVelocity.Length()<1.5f&&c.R.Untouchable>1.9){}
             if(c.R.Untouchable>1.99&&c.Still>=0){c.Backs++;c.Still=-1;_log.Add($"{_r.Clock:0.0} PUT BACK {c.R.Name} lap {c.R.Lap} at {Where(c)}: {c.R.Laps.OffReason} / {c.R.Laps.LastEvent}{(c.R.Finished?" (finished)":"")}");}
@@ -41,7 +41,7 @@ public partial class Ai : Node
         _log.Add($"{_r.Clock:0.0} trouble {c.R.Name} {(kind==0?"spun":kind==1?"thrown sideways":"turned round, stopped")} at {Where(c)}");
         if(kind==0)x.AngularVelocity+=x.GlobalBasis.Y*12;else if(kind==1)x.Shove(x.GlobalBasis.X*30);else{var b=x.GlobalTransform;x.RequestTeleport(new Transform3D(b.Basis.Rotated(b.Basis.Y.Normalized(),Mathf.Pi),b.Origin));} }
     void Finish(){ _done=true;_sw.Stop();
-        foreach(var r in _r.Standings){var c=_cars[r.Index];int G(string k)=>c.Did.GetValueOrDefault(k);GD.Print($"{(r.Finished?"P"+r.Place+" "+r.FinishTime.ToString("0.0"):"DNF lap "+r.Lap+" "+Where(c)),-9} from {r.Index+1} {r.Name,-7} laps {string.Join(" ",c.Laps.Select(q=>q.ToString("0.0")))} alt {r.Laps.AlternateLaps} | back {c.Backs} still {c.MaxStill:0.0} knocks {c.Bumps} walls {c.Walls} | top {c.Top:0} slides {c.Slides} b1 {c.B1} b2 {c.B2} energy {c.Boost:0.0}s | pass {G("pass")} def {G("defend")} slip {G("slip")} backup {G("back up")}");}
+        foreach(var r in _r.Standings){var c=_cars[r.Index];int G(string k)=>c.Did.GetValueOrDefault(k);GD.Print($"{(r.Finished?"P"+r.Place+" "+r.FinishTime.ToString("0.0"):"DNF lap "+r.Lap+" "+Where(c)),-9} from {r.Index+1} {r.Name,-7} laps {string.Join(" ",c.Laps.Select(q=>q.ToString("0.0")))} alt {r.Laps.AlternateLaps} | back {c.Backs} still {c.MaxStill:0.0} knocks {c.Bumps} walls {c.Walls} | top {c.Top:0} slides {c.Slides} b1 {c.B1} b2 {c.B2} energy {c.Boost:0.0}s | pass {G("pass")} def {G("defend")} slip {G("slip")} backup {G("back up")}");GD.Print($"  {r.Name} {r.Craft.Profile.Name} "+c.En.Say(c.Laps.Count));}
         GD.Print($"RESULT {_r.Track.Name} (fork {_r.Track.BranchFrom} join {_r.Track.BranchTo}) {_r.Setup.Level} seed {AiField.Seed}: put-backs {_cars.Sum(c=>c.Backs)}, knocks {_cars.Sum(c=>c.Bumps)/2} ({_early} in the first 12 s), wall hits {_cars.Sum(c=>c.Walls)}, longest still {_cars.Max(c=>c.MaxStill):0.0} s, place changes {_changes/2}, average field length {_sum/Math.Max(1,_n):0} m, {_sw.Elapsed.TotalMilliseconds/_t:0.000} ms a tick for everything");
         foreach(var l in _log.Take((int)F("log",_v?250:12)))GD.Print("  "+l);
         GameAudio.QuitGame(GetTree()); }

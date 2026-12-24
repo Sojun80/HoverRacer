@@ -7,7 +7,8 @@ namespace HoverRacer
     /// speed on the left, engine power on the right. Both fill from the bottom.
     /// Colour zones along each one let you read the range at a glance. On the
     /// speed gauge, pink marks the momentum built above your normal top speed
-    /// and a white tick marks your current top speed. On the power gauge,
+    /// and a white tick marks your current top speed. The cyan notch inside it is the
+    /// speed that fills the energy bar, with a cyan band while it does. On the power gauge,
     /// orange past 100% is a boost firing, and the charge level of a drift
     /// shows in the jets' colours (orange, then pink). Size and see-through
     /// amount come from [hud] in craft.cfg.
@@ -42,7 +43,10 @@ namespace HoverRacer
         /// <summary>Where the car sits on screen, as a share of the screen size.</summary>
         public Vector2 CarAt { get; set; } = new Vector2(0.5f, 0.62f);
 
+        private static readonly Color Energy = new Color(0.3f, 0.95f, 1.0f);
+
         private float _power;
+        private float _filling; // 0 to 1, fades the energy band in and out
 
         public override void _Process(double delta)
         {
@@ -54,6 +58,7 @@ namespace HoverRacer
                     target = MaxPower;
                 }
 
+                _filling = Mathf.MoveToward(_filling, Craft.Energy.FillingFast ? 1.0f : 0.0f, (float)delta / 0.15f);
                 _power = Mathf.Lerp(_power, target, 1.0f - Mathf.Exp(-10.0f * (float)delta));
             }
 
@@ -120,6 +125,20 @@ namespace HoverRacer
             Vector2 td = DirL(top / MaxKmh);
             DrawLine(c + td * (r - w * 0.8f), c + td * (r + w * 0.8f), new Color(Colors.White, Mathf.Min(1.0f, a + 0.3f)), 4.0f, true);
 
+            // The speed that fills the energy bar: a notch inside the gauge, and a band while it does.
+            float fillAt = Craft.Tuning.Energy.FastRefillTime > 0.0f ? Craft.FillSpeedKmh / MaxKmh : 2.0f;
+            if (fillAt <= 1.0f)
+            {
+                float inner = r - w * 0.5f - 6.0f * SizeScale;
+                Vector2 nd = DirL(fillAt), across = new Vector2(-nd.Y, nd.X) * (7.0f * SizeScale);
+                DrawColoredPolygon(new[] { c + nd * inner, c + nd * (inner - 14.0f * SizeScale) + across, c + nd * (inner - 14.0f * SizeScale) - across }, new Color(Energy, Mathf.Min(1.0f, a + 0.3f)));
+            }
+
+            if (_filling > 0.0f)
+            {
+                ArcL(c, r - w - 6.0f * SizeScale, 0.0f, Mathf.Clamp(speed / MaxKmh, 0.05f, 1.0f), 6.0f * SizeScale, new Color(Energy, _filling * Mathf.Min(1.0f, a + 0.2f)));
+            }
+
             // Readout beside the gauge's middle.
             // Sits below the 200 km/h label so the two never overlap.
             Vector2 sp = c + DirL(0.36f) * (r + w + 26.0f);
@@ -127,6 +146,10 @@ namespace HoverRacer
             OutlinedText(font, sp + new Vector2(-170.0f, 24.0f), "km/h", 150.0f, 16, Text, HorizontalAlignment.Right);
             string topText = top > baseTop + 0.5f ? $"top {top:0}  +{top - baseTop:0}" : $"top {top:0}";
             OutlinedText(font, sp + new Vector2(-170.0f, 46.0f), topText, 150.0f, 16, top > baseTop + 0.5f ? Momentum : Text, HorizontalAlignment.Right);
+            if (_filling > 0.0f)
+            {
+                OutlinedText(font, sp + new Vector2(-170.0f, 68.0f), "ENERGY +", 150.0f, 16, new Color(Energy, _filling), HorizontalAlignment.Right);
+            }
 
             // --- Power, right. Zones: cyan to 70%, green to 100%, orange past 100% (boost).
             float power = Mathf.Clamp(_power, 0.0f, MaxPower);
