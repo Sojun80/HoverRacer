@@ -335,6 +335,11 @@ namespace HoverRacer
                     _onBranch = false;
                     int from = _safeOnBranch ? Path.BranchFrom : _safeIndex;
                     _index = Path.Wrap(from - PutBackBehind);
+                    foreach (TrackLedge ledge in Path.Ledges)
+                    {
+                        if (_index > ledge.RunUp && _index <= ledge.Land) _index = ledge.RunUp; // room to reach the speed the jump takes
+                    }
+
                     _safeIndex = _index;
                     return Path.SpawnTransform(_index);
                 }
