@@ -99,6 +99,7 @@ void sky() {
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 " + RoadSurface.Common + @"
+global uniform vec3 glint;
 varying vec3 world;
 varying vec3 up;
 void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; up = NORMAL; }
@@ -123,7 +124,7 @@ void fragment() {
         vec2 drift = (texture(wear, world.xz / vec2(9.0, 3.1)).ra - 0.5) * 0.5 + (g.rg - 0.5) * 0.35;
         n = normalize(n + vec3(drift.x, 0.0, drift.y) * near * 0.55 * smoothstep(0.1, 0.5, detail) * (1.0 - bare));
         float spark = step(0.985, hash(floor(world.xz * 9.0))) * smoothstep(0.55, 0.9, detail) * (1.0 - smoothstep(6.0, 26.0, length(VERTEX))) * (1.0 - bare);
-        EMISSION = vec3(0.45) * spark * step(0.7, fract(dot(floor(world.xz * 9.0), vec2(0.37, 0.71)) + dot(VIEW, vec3(3.0, 5.0, 2.0))));
+        EMISSION = vec3(0.45) * glint * spark * step(0.7, fract(dot(floor(world.xz * 9.0), vec2(0.37, 0.71)) + dot(VIEW, vec3(3.0, 5.0, 2.0))));
     }
     NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
     ALBEDO = c;
@@ -145,8 +146,9 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 " + RoadSurface.Common + @"
 uniform bool own;
 uniform bool inside = false; // in the cave: no sun
-uniform vec3 sun;
-uniform vec3 haze : source_color;
+global uniform vec3 sun;
+global uniform vec3 haze;
+global uniform vec3 glint;
 varying vec3 world;
 varying vec3 up;
 void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; up = NORMAL; }
@@ -176,19 +178,18 @@ void fragment() {
     }
     vec3 back = reflect(look, normalize(n + vec3(w2.r - 0.5, 0.0, w.r - 0.5) * 0.10));
     float rim = pow(1.0 - clamp(-dot(look, n), 0.0, 1.0), 4.0);
-    vec3 sky = mix(haze, vec3(0.16, 0.38, 0.72), smoothstep(0.0, 0.5, back.y));
+    vec3 day = inside ? vec3(1.0) : unlit; // the cave has a light of its own
+    vec3 sky = mix(haze, vec3(0.16, 0.38, 0.72) * unlit, smoothstep(0.0, 0.5, back.y));
     vec3 shine = sky * (0.05 + 0.55 * rim) * (own ? 0.7 : 1.0);
-    shine += vec3(1.0, 0.86, 0.66) * pow(max(dot(back, sun), 0.0), 260.0) * 0.8 * (inside ? 0.0 : 1.0);
+    shine += vec3(1.0, 0.86, 0.66) * glint * pow(max(dot(back, sun), 0.0), 260.0) * 0.8 * (inside ? 0.0 : 1.0);
     ALBEDO = c * (inside ? 0.22 : 0.80);
-    EMISSION = c * light + shine * (0.5 + 0.5 * smoothstep(0.0, 0.3, detail));
+    EMISSION = c * light * day + shine * (0.5 + 0.5 * smoothstep(0.0, 0.3, detail));
     NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
     ROUGHNESS = 0.35;
     SPECULAR = 0.05;
 }");
             material.SetShaderParameter("own", own);
             material.SetShaderParameter("inside", inside);
-            material.SetShaderParameter("sun", ToSun);
-            material.SetShaderParameter("haze", HazeColor);
             return material;
         }
 

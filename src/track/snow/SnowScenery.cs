@@ -43,7 +43,8 @@ namespace HoverRacer
             var props = new SnowProps(snow, path, roads, land);
             props.Place(surfaces);
 
-            StandardMaterial3D painted = CoastKit.Paint(), lit = CoastKit.Glow(), clear = CoastKit.Glow(1.0f, true);
+            StandardMaterial3D painted = CoastKit.Paint(), lit = CoastKit.Glow();
+            Material clear = CoastKit.Outdoors(1.0f, true);
             ShaderMaterial ice = IceMaterial(true), caveIce = IceMaterial(true, true);
             surfaces.Follow(ice);
             surfaces.Follow(caveIce);

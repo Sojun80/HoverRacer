@@ -11,6 +11,7 @@ vec3 night_in(vec3 way) {
     c = mix(vec3(0.05, 0.03, 0.09), c, smoothstep(-0.15, 0.05, way.y));
     // Other buildings' lights, smeared.
     float streak = sin(atan(way.x, way.z) * 42.0) * sin(way.y * 37.0 + way.x * 9.0);
+    c = mix(c, haze * (0.45 + 0.4 * way.y), daytime());
     return c + vec3(0.10, 0.07, 0.15) * smoothstep(0.72, 1.0, streak) * smoothstep(0.35, 0.0, abs(way.y));
 }
 ";
@@ -28,7 +29,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform float detail = 1.0;
 varying flat vec4 paint;
 varying float glow;
-" + NightSky + @"
+" + Daylight + NightSky + @"
 void vertex() {
     float kind = COLOR.a;
     bool tinted = (kind > 0.85 && kind < 0.95) || (kind > 0.65 && kind < 0.75) || kind < 0.15;
@@ -48,7 +49,7 @@ void fragment() {
         vec3 way = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
         float edge = pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 3.0);
         if (kind < 0.85) c += night_in(way) * (kind < 0.5 ? 0.55 + 0.6 * edge : 0.18 + 0.55 * edge);
-        ALBEDO = c;
+        ALBEDO = c + by_day(paint.rgb * 0.85, normal);
     }
 }" } };
         }
@@ -77,7 +78,7 @@ varying flat vec3 axis_x;
 varying flat vec3 axis_z;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float box(float v, float a, float b, float soft) { return smoothstep(a - soft, a + soft, v) * (1.0 - smoothstep(b - soft, b + soft, v)); }
-" + NightSky + @"
+" + Daylight + NightSky + @"
 void vertex() {
     size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
     axis_x = MODEL_MATRIX[0].xyz / size.x;
@@ -102,7 +103,7 @@ void fragment() {
         vec2 slab = abs(fract(local.xz / 3.0) - 0.5);
         float aa = clamp(fwidth(local.x) + fwidth(local.z), 0.0, 3.0);
         float line = smoothstep(0.46, 0.49, max(slab.x, slab.y)) * (1.0 - smoothstep(0.2, 0.8, aa));
-        ALBEDO = mix(base * 0.7, vec3(0.030, 0.022, 0.050) * (0.85 + 0.3 * hash(floor(local.xz / 3.0))) * (1.0 - 0.5 * line), detail);
+        ALBEDO = mix(base * 0.7, vec3(0.030, 0.022, 0.050) * (0.85 + 0.3 * hash(floor(local.xz / 3.0))) * (1.0 - 0.5 * line), detail) + by_day(vec3(0.24) * (0.85 + 0.3 * hash(floor(local.xz / 3.0))) * (1.0 - 0.4 * line * detail), vec3(0.0, 1.0, 0.0));
     } else {
         bool round_one = round_radius > 0.0, sideways = abs(face.x) > 0.5;
         float along = round_one ? atan(local.x - round_radius, local.z - round_radius) * round_radius : (sideways ? local.z : local.x);
@@ -173,8 +174,10 @@ void fragment() {
         wall_color += mirror * window * (1.0 - min(lit, 1.0) * 0.75) * detail * (1.0 - blur);
         float frame = window * (1.0 - box(f.x, shape.x + 0.03, shape.y - 0.03, aa.x * 0.5) * box(f.y, shape.z + 0.022, shape.w - 0.022, aa.y * 0.5));
         frame = max(frame, window * box(f.x, 0.49, 0.51, aa.x * 0.5) * step(kind, 1.5));
-        vec3 haze = vec3(0.055, 0.016, 0.060) * exp(-local.y / 34.0);
-        vec3 c = wall_color + inside * amount + haze;
+        vec3 spill = vec3(0.055, 0.016, 0.060) * exp(-local.y / 34.0);
+        vec3 c = wall_color + (inside * amount + spill) * (1.0 - 0.8 * daytime());
+        vec3 front = mix(vec3(0.30, 0.32, 0.36), vec3(0.42, 0.36, 0.33), seed.y) * (0.85 + 0.25 * hash(vec2(floor(along / 4.6), id.y) + seed)) * (1.0 - 0.3 * seam * detail + 0.12 * min(pier, 1.0) * detail);
+        c += by_day(mix(front, vec3(0.05, 0.07, 0.10), mix(window, 0.4, blur)), out_way);
         c = mix(c, vec3(0.055, 0.050, 0.085), frame * near * 0.8);
         ALBEDO = c;
     }
@@ -411,7 +414,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 uniform float detail = 1.0;
 varying flat vec4 paint;
-" + NightSky + @"
+" + Daylight + NightSky + @"
 void vertex() {
     float lane = INSTANCE_CUSTOM.a, hue = INSTANCE_CUSTOM.b;
     float at = fract(INSTANCE_CUSTOM.r + TIME * INSTANCE_CUSTOM.g * 40.0 / lane);
@@ -429,7 +432,7 @@ void fragment() {
         ALBEDO = paint.rgb * 1.7;
     } else {
         vec3 way = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
-        ALBEDO = paint.rgb * vec3(0.24, 0.20, 0.36) + night_in(way) * 0.45;
+        ALBEDO = paint.rgb * vec3(0.24, 0.20, 0.36) + night_in(way) * 0.45 + by_day(paint.rgb * 0.8, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
     }
 }" } };
         }

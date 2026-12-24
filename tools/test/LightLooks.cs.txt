@@ -1,8 +1,8 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Linq; using System.Reflection;
-// A try-out of morning, day, dusk, night and fog on Redbark Hollow. Only pictures and numbers: nothing of it is in the game.
-// Needs a real window. godot --path . --resolution 1600x900 res://LIGHT.tscn -- shots=weave:morning:none,log:night:heavy out=folder
-// places: weave, log, creek. times: today, morning, day, dusk, night. fogs: none, light, heavy. detail=1 picks the DETAIL level.
-// fps=1 instead measures the cost of night, step by step, flying once round the lap (secs= per step).
+// Morning, day, dusk, night and fog as the game shows them, on any map, with eight cars on the road. Needs a real window.
+//   godot --path . --resolution 1600x900 res://LIGHT.tscn -- mode=4 shots=300:Dusk:None,b120:Night:Heavy out=folder detail=1
+// A shot is a sample along the road (b in front: the alternate route), a time and a fog, by their names in LightChoice. still=1: from a fixed camera with no cars. front=0, 1 or 2 looks back at one of the cars (use one shot).
+// fps=1 instead measures what each light costs, flying once round the lap (secs= per step).
 public partial class LightLooks : Node3D
 {
     /// Drives along the road at a set speed and side.
@@ -16,121 +16,62 @@ public partial class LightLooks : Node3D
             Steer = Mathf.Clamp(-nose.SignedAngleTo(to, Vector3.Up) * 5, -1, 1); Throttle = c.LinearVelocity.Length() < Speed ? 1 : 0.3f; Brake = 0; Drift = Boost = false;
         }
     }
-    /// One time of day. Angles in degrees: how high the sun or moon stands, and from where.
-    record Look(float High, float From, Color Sun, float Energy, Color Ambient, float AmbientEnergy, Color Haze, float Fog, float Mist, float Beams, Color Top, Color Low, float Exposure);
-    static Color C(float r, float g, float b) => new(r, g, b);
-    static readonly Dictionary<string, Look> Looks = new()
-    {
-        ["morning"] = new(30, -122, C(1.0f, 0.78f, 0.50f), 7.5f, C(0.60f, 0.72f, 0.84f), 0.90f, C(0.86f, 0.80f, 0.66f), 0.0024f, 0.0052f, 2.4f, C(0.46f, 0.66f, 0.90f), C(1.0f, 0.88f, 0.68f), 1.30f),
-        ["day"] = new(64, -125, C(1.0f, 0.96f, 0.88f), 4.2f, C(0.62f, 0.74f, 0.80f), 1.05f, C(0.66f, 0.76f, 0.78f), 0.0009f, 0.0010f, 1.0f, C(0.22f, 0.46f, 0.82f), C(0.72f, 0.84f, 0.92f), 1.30f),
-        ["dusk"] = new(20, -140, C(1.0f, 0.50f, 0.20f), 7.5f, C(0.56f, 0.55f, 0.82f), 0.90f, C(0.66f, 0.46f, 0.36f), 0.0019f, 0.0022f, 1.6f, C(0.24f, 0.22f, 0.50f), C(1.0f, 0.55f, 0.32f), 1.30f),
-        ["night"] = new(48, -60, C(0.50f, 0.64f, 1.0f), 0.95f, C(0.22f, 0.32f, 0.58f), 0.50f, C(0.035f, 0.055f, 0.11f), 0.0022f, 0.0026f, 0.8f, C(0.010f, 0.016f, 0.045f), C(0.045f, 0.070f, 0.15f), 1.30f),
-    };
     readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
-    Main _m; HoverCraft _c; TrackPath _p; DirectionalLight3D _sun; Godot.Environment _env, _today; float _sunEnergy; Color _sunColor; Vector3 _sunTurn; readonly List<HoverCraft> _cars = new(); readonly List<Follow> _drivers = new(); readonly List<Node3D> _heads = new(); Node3D _lamps, _lampLights;
+    Main _m; HoverCraft _c; TrackPath _p; readonly List<HoverCraft> _cars = new(); readonly List<Follow> _drivers = new(); Camera3D _cam;
     object Get(string n) => typeof(Main).GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+    static LightChoice Pick(string time, string fog) => new(Enum.Parse<TimeOfDay>(time), Enum.Parse<FogLevel>(fog));
+    async System.Threading.Tasks.Task Frames(int n, string what = "physics_frame") { for (int i = 0; i < n; i++) await ToSignal(GetTree(), what); }
     public override async void _Ready()
     {
         foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
-        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Engine.MaxFps = 0;
-        _m = new Main { Name = "Main" }; AddChild(_m); SceneryDetail.Level = F("detail", 1); ((MainMenu)Get("_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode(6);
-        _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)Get("_track"); _sun = (DirectionalLight3D)Get("_sun"); var we = (WorldEnvironment)Get("_worldEnvironment"); _today = we.Environment; _sunEnergy = _sun.LightEnergy; _sunColor = _sun.LightColor; _sunTurn = _sun.RotationDegrees;
-        for (int i = 0; i < 100; i++) await ToSignal(GetTree(), "physics_frame");
-        typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m, null); ((StartCountdown)Get("_countdown")).Stop(); _c.Held = false;
-        _c.SetCar(CarProfile.First, _m.TuningFor(CarProfile.First)); _cars.Add(_c);
-        for (int n = 1; n < 8; n++) { var car = CarProfile.All[n % 3]; var c = new HoverCraft { Position = _p.Points[0] + Vector3.Up * (20 + n * 4) }; _m.AddChild(c); c.SetCar(car, _m.TuningFor(car)); _cars.Add(c); }
-        foreach (var c in _cars) { var f = new Follow { P = _p }; _drivers.Add(f); c.Controls = f; var h = Headlights(c == _c); c.AddChild(h); _heads.Add(h); }
-        Lanterns(); if (F("road", 1) > 0) LitRoad();
-        if (A.ContainsKey("fps")) { await Cost(we); GetTree().Quit(); return; }
-        _m.GetNode<Hud>("Hud").ToggleHelp(); _m.GetNode<Hud>("Hud").Visible = F("hud", 0) > 0;
-        foreach (string shot in S("shots", "weave:morning:none").Split(','))
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); if (A.ContainsKey("fps")) Engine.MaxFps = 0; else Engine.MaxFps = 60;
+        _m = new Main { Name = "Main" }; AddChild(_m); SceneryDetail.Level = F("detail", 1); ((MainMenu)Get("_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode((int)F("mode", 6)); _p = (TrackPath)Get("_track"); _m.GetNode<Hud>("Hud").ToggleHelp(); _m.GetNode<Hud>("Hud").Visible = F("hud", 0) > 0;
+        bool still = A.ContainsKey("still"); if (still || A.ContainsKey("fps")) { _cam = new Camera3D { Far = 4000, Near = 0.2f, Fov = 75, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; AddChild(_cam); }
+        if (!still)
         {
-            var q = shot.Split(':'); Light(we, q[1], q[2]); bool night = q[1] == "night"; Night(night && F("heads", 1) > 0, night && F("lamps", 1) > 0);
-            int at = q[0] == "weave" ? _p.Woods.Giants[2].At - 45 : q[0] == "log" ? _p.Woods.LogFrom - 48 : _p.Woods.Creek.Ford1 - 44; float v = F("speed", 250) / 3.6f;
-            // The player, three cars ahead, and the rest further on.
-            int[] ahead = { 0, 9, 16, 27, 40, 55, -14, 75 }; float[] side = { -1.5f, 3.5f, -4.5f, 2.0f, -3.0f, 3.0f, 3.0f, 0 };
-            for (int n = 0; n < 8; n++) { int i = _p.Wrap(at + ahead[n]); _drivers[n].At = i; _drivers[n].Side = side[n]; _drivers[n].Speed = v; _cars[n].RequestTeleport(new Transform3D(new Basis(_p.Rights[i], _p.Ups[i], -_p.Tangents[i]).Orthonormalized(), _p.Points[i] + _p.Rights[i] * side[n] + _p.Ups[i] * 1.2f)); }
-            typeof(ChaseCamera).GetField("_hasPosition", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m.GetNode("ChaseCamera"), false);
-            for (int i = 0; i < 4; i++) await ToSignal(GetTree(), "physics_frame");
-            for (int n = 0; n < 8; n++) _cars[n].LinearVelocity = _p.Tangents[_p.Wrap(at + ahead[n])] * v;
-            for (int i = 0; i < 60; i++) await ToSignal(GetTree(), "physics_frame");
-            await ToSignal(RenderingServer.Singleton, "frame_post_draw");
-            GetViewport().GetTexture().GetImage().SaveJpg(Path.Combine(S("out", "."), $"{q[0]}-{q[1]}-{q[2]}{S("tag", "")}.jpg"), 0.92f); GD.Print($"SHOT {shot} {_c.SpeedKmh:0} km/h");
+            _c = _m.GetNode<HoverCraft>("HoverCraft"); await Frames(60);
+            typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m, null); ((StartCountdown)Get("_countdown")).Stop(); _c.Held = false;
+            _c.SetCar(CarProfile.First, _m.TuningFor(CarProfile.First)); _cars.Add(_c);
+            for (int n = 1; n < 8; n++) { var car = CarProfile.All[n % 3]; var c = new HoverCraft { Position = _p.Points[0] + Vector3.Up * (20 + n * 4) }; _m.AddChild(c); c.SetCar(car, _m.TuningFor(car)); _cars.Add(c); }
+            foreach (var c in _cars) { var f = new Follow { P = _p }; _drivers.Add(f); c.Controls = f; }
+        }
+        if (A.ContainsKey("fps")) { await Cost(); GetTree().Quit(); return; }
+        foreach (string shot in S("shots", "300:Night:None").Split(','))
+        {
+            var q = shot.Split(':'); _m.Light = Pick(q[1], q[2]); TrackPath road = q[0][0] == 'b' ? _p.Branch : _p; int at = int.Parse(q[0].TrimStart('b')); float v = F("speed", 250) / 3.6f;
+            if (still) for (int f = 0; f < 20; f++) { int k = road.Wrap(at); _cam.LookAtFromPosition(road.Points[k] + road.Ups[k] * 3.4f, road.Points[road.Wrap(at + 12)] + Vector3.Up * 1.2f, Vector3.Up); _cam.Current = true; await Frames(1, "process_frame"); }
+            else
+            {
+                // The player, three cars ahead, and the rest further on.
+                int[] ahead = { 0, 9, 16, 27, 40, 55, -14, 75 }; float[] side = { -1.5f, 3.5f, -4.5f, 2.0f, -3.0f, 3.0f, 3.0f, 0 };
+                for (int n = 0; n < 8; n++) { int i = road.Wrap(at + ahead[n]); _drivers[n].P = road; _drivers[n].At = i; _drivers[n].Side = side[n]; _drivers[n].Speed = v; _cars[n].RequestTeleport(new Transform3D(new Basis(road.Rights[i], road.Ups[i], -road.Tangents[i]).Orthonormalized(), road.Points[i] + road.Rights[i] * side[n] + road.Ups[i] * 1.2f)); }
+                typeof(ChaseCamera).GetField("_hasPosition", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m.GetNode("ChaseCamera"), false);
+                await Frames(4); for (int n = 0; n < 8; n++) _cars[n].LinearVelocity = road.Tangents[road.Wrap(at + ahead[n])] * v;
+                await Frames(60);
+                if (A.ContainsKey("front")) { var c = _cars[(int)F("front", 0)]; if (_cam == null) AddChild(_cam = new Camera3D { Far = 4000, Near = 0.2f, Fov = 45, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }); foreach (var o in _cars) { o.LinearVelocity = Vector3.Zero; o.Freeze = true; } await Frames(3); var at0 = c.GlobalTransform; _cam.LookAtFromPosition(at0 * new Vector3(2.2f, 1.6f, -7.0f), at0.Origin, Vector3.Up); _cam.Current = true; await Frames(2, "process_frame"); }
+            }
+            await ToSignal(RenderingServer.Singleton, "frame_post_draw"); string name = $"{F("mode", 6):0}-{q[0]}-{q[1]}-{q[2]}{S("tag", "")}";
+            GetViewport().GetTexture().GetImage().Save(Path.Combine(S("out", "."), name), still); GD.Print($"SHOT {name}");
         }
         GetTree().Quit();
     }
-    void Light(WorldEnvironment we, string time, string fog)
+    async System.Threading.Tasks.Task Cost()
     {
-        Look l0 = Looks.GetValueOrDefault(time, Looks["day"]); float thick = fog == "light" ? 0.0052f : fog == "heavy" ? 0.0135f : 0, mist = fog == "none" ? l0.Mist : time == "night" ? (fog == "light" ? 0.0075f : 0.017f) : l0.Mist * (fog == "light" ? 0.8f : 0.35f); // by day the plain fog does the thickening: thick mist gets no light under the trees and turns dark
-        if (_roads.node != null) _roads.node.MaterialOverride = time == "today" ? _roads.was : _roads.now;
-        if (time == "today") { _env = (Godot.Environment)_today.Duplicate(); _sun.LightEnergy = _sunEnergy; _sun.LightColor = _sunColor; _sun.RotationDegrees = _sunTurn; _sun.LightVolumetricFogEnergy = 1.5f; we.Environment = _env; return; }
-        Look l = Looks[time]; _env = (Godot.Environment)_today.Duplicate();
-        // In fog everything goes toward the haze's colour, and the sun gets weaker.
-        float veil = fog == "heavy" ? 0.75f : fog == "light" ? 0.35f : 0;
-        _env.BackgroundMode = Godot.Environment.BGMode.Sky; Color top = l.Top.Lerp(l.Haze, veil), low = l.Low.Lerp(l.Haze, veil);
-        _env.Sky = new Sky { SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = top, SkyHorizonColor = low, GroundHorizonColor = low, GroundBottomColor = low, SkyCurve = 0.25f, SunAngleMax = 12, SunCurve = 0.1f, UseDebanding = true } };
-        if (fog != "none") { _env.BackgroundMode = Godot.Environment.BGMode.Color; _env.BackgroundColor = l.Haze; } // no sky to see in fog
-        _env.FogSkyAffect = fog == "none" ? 0.25f : 1.0f; _env.AmbientLightColor = l.Ambient; _env.AmbientLightEnergy = l.AmbientEnergy; _env.TonemapExposure = l.Exposure;
-        _env.FogDensity = Mathf.Max(l.Fog, thick); _env.FogLightColor = l.Haze; _env.FogSunScatter = 0.08f;
-        _env.VolumetricFogDensity = mist; _env.VolumetricFogAlbedo = time == "night" ? new Color(0.7f, 0.8f, 1.0f) : Colors.White; _env.VolumetricFogAmbientInject = time == "night" ? 0.25f : 0.05f;
-        if (time == "night") { _env.GlowIntensity = 0.7f; _env.GlowHdrThreshold = 1.0f; }
-        _sun.LightEnergy = l.Energy * (1 - veil * 0.6f); _sun.LightColor = l.Sun; _sun.RotationDegrees = new Vector3(-l.High, l.From, 0); _sun.LightVolumetricFogEnergy = l.Beams;
-        we.Environment = _env;
-    }
-    /// The road's triangles are wound so that light takes them as facing down: no sun or lamp reaches the road in the game today.
-    /// Here its shader turns them the right way up (road=0 leaves it).
-    void LitRoad()
-    {
-        var road = (MeshInstance3D)_m.FindChild("Road", true, false); var was = (ShaderMaterial)road.MaterialOverride; var now = (ShaderMaterial)was.Duplicate(); const string start = "void fragment() {";
-        now.Shader = new Shader { Code = was.Shader.Code.Replace(start, start + " if (!FRONT_FACING) NORMAL = -NORMAL;") }; _roads = (road, was, now);
-    }
-    (MeshInstance3D node, Material was, Material now) _roads;
-    void Night(bool heads, bool lamps) { foreach (var h in _heads) h.Visible = heads; _lamps.Visible = lamps; }
-    /// Two lamps in the nose, and the light itself from 3 m above it: from the nose it would only graze the road. One wide, short light and one long, narrow one do the lighting, which is cheaper than two of each.
-    static Node3D Headlights(bool own)
-    {
-        var n = new Node3D { Name = "Headlights" }; var white = C(1.0f, 0.95f, 0.84f);
-        SpotLight3D Spot(float range, float angle, float energy, float down, float fall) { var s = new SpotLight3D { Position = new Vector3(0, 3.2f, -2.4f), RotationDegrees = new Vector3(-down, 0, 0), SpotRange = range, SpotAngle = angle, LightEnergy = energy, SpotAttenuation = fall, SpotAngleAttenuation = 0.8f, LightColor = white, LightVolumetricFogEnergy = own ? 0.03f : 0.06f, ShadowEnabled = false, LightSpecular = 0.4f }; n.AddChild(s); return s; }
-        Spot(70, 42, 26, 12, 1.0f); Spot(210, 17, 190, 3.2f, 1.0f);
-        var glow = new StandardMaterial3D { AlbedoColor = white, EmissionEnabled = true, Emission = white, EmissionEnergyMultiplier = 6 };
-        foreach (float x in new[] { -0.55f, 0.55f }) n.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.09f, Height = 0.18f, RadialSegments = 8, Rings = 4 }, Position = new Vector3(x, 0.05f, -1.95f), MaterialOverride = glow, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        return n;
-    }
-    /// Small glowing markers along both edges all the way round, and a lantern on a post every 20 m, left and right in turn, that lights the road.
-    void Lanterns()
-    {
-        _lamps = new Node3D { Name = "Lamps" }; _lampLights = new Node3D { Name = "Lights" }; _m.AddChild(_lamps); _lamps.AddChild(_lampLights);
-        var amber = C(1.0f, 0.62f, 0.22f); var marks = new List<Transform3D>(); var posts = new List<Transform3D>(); var globes = new List<Transform3D>();
-        foreach (TrackPath r in new[] { _p, _p.Branch }) for (int i = 0; i < r.Count - 1; i += 5)
+        double secs = F("secs", 4); var vp = GetViewport().GetViewportRid(); RenderingServer.ViewportSetMeasureRenderTime(vp, true); _m.ProcessMode = ProcessModeEnum.Disabled;
+        foreach (var c in _cars) { c.Freeze = true; c.ProcessMode = ProcessModeEnum.Disabled; c.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; foreach (var h in c.GetChildren().OfType<Headlights>()) h.ProcessMode = ProcessModeEnum.Always; }
+        GD.Print($"COST mode {F("mode", 6):0} at {DisplayServer.WindowGetSize()}, DETAIL {GraphicsQuality.Name(SceneryDetail.Level)}");
+        foreach (string step in new[] { "TracksOwn:None", "Day:None", "Dusk:None", "Night:None", "Night:Heavy", "TracksOwn:None" })
         {
-            if (r.Gap[i] || r == _p && i > _p.Woods.LogFrom - 2 && i < _p.Woods.LogTo + 2) continue;
-            foreach (int s in new[] { -1, 1 }) { Vector3 at = r.Points[i] + r.Rights[i] * s * (r.HalfWidth(i) - 0.25f) + r.Ups[i] * 0.06f; marks.Add(new Transform3D(new Basis(r.Rights[i], r.Ups[i], -r.Tangents[i]), at)); }
-            if (i % 10 != 0) continue;
-            int side = i % 20 == 0 ? 1 : -1; Vector3 foot = r.Points[i] + r.Rights[i] * side * (r.HalfWidth(i) + 1.6f); posts.Add(new Transform3D(Basis.Identity, foot + Vector3.Up * 1.6f)); globes.Add(new Transform3D(Basis.Identity, foot + Vector3.Up * 4.3f));
-            _lampLights.AddChild(new OmniLight3D { Position = foot + Vector3.Up * 4.6f - r.Rights[i] * side * 1.2f, OmniRange = 22, LightEnergy = 17.0f, OmniAttenuation = 1.1f, LightColor = amber, LightVolumetricFogEnergy = 0.12f, ShadowEnabled = false, LightSpecular = 0.3f, DistanceFadeEnabled = true, DistanceFadeBegin = 260, DistanceFadeLength = 60 });
-        }
-        var glow = new StandardMaterial3D { AlbedoColor = amber, EmissionEnabled = true, Emission = amber, EmissionEnergyMultiplier = 3.0f }; var wood = new StandardMaterial3D { AlbedoColor = C(0.16f, 0.10f, 0.06f), Roughness = 0.9f };
-        void Many(Mesh mesh, Material mat, List<Transform3D> at) { var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = at.Count }; for (int i = 0; i < at.Count; i++) mm.SetInstanceTransform(i, at[i]); _lamps.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); }
-        Many(new BoxMesh { Size = new Vector3(0.22f, 0.10f, 1.6f) }, glow, marks); Many(new BoxMesh { Size = new Vector3(0.18f, 5.4f, 0.18f) }, wood, posts); Many(new BoxMesh { Size = new Vector3(0.42f, 0.55f, 0.42f) }, glow, globes);
-        GD.Print($"LAMPS {globes.Count} lanterns, {marks.Count} edge markers");
-    }
-    async System.Threading.Tasks.Task Cost(WorldEnvironment we)
-    {
-        double secs = F("secs", 5); var vp = GetViewport().GetViewportRid(); RenderingServer.ViewportSetMeasureRenderTime(vp, true); var cam = new Camera3D { Far = 4000, Near = 0.2f, Fov = 75, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off }; AddChild(cam); _m.ProcessMode = ProcessModeEnum.Disabled; foreach (var c in _cars) { c.Freeze = true; c.ProcessMode = ProcessModeEnum.Disabled; }
-        foreach (var c in _cars) c.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
-        var steps = new (string name, string time, string fog, int heads, bool lamps)[] { ("today", "today", "none", 0, false), ("day", "day", "none", 0, false), ("dusk", "dusk", "none", 0, false), ("night, no lights", "night", "none", 0, false), ("night, own headlights", "night", "none", 1, false), ("night, 8 cars' headlights", "night", "none", 8, false), ("night, 8 cars and lanterns", "night", "none", 8, true), ("the same in heavy fog", "night", "heavy", 8, true), ("today again", "today", "none", 0, false) };
-        GD.Print($"COST at {DisplayServer.WindowGetSize()}, DETAIL {GraphicsQuality.Name(SceneryDetail.Level)}");
-        foreach (var s in steps)
-        {
-            Light(we, s.time, s.fog); for (int n = 0; n < 8; n++) _heads[n].Visible = n < s.heads; _lamps.Visible = s.lamps; var times = new List<double>(); double gpu = 0, t = -secs * 0.4; ulong last = Time.GetTicksUsec(); int frame = 0;
+            var q = step.Split(':'); _m.Light = Pick(q[0], q[1]); await Frames(3, "process_frame"); var times = new List<double>(); double gpu = 0, t = -secs * 0.4; ulong last = Time.GetTicksUsec(); int frame = 0;
             while (t < secs)
             {
                 double at = Mathf.PosMod(t < 0 ? t / 0.4 : t, secs) / secs; int i = (int)(at * _p.Count);
                 for (int n = 0; n < 8; n++) { int k = _p.Wrap(i + 4 + n * 7); _cars[n].GlobalTransform = new Transform3D(new Basis(_p.Rights[k], _p.Ups[k], -_p.Tangents[k]).Orthonormalized(), _p.Points[k] + _p.Rights[k] * (n % 2 * 7 - 3.5f) + _p.Ups[k]); _cars[n].ForceUpdateTransform(); }
-                cam.LookAtFromPosition(_p.Points[_p.Wrap(i)] + Vector3.Up * 3.2f, _p.Points[_p.Wrap(i + 14)] + Vector3.Up * 1.8f, Vector3.Up); cam.Current = true; cam.ForceUpdateTransform();
+                _cam.LookAtFromPosition(_p.Points[_p.Wrap(i)] + Vector3.Up * 3.2f, _p.Points[_p.Wrap(i + 14)] + Vector3.Up * 1.8f, Vector3.Up); _cam.Current = true; _cam.ForceUpdateTransform();
                 if (frame++ % 20 == 0) { await ToSignal(GetTree(), "process_frame"); last = Time.GetTicksUsec(); } RenderingServer.ForceDraw(false, 0.01); ulong now = Time.GetTicksUsec(); double dt = (now - last) / 1e6; last = now; if (t >= 0) { times.Add(dt); gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp); } t += dt;
             }
-            times.Sort(); int c = times.Count; GD.Print($"  {s.name,-28} {c / times.Sum(),5:0} FPS average, {1 / times.Skip(c * 99 / 100).Average(),5:0} in the slowest 1%, GPU {gpu / c:0.00} ms");
+            times.Sort(); int c = times.Count; GD.Print($"  {step,-16} {c / times.Sum(),5:0} FPS average, {1 / times.Skip(c * 99 / 100).Average(),5:0} in the slowest 1%, GPU {gpu / c:0.00} ms");
         }
     }
 }
+static class LightLooksSave { public static void Save(this Image i, string path, bool exact) { if (exact) i.SavePng(path + ".png"); else i.SaveJpg(path + ".jpg", 0.92f); } }

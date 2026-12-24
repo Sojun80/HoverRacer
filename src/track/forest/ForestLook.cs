@@ -136,7 +136,8 @@ void fragment() {
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 " + RoadSurface.Common + @"
-uniform vec3 sun;
+global uniform vec3 sun;
+global uniform vec3 glint;
 uniform float flow;
 uniform float blue;
 varying vec3 world;
@@ -150,11 +151,10 @@ void fragment() {
     vec3 deep = mix(vec3(0.035, 0.055, 0.035), vec3(0.09, 0.25, 0.36), blue);
     vec3 c = mix(deep, mix(vec3(0.42, 0.52, 0.42), vec3(0.45, 0.66, 0.78), blue), 0.25 + 0.65 * edge) * (0.85 + 0.45 * (a.x - b.y));
     c += vec3(0.55) * flow * smoothstep(0.62, 0.74, a.x * 0.6 + b.x * 0.4);
-    c += vec3(1.0, 0.85, 0.6) * pow(max(dot(back, sun), 0.0), 260.0) * 1.2;
+    c = c * unlit + vec3(1.0, 0.85, 0.6) * glint * pow(max(dot(back, sun), 0.0), 260.0) * 1.2;
     ALBEDO = c;
     ALPHA = mix(0.74, 0.96, edge);
 }");
-            material.SetShaderParameter("sun", ToSun);
             material.SetShaderParameter("flow", flow);
             material.SetShaderParameter("blue", blue);
             return material;
@@ -227,7 +227,8 @@ void fragment() {
             ShaderMaterial material = RoadSurface.Make(@"
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
-uniform vec3 sun;
+global uniform vec3 sun;
+global uniform vec3 glint;
 varying float fade;
 void vertex() {
     vec3 foot = MODEL_MATRIX[3].xyz, wide = normalize(cross(sun, CAMERA_POSITION_WORLD - foot));
@@ -237,9 +238,8 @@ void vertex() {
 }
 void fragment() {
     float across = 1.0 - abs(UV.x * 2.0 - 1.0);
-    ALBEDO = vec3(1.0, 0.82, 0.52) * across * across * smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.5, UV.y) * fade * 0.13;
+    ALBEDO = vec3(1.0, 0.82, 0.52) * glint * across * across * smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.5, UV.y) * fade * 0.13;
 }");
-            material.SetShaderParameter("sun", ToSun);
             return material;
         }
     }

@@ -44,6 +44,8 @@ namespace HoverRacer
         private Godot.Environment _forestEnvironment;
         private WorldEnvironment _worldEnvironment;
         private DirectionalLight3D _sun;
+        private LightChoice _light = LightChoice.Load();
+        private RoadLights _roadLights; // made the first time a track is driven at night
         private MeshInstance3D _floorMesh;
         private ulong _tuningModifiedTime;
         private double _tuningCheckTimer;
@@ -144,6 +146,7 @@ namespace HoverRacer
         public void StartMode(int mode)
         {
             EndRace();
+            Light = LightChoice.Load();
             if (mode == _mode)
             {
                 RestartRun(false);
@@ -266,7 +269,8 @@ namespace HoverRacer
                 start = _track.SpawnTransform(-6);
             }
 
-            SetLight(_track != null && _track.NightCity, _track != null && _track.Coast, _track != null && _track.Snow, _track != null && _track.Forest);
+            _roadLights = null;
+            SetLight();
             _hud.SetTrack(_track);
             _craft.SetStartTransform(start);
             _craft.RequestReset();
@@ -536,7 +540,7 @@ namespace HoverRacer
         private void OnDetailChanged(float level)
         {
             GameSettings.SaveDetail(level);
-            ApplyQuality();
+            SetLight();
         }
 
         public override void _ExitTree()
@@ -549,14 +553,30 @@ namespace HoverRacer
             GraphicsQuality.Apply(SceneryDetail.Level, _sun, GetViewport(), _dayEnvironment, _nightEnvironment, _coastEnvironment, _snowEnvironment, _forestEnvironment);
         }
 
-        private void SetLight(bool night, bool coast, bool snow, bool forest)
+        /// <summary>The time of day and fog being driven in. Setting it lights the map again at once.</summary>
+        public LightChoice Light
         {
-            _worldEnvironment.Environment = night ? _nightEnvironment : (coast ? _coastEnvironment : (snow ? _snowEnvironment : (forest ? _forestEnvironment : _dayEnvironment)));
+            get => _light;
+            set
+            {
+                if (value == _light) return;
+                _light = value;
+                if (_mode >= 0) SetLight();
+            }
+        }
+
+        private void SetLight()
+        {
+            bool night = _track is { NightCity: true }, coast = _track is { Coast: true }, snow = _track is { Snow: true }, forest = _track is { Forest: true };
+            Godot.Environment own = night ? _nightEnvironment : (coast ? _coastEnvironment : (snow ? _snowEnvironment : (forest ? _forestEnvironment : _dayEnvironment)));
             _sun.LightEnergy = night ? 0.55f : (coast ? CoastScenery.SunEnergy : (snow ? SnowScenery.SunEnergy : (forest ? ForestScenery.SunEnergy : 1.2f)));
             _sun.LightColor = night ? new Color(0.7f, 0.78f, 1.0f) : (coast ? CoastScenery.SunColor : (snow ? SnowScenery.SunColor : (forest ? ForestScenery.SunColor : Colors.White)));
             _sun.RotationDegrees = coast ? CoastScenery.SunAngle : (snow ? SnowScenery.SunAngle : (forest ? ForestScenery.SunAngle : new Vector3(-50.0f, -30.0f, 0.0f)));
             _floorMesh.Visible = !night && !coast && !snow && !forest; // the city and the coast draw their own ground
             ApplyQuality();
+            _worldEnvironment.Environment = DayLight.Dress(own, _sun, _track, _light);
+            if (DayLight.RoadLamps && _roadLights == null) _world.AddChild(_roadLights = RoadLights.Build(_track));
+            if (_roadLights != null) _roadLights.Visible = DayLight.RoadLamps;
         }
 
         private void BuildFloor()

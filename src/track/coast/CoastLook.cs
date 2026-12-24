@@ -150,9 +150,11 @@ uniform sampler2D waves : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth_map : repeat_disable, filter_linear;
 uniform vec2 low;
 uniform vec2 high;
-uniform vec3 haze : source_color;
+global uniform vec3 haze;
+global uniform vec3 sun;
+global uniform vec3 unlit;
+global uniform vec3 glint;
 uniform vec3 deep_water : source_color;
-uniform vec3 sun;
 uniform float detail = 0.0;
 varying vec3 world;
 void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -178,7 +180,7 @@ void fragment() {
         float up = clamp(look.y, 0.0, 1.0);
         float shimmer = smoothstep(0.52, 0.80, a.z * 0.5 + b.z * 0.5 + slope.x * 0.25);
         vec3 light = mix(vec3(0.03, 0.36, 0.46), vec3(0.34, 0.86, 0.90), smoothstep(0.2, 0.95, up)) + vec3(0.42, 0.50, 0.44) * shimmer * up;
-        ALBEDO = mix(light, deep_water, 1.0 - exp(-distance_to * 0.011));
+        ALBEDO = mix(light, deep_water, 1.0 - exp(-distance_to * 0.011)) * mix(unlit, vec3(1.0), 0.12);
     } else {
         vec2 uv = (p - low) / (high - low);
         float outside = max(max(-uv.x, uv.x - 1.0), max(-uv.y, uv.y - 1.0));
@@ -189,22 +191,23 @@ void fragment() {
         vec3 water = mix(vec3(0.30, 0.80, 0.74), vec3(0.03, 0.50, 0.60), smoothstep(0.05, 0.45, depth));
         water = mix(water, vec3(0.008, 0.19, 0.40), smoothstep(0.35, 1.0, depth));
         water *= 0.90 + 0.35 * (c.z - 0.5) + 0.25 * (a.z - 0.5);
+        water *= unlit;
         vec3 back = reflect(look, normal);
-        vec3 sky = mix(haze, vec3(0.13, 0.42, 0.80), smoothstep(0.0, 0.45, back.y));
+        vec3 sky = mix(haze, vec3(0.13, 0.42, 0.80) * unlit, smoothstep(0.0, 0.45, back.y));
         vec3 result = mix(water, sky, mirror);
-        result += vec3(1.0, 0.93, 0.78) * pow(max(dot(back, sun), 0.0), 190.0) * 1.5;
+        result += vec3(1.0, 0.93, 0.78) * glint * pow(max(dot(back, sun), 0.0), 190.0) * 1.5;
         if (detail > 0.01) {
             // Glitter where ripples catch the sun, and a brighter sky in the waves facing away from it.
-            float glint = pow(max(dot(back, sun), 0.0), 900.0) * 6.0 * detail;
-            result += vec3(1.0, 0.96, 0.85) * glint;
+            float spark = pow(max(dot(back, sun), 0.0), 900.0) * 6.0 * detail;
+            result += vec3(1.0, 0.96, 0.85) * glint * spark;
             result = mix(result, sky * 1.08, mirror * 0.35 * detail);
             float crest = smoothstep(0.62, 0.82, a.z * 0.6 + b.z * 0.4) * 0.10 * fine;
-            result += vec3(crest);
+            result += crest * unlit;
         }
         // Surf: two broken white lines that wash in and out along the shore.
         float wash = depth * 14.0 + sin(TIME * 0.7 + p.x * 0.05 + p.y * 0.04) * 0.22 + (b.z - 0.5) * 1.3;
         float foam = smoothstep(0.42, 0.10, wash) + 0.55 * smoothstep(0.18, 0.0, abs(wash - 1.15));
-        result = mix(result, vec3(0.96, 0.99, 0.98), clamp(foam, 0.0, 1.0) * 0.85 * (1.0 - smoothstep(300.0, 700.0, distance_to)));
+        result = mix(result, vec3(0.96, 0.99, 0.98) * unlit, clamp(foam, 0.0, 1.0) * 0.85 * (1.0 - smoothstep(300.0, 700.0, distance_to)));
         ALBEDO = result;
     }
 }" } };
@@ -212,9 +215,7 @@ void fragment() {
             material.SetShaderParameter("depth_map", land.DepthTexture());
             material.SetShaderParameter("low", land.Min);
             material.SetShaderParameter("high", land.Max);
-            material.SetShaderParameter("haze", HazeColor);
             material.SetShaderParameter("deep_water", DeepColor);
-            material.SetShaderParameter("sun", ToSun);
             material.SetShaderParameter("detail", SceneryDetail.Level);
             _sea = material;
             return material;
@@ -235,6 +236,7 @@ void fragment() {
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D waves : repeat_enable, filter_linear_mipmap;
+global uniform vec3 unlit;
 uniform float sea;
 uniform vec3 deep_water : source_color;
 varying vec3 world;
@@ -251,7 +253,7 @@ void fragment() {
         bed *= 0.75 + 0.9 * smoothstep(0.98, 1.22, light);
         float far = 1.0 - exp(-length(VERTEX) * 0.011);
         ALBEDO = vec3(0.0);
-        EMISSION = mix(bed, deep_water, far);
+        EMISSION = mix(bed, deep_water, far) * mix(unlit, vec3(1.0), 0.12);
     } else {
         vec3 grass = mix(vec3(0.13, 0.23, 0.07), vec3(0.30, 0.30, 0.11), smoothstep(0.35, 0.65, broad.z + (grain.z - 0.5) * 0.5));
         vec3 rock = vec3(0.60, 0.51, 0.39) * (0.80 + 0.5 * texture(waves, vec2(world.x + world.z, world.y * 2.6) / 29.0).z);
@@ -279,6 +281,7 @@ void fragment() {
             return new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
+global uniform float windows;
 varying vec3 local;
 varying vec3 size;
 varying flat vec3 face;
@@ -297,6 +300,7 @@ void fragment() {
     vec3 wall = pow(tint.rgb, vec3(2.2));
     wall = max(mix(vec3(dot(wall, vec3(0.3, 0.6, 0.1))), wall, tint.a < 0.2 ? 1.35 : 1.15), vec3(0.0));
     vec3 c = wall;
+    float pane = 0.0;
     if (abs(face.y) < 0.5 && tint.a < 0.6) {
         bool sideways = abs(face.x) > 0.5;
         float wide = sideways ? size.z : size.x, along = sideways ? local.z : local.x;
@@ -318,6 +322,7 @@ void fragment() {
             vec3 fine = mix(c, paint, shutter * on);
             fine = mix(fine, dark + vec3(0.10, 0.16, 0.20) * step(0.6, hash(id + seed * 40.0)), window * on);
             fine = mix(fine, vec3(0.80), sill * on);
+            pane = mix(window * on, 0.15, blur) * step(0.5, mix(hash(id + seed * 40.0 + 7.0), 1.0, blur));
             c = mix(fine, mix(c, paint * 0.6 + dark * 0.4, 0.30), blur);
         } else if (tint.a < 0.4) {
             // Rounded-era beach hotel: long window bands, white ledges and a tall fin of colour.
@@ -330,6 +335,7 @@ void fragment() {
             float ledge = box(f, 2.65, 3.05, aa.y) * on;
             vec3 fine = mix(c, mix(vec3(0.05, 0.17, 0.23), vec3(0.75), bars * (1.0 - blur)), band);
             fine = mix(fine, vec3(0.86), ledge);
+            pane = mix(band * (1.0 - bars), 0.18, blur) * step(0.5, mix(hash(vec2(floor(along / 3.0), floor((y - 1.6) / tall)) + seed * 40.0), 1.0, blur));
             c = mix(fine, mix(c, vec3(0.30, 0.40, 0.44), 0.42), blur);
             float mid = wide * mix(0.30, 0.70, step(0.5, seed));
             vec3 accent = seed < 0.33 ? vec3(0.85, 0.20, 0.25) : (seed < 0.66 ? vec3(0.02, 0.42, 0.46) : vec3(0.90, 0.45, 0.10));
@@ -349,11 +355,13 @@ void fragment() {
             vec3 fine = mix(c, vec3(0.05, 0.12, 0.17), window * on);
             fine = mix(fine, vec3(0.90, 0.86, 0.74), rail * on * 0.8);
             fine = mix(fine, vec3(0.92, 0.90, 0.84), course * on);
+            pane = mix(window * on, 0.15, blur) * step(0.35, mix(hash(vec2(floor(along / bay), floor((y - 1.8) / tall)) + seed * 40.0), 1.0, blur));
             c = mix(fine, mix(c, vec3(0.20, 0.24, 0.26), 0.25), blur);
         }
         c *= mix(0.80, 1.0, smoothstep(size.y, size.y - 6.0, y)); // a little darker at the foot
     }
     ALBEDO = c * 0.76;
+    EMISSION = vec3(1.0, 0.60, 0.26) * pane * windows * 0.9;
 }" } };
         }
 
@@ -379,6 +387,7 @@ void fragment() { ALBEDO = tint; }" } };
             var material = new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+global uniform vec3 unlit;
 uniform vec3 deep_water : source_color;
 varying vec3 tint;
 void vertex() {
@@ -396,7 +405,7 @@ void vertex() {
     }
     tint = pow(COLOR.rgb, vec3(2.2));
 }
-void fragment() { ALBEDO = mix(tint, deep_water, 1.0 - exp(-length(VERTEX) * 0.013)); }" } };
+void fragment() { ALBEDO = mix(tint, deep_water, 1.0 - exp(-length(VERTEX) * 0.013)) * mix(unlit, vec3(1.0), 0.12); }" } };
             material.SetShaderParameter("deep_water", DeepColor);
             return material;
         }
@@ -417,9 +426,11 @@ void fragment() { ALBEDO = mix(tint, deep_water, 1.0 - exp(-length(VERTEX) * 0.0
             }
 
             float under = Mathf.Clamp((WaterLevel - 2.0f - camera.GlobalPosition.Y) / 6.0f, 0.0f, 1.0f);
-            air.FogDensity = Mathf.Lerp(CoastScenery.ClearHaze, 0.0032f, under);
-            air.FogLightColor = CoastScenery.HazeColor.Lerp(CoastScenery.DeepColor, under);
-            air.FogSkyAffect = under;
+            Color deep = CoastScenery.DeepColor * Colors.White.Lerp(DayLight.Brightness, 0.5f);
+            air.FogDensity = Mathf.Lerp(DayLight.AirFog, 0.0032f, under);
+            air.FogLightColor = DayLight.AirColor.Lerp(deep, under);
+            air.FogSkyAffect = Mathf.Lerp(DayLight.AirSky, 1.0f, under);
+            air.BackgroundColor = air.FogLightColor; // seen in fog, when there's no sky
         }
     }
 }

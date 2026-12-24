@@ -76,6 +76,7 @@ namespace HoverRacer
             return RoadSurface.Make(@"
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
+global uniform vec3 city_air;
 " + RoadSurface.Common + @"
 varying vec4 at;
 varying vec4 left_light;
@@ -171,7 +172,7 @@ void fragment() {
         + right_light.rgb * step(0.75, right_light.a) * mirrored(dr, toward, rise, rough);
     glow += streak * fresnel * gloss * 2.6 * (0.80 + 0.45 * g.b) * (1.0 - 0.7 * joint) * smoothstep(0.1, 0.5, detail);
 
-    ALBEDO = base * (1.0 - lit);
+    ALBEDO = base * (1.0 - lit) * (1.0 + 4.0 * min(city_air.g, 1.0)); // paler by day
     ROUGHNESS = mix(0.75, 0.30, gloss);
     SPECULAR = 0.5 * (1.0 - joint);
     EMISSION = base * 0.60 + glow;
@@ -184,6 +185,7 @@ void fragment() {
             return RoadSurface.Make(@"
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+" + Daylight + @"
 " + RoadSurface.Common + @"
 varying vec3 light;
 void vertex() { light = linear(CUSTOM0.rgb); }
@@ -198,7 +200,7 @@ void fragment() {
     c *= (1.0 - 0.75 * seam) * (1.0 - 0.7 * slots) * (1.0 + 0.8 * edge + 0.7 * fold);
     float from_cap = exp((y - tall) * 4.5), from_strip = exp(-y * 5.0);
     c += light * (0.34 * from_cap + 0.30 * from_strip) * (0.55 + 0.8 * g.b) * (1.0 - 0.6 * seam) * (1.0 - 0.5 * slots) * (1.0 + 0.5 * fold);
-    ALBEDO = c;
+    ALBEDO = c + by_day(vec3(0.16) + c * 2.0, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }");
         }
     }

@@ -167,7 +167,7 @@ namespace HoverRacer
             Village(fence, glass, faces);
             Stadium(fence, glass, stand, faces);
             CoastKit.Show(_parent, "Fences", fence, paint, true);
-            CoastKit.Show(_parent, "FenceGlass", glass, CoastKit.Glow(1.0f, true));
+            CoastKit.Show(_parent, "FenceGlass", glass, CoastKit.Outdoors(1.0f, true));
             CoastKit.Show(_parent, "Stands", stand, paint, true);
             SnowScenery.AddBody(_parent, "FenceBody", faces, TrackBuilder.WallLayer, null, 0.05f);
             Icefall();

@@ -157,6 +157,24 @@ namespace HoverRacer
             };
         }
 
+        /// <summary>Flat colour like Glow, but as bright as the time of day: for glass, icicles and far-off land, which have no light of their own.</summary>
+        public static ShaderMaterial Outdoors(float energy = 1.0f, bool seeThrough = false, bool distant = false)
+        {
+            var material = new ShaderMaterial { Shader = new Shader { Code = @"
+shader_type spatial;
+render_mode unshaded, cull_disabled" + (distant ? ", fog_disabled" : "") + @";
+global uniform vec3 unlit;
+global uniform vec3 haze;
+global uniform float veil;
+uniform float energy = 1.0;
+void fragment() {
+    vec3 c = mix(pow((COLOR.rgb + vec3(0.055)) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
+    ALBEDO = c * energy * unlit;" + (distant ? "\n    ALBEDO = mix(ALBEDO, haze, veil); // land on the horizon, in place of fog" : "") + (seeThrough ? "\n    ALPHA = COLOR.a;" : "") + @"
+}" } };
+            material.SetShaderParameter("energy", energy <= 0.04045f ? energy / 12.92f : Mathf.Pow((energy + 0.055f) / 1.055f, 2.4f));
+            return material;
+        }
+
         /// <summary>Flat colour that ignores the light, for signs, lamps and see-through glass.</summary>
         public static StandardMaterial3D Glow(float energy = 1.0f, bool seeThrough = false)
         {

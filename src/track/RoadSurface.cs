@@ -64,8 +64,9 @@ namespace HoverRacer
                 st.AddVertex(p);
             }
 
-            Corner(l0, i, u0, v0, false, true); Corner(r0, i, 1, v0, false, false); Corner(r1, j, 1, v1, true, false);
-            Corner(l0, i, u0, v0, false, true); Corner(r1, j, 1, v1, true, false); Corner(l1, j, u1, v1, true, true);
+            // Wound so the top is the front: the back of a triangle is lit from the other side, and the sun never reached it.
+            Corner(l0, i, u0, v0, false, true); Corner(r1, j, 1, v1, true, false); Corner(r0, i, 1, v0, false, false);
+            Corner(l0, i, u0, v0, false, true); Corner(l1, j, u1, v1, true, true); Corner(r1, j, 1, v1, true, false);
         }
 
         // ---- Kerbs and walls --------------------------------------------
@@ -117,6 +118,7 @@ namespace HoverRacer
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float detail = 0.5;
+global uniform vec3 unlit; // how bright surfaces that ignore the lights are: 1 by day, dark at night (see DayLight)
 // Stripes `wide` across, every `period`, averaged over a pixel w across.
 float bars(float x, float w, float period, float wide) {
     float duty = wide / period;

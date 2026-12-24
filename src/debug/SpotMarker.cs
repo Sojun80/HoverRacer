@@ -152,6 +152,7 @@ namespace HoverRacer
                 ["in_air"] = Craft.GroundedRays == 0,
                 ["pads_down"] = Craft.GroundedRays,
                 ["contacts"] = ContactText(),
+                ["light"] = (GetParent() as Main)?.Light.InWords ?? "",
                 ["detail"] = GraphicsQuality.Name(SceneryDetail.Level),
                 ["fps"] = Engine.GetFramesPerSecond(),
                 ["gpu_ms"] = Math.Round(gpu, 2),

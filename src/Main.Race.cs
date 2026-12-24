@@ -82,6 +82,7 @@ namespace HoverRacer
         public Race StartRace(RaceSetup setup, bool countdown = true, System.Func<CarProfile, CraftTuning> tuningFor = null)
         {
             EndRace();
+            Light = setup.Light;
             SetMode(setup.Mode);
             _lapTimer = null;
             _ghost.Begin(null, null); // no ghost, and no lap records from a race
@@ -125,10 +126,10 @@ namespace HoverRacer
         }
 
         /// <summary>A race on this PC against AI racers, with the player on the last starting spot.</summary>
-        public void StartSoloRace(int mode, int laps, int cars, AiLevel level, bool catchUp)
+        public void StartSoloRace(int mode, int laps, int cars, AiLevel level, bool catchUp, LightChoice light = default)
         {
             var you = new[] { new Entrant("You", Driver.Player, 0, CarProfile.Current.Id) };
-            StartRace(new RaceSetup(mode, laps, AiRoster.FillGrid(you, cars)) { Level = level, CatchUp = catchUp });
+            StartRace(new RaceSetup(mode, laps, AiRoster.FillGrid(you, cars)) { Level = level, CatchUp = catchUp, Light = light });
         }
 
         /// <summary>The same race again, from the grid.</summary>

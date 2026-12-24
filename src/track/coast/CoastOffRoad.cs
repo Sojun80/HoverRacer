@@ -679,7 +679,7 @@ namespace HoverRacer
 
             if (faces.Count == 0) return;
             RoadSurface.Show(surfaces, coast, "TrackFence", st, CoastKit.Paint(), MasonryMaterial(), true);
-            CoastKit.Show(coast, "TrackFenceGlass", glass, CoastKit.Glow(1.0f, true));
+            CoastKit.Show(coast, "TrackFenceGlass", glass, CoastKit.Outdoors(1.0f, true));
             var body = new StaticBody3D { Name = "TrackFenceBody", CollisionLayer = TrackBuilder.WallLayer, CollisionMask = 0, PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.05f, Bounce = 0.0f } };
             var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
             shape.SetFaces(faces.ToArray());
