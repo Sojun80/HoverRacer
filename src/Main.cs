@@ -1,0 +1,592 @@
+using Godot;
+
+namespace HoverRacer
+{
+    /// <summary>
+    /// Builds the game in code: a big checkered floor, then one of five
+    /// places to drive (the test space with pillars and turn poles, the oval,
+    /// the figure 8, the Riviera Keys island, or the Midnight Skyway night-city circuit), plus the craft, camera, HUD and
+    /// main menu. The game opens on the menu; while driving, ` (test space), 1 oval, 2 figure 8, 3 Riviera Keys,
+    /// 4 Midnight Skyway, or Tab (gamepad Y) also switch places. Also watches tuning/craft.cfg and
+    /// reloads it when you save it.
+    /// </summary>
+    public partial class Main : Node3D
+    {
+        private const float FloorSize = 4000.0f;
+        private const float PillarSpacing = 80.0f;
+        private const int PillarsPerSide = 16;
+        private const double TuningCheckInterval = 0.5;
+        private const float PoleClearRadius = 140.0f;
+
+        // Red turn poles straight ahead of the start, each in a big clear circle,
+        // for practising tight 180s.
+        private static readonly Vector3[] TurnPoles =
+        {
+            new Vector3(0.0f, 0.0f, -300.0f),
+            new Vector3(0.0f, 0.0f, -650.0f),
+        };
+
+        private static readonly string[] ModeNames = { "Test space", "Oval", "Figure 8", "Midnight Skyway", "Riviera Keys" };
+        private static readonly int[] NextMode = { 1, 2, 4, 0, 3 }; // Tab order: test space, then the tracks as the menu lists them
+        private const float TrackLift = 0.3f; // tracks sit just above the floor
+
+        private HoverCraft _craft;
+        private Node3D _world;
+        private int _mode = -1;
+        private TrackPath _track;
+        private LapTimer _lapTimer;
+        private string _tuningPath;
+        private Hud _hud;
+        private Godot.Environment _dayEnvironment;
+        private Godot.Environment _nightEnvironment;
+        private Godot.Environment _coastEnvironment;
+        private WorldEnvironment _worldEnvironment;
+        private DirectionalLight3D _sun;
+        private MeshInstance3D _floorMesh;
+        private ulong _tuningModifiedTime;
+        private double _tuningCheckTimer;
+        private MainMenu _menu;
+        private GameAudio _audio;
+        private readonly StartCountdown _countdown = new StartCountdown();
+        private StartLights _startLights;
+        private LapBoard _lapBoard;
+        private readonly GhostRace _ghost = new GhostRace { Name = "Ghost" };
+        private readonly double[] _bestLaps = { -1, -1, -1, -1, -1 };
+
+        /// <summary>The track or test space being driven, for the pause menu.</summary>
+        public string CurrentName => _mode >= 0 ? ModeNames[_mode] : "";
+
+        /// <summary>Track name with the lap and times, for the pause menu.</summary>
+        public string PauseSummary
+        {
+            get
+            {
+                if (_lapTimer == null)
+                {
+                    return CurrentName;
+                }
+
+                string best = _bestLaps[_mode] > 0 ? FormatTime(_bestLaps[_mode]) : "--";
+                return $"{CurrentName}   ·   lap {_lapTimer.Lap}   ·   best {best}";
+            }
+        }
+
+        /// <summary>Whether the see-through car replaying your best lap is shown. Kept between runs.</summary>
+        public bool GhostOn
+        {
+            get => _ghost.On;
+            set
+            {
+                _ghost.On = value;
+                GameSettings.SaveGhost(value);
+            }
+        }
+
+        /// <summary>Best lap on a track, saved ones included, or -1.</summary>
+        public double BestLap(int mode) => mode >= 0 && mode < _bestLaps.Length ? _bestLaps[mode] : -1;
+
+        public override void _Ready()
+        {
+            // The detail slider: scenery, lighting, shadows and water all follow it.
+            SceneryDetail.Level = GraphicsQuality.SliderEnabled ? GameSettings.LoadDetail() : 0.0f;
+            SceneryDetail.Changed += OnDetailChanged;
+
+            InputSetup.EnsureActions();
+            BuildEnvironment();
+            BuildFloor();
+
+            _craft = new HoverCraft { Name = "HoverCraft", Position = new Vector3(0.0f, 2.0f, 0.0f) };
+            AddChild(_craft);
+
+            AddChild(_ghost);
+            _ghost.Follow(_craft);
+            _ghost.On = GameSettings.LoadGhost();
+            for (int mode = 1; mode < _bestLaps.Length; mode++)
+            {
+                _bestLaps[mode] = _ghost.RecordFor(MakeTrack(mode)).Best;
+            }
+
+            AddChild(new ChaseCamera { Name = "ChaseCamera", Target = _craft });
+
+            _hud = new Hud { Name = "Hud", Craft = _craft };
+            AddChild(_hud);
+            _hud.SetCountdown(_countdown);
+
+            _audio = new GameAudio { Name = "Audio", Craft = _craft };
+            AddChild(_audio);
+            _craft.MaxContactsReported = 4; // lets the sound hear wall hits
+
+            _tuningPath = CraftTuning.ResolvePath();
+            ReloadTuning();
+
+            // The game opens on the main menu, with Midnight Skyway behind it.
+            SetMode(3);
+            _menu = new MainMenu { Name = "MainMenu", Game = this };
+            AddChild(_menu);
+            _audio.Menu = _menu;
+            // Time trial list in order of difficulty.
+            _menu.SetTracks(new[]
+            {
+                new MainMenu.TrackEntry(1, "OVAL", "Short banked oval, flat out", 1),
+                new MainMenu.TrackEntry(2, "FIGURE 8", "Jump over the crossing and a tight hairpin", 2),
+                new MainMenu.TrackEntry(3, "RIVIERA KEYS", "Harbor town, beach, bridge and an undersea route, 4.0 km", 4),
+                new MainMenu.TrackEntry(4, "MIDNIGHT SKYWAY", "City streets, rooftops and an alternate route, 4.2 km", 3),
+            });
+            _menu.Show(MainMenu.Screen.Title);
+        }
+
+        /// <summary>Start driving a mode from the menu: from the line, even if it is the one already loaded.</summary>
+        public void StartMode(int mode)
+        {
+            if (mode == _mode)
+            {
+                RestartRun(false);
+                return;
+            }
+
+            SetMode(mode);
+        }
+
+        /// <summary>Back to the start line with a fresh lap. On a track this runs the
+        /// countdown again: the short one for a quick restart, the full one otherwise.</summary>
+        public void RestartRun(bool quick = true)
+        {
+            _craft.RequestReset();
+            _lapTimer?.Restart();
+            _ghost.Restart();
+            BeginCountdown(quick);
+        }
+
+        /// <summary>Hold the craft on the line and count 3, 2, 1, GO (time trial tracks only).</summary>
+        private void BeginCountdown(bool quick)
+        {
+            if (_lapTimer == null)
+            {
+                _countdown.Stop();
+                _craft.Held = false;
+                return;
+            }
+
+            CraftTuning t = _craft.Tuning;
+            _countdown.Begin(quick ? t.StartRestartStepTime : t.StartStepTime, t.StartGoTime);
+            _craft.Held = true;
+            _startLights?.Show(_countdown.Lit, false);
+        }
+
+        public void SetHudVisible(bool visible)
+        {
+            _hud.Visible = visible;
+        }
+
+        /// <summary>0 = open floor, 1 = oval, 2 = figure 8, 3 = Midnight Skyway, 4 = Riviera Keys.</summary>
+        public void SetMode(int mode)
+        {
+            if (mode == _mode)
+            {
+                return;
+            }
+
+            _mode = mode;
+            _world?.QueueFree();
+            _world = new Node3D { Name = "World" };
+            AddChild(_world);
+            _lapTimer = null;
+            _track = null;
+
+            Transform3D start;
+            if (mode == 0)
+            {
+                BuildPillars(_world);
+                BuildTurnPoles(_world);
+                _ghost.Begin(null, null);
+                start = new Transform3D(Basis.Identity, new Vector3(0.0f, 2.0f, 0.0f));
+            }
+            else
+            {
+                _track = MakeTrack(mode);
+                _lapTimer = new LapTimer(_track);
+                _ghost.Begin(_track, _lapTimer); // before building, which changes some walls
+
+                _world.AddChild(TrackBuilder.Build(_track));
+                _startLights = StartLights.Build(_track);
+                _world.AddChild(_startLights);
+                _lapBoard = LapBoard.Build(_track);
+                _world.AddChild(_lapBoard);
+                start = _track.SpawnTransform(-6);
+            }
+
+            SetLight(_track != null && _track.NightCity, _track != null && _track.Coast);
+            _hud.SetTrack(_track);
+            _craft.SetStartTransform(start);
+            _craft.RequestReset();
+            if (_track == null)
+            {
+                _startLights = null;
+            }
+
+            BeginCountdown(false);
+            _hud.ShowStatus($"{ModeNames[mode]}" + (_track != null ? $"  ({_track.Length:0} m lap)" : ""));
+        }
+
+        private static TrackPath MakeTrack(int mode)
+        {
+            TrackPath track = mode == 1 ? TrackDefinitions.Oval() : (mode == 2 ? TrackDefinitions.Figure8() : (mode == 4 ? TrackDefinitions.RivieraKeys() : TrackDefinitions.MidnightSkyway()));
+            track.Lift(TrackLift);
+            return track;
+        }
+
+        public override void _PhysicsProcess(double delta)
+        {
+            if (_lapTimer == null)
+            {
+                _audio.Race(_mode, _countdown, null, delta);
+                _hud.SetRaceText("");
+                _hud.SetLap(0);
+                _hud.SetWrongWay(false);
+                return;
+            }
+
+            // Start countdown: the craft is held and the lap clock waits for GO.
+            // Nothing else runs meanwhile, so the wall rescue can't fire either.
+            bool counting = _countdown.Counting;
+            if (_countdown.Update(delta))
+            {
+                _craft.Held = false;
+                _lapTimer.StartClock();
+            }
+
+            _startLights?.Show(_countdown.Lit, !_countdown.Counting && _countdown.Lit > 0);
+            Transform3D? respawn = counting ? null : _lapTimer.Update(_craft, delta);
+            _hud.SetWrongWay(!counting && _lapTimer.WrongWay);
+            if (!counting) _ghost.Tick(_lapTimer);
+            if (respawn.HasValue)
+            {
+                _craft.RequestTeleport(respawn.Value);
+                _audio.PutBack(_lapTimer.LastEvent.StartsWith("Splash"));
+                _hud.ShowStatus(_lapTimer.LastEvent);
+            }
+
+            _audio.Race(_mode, _countdown, _lapTimer, delta);
+            if (_lapTimer.BestLapTime > 0 && (_bestLaps[_mode] < 0 || _lapTimer.BestLapTime < _bestLaps[_mode]))
+            {
+                _bestLaps[_mode] = _lapTimer.BestLapTime;
+            }
+
+            _hud.SetLap(_lapTimer.Lap);
+            // The board over the line: the lap you're about to start, once lap 1 is nearly done.
+            _lapBoard.Show(_lapTimer.ComingToLine ? _lapTimer.Lap + 1 : (_lapTimer.Lap > 1 ? _lapTimer.Lap : 0));
+            string last = _lapTimer.LastLapTime < 0 ? "--" : FormatTime(_lapTimer.LastLapTime);
+            string best = _lapTimer.BestLapTime < 0 ? "--" : FormatTime(_lapTimer.BestLapTime);
+            _hud.SetRaceText($"{_track.Name}\n{FormatTime(_lapTimer.CurrentLapTime)}\nLast {last}   Best {best}{RouteText()}");
+        }
+
+        /// <summary>Best lap by each route, on tracks with an alternate route.</summary>
+        private string RouteText()
+        {
+            if (_track.Branch == null)
+            {
+                return "";
+            }
+
+            string main = _lapTimer.BestMainTime < 0 ? "--" : FormatTime(_lapTimer.BestMainTime);
+            string alternate = _lapTimer.BestAlternateTime < 0 ? "--" : FormatTime(_lapTimer.BestAlternateTime);
+            return $"\nMain {main}   Alt {alternate}" + (_lapTimer.OnAlternateRoute ? "\nALTERNATE ROUTE" : "");
+        }
+
+        public static string FormatTime(double seconds)
+        {
+            int minutes = (int)(seconds / 60.0);
+            return $"{minutes}:{seconds - minutes * 60.0:00.000}";
+        }
+
+        public override void _Process(double delta)
+        {
+            if (Input.IsActionJustPressed(InputSetup.Restart))
+            {
+                RestartRun();
+            }
+
+            // Number keys follow the menu's track list (1 oval, 2 figure 8, 3 Riviera Keys, 4 Midnight Skyway);
+            // the key left of 1 is the test space. Tab goes through them in that order.
+            if (Input.IsActionJustPressed(InputSetup.TestSpace)) SetMode(0);
+            if (Input.IsActionJustPressed(InputSetup.Track1)) SetMode(1);
+            if (Input.IsActionJustPressed(InputSetup.Track2)) SetMode(2);
+            if (Input.IsActionJustPressed(InputSetup.Track3)) SetMode(4);
+            if (Input.IsActionJustPressed(InputSetup.Track4)) SetMode(3);
+            if (Input.IsActionJustPressed(InputSetup.NextTrack)) SetMode(NextMode[_mode]);
+
+            // Top speed keys: = and - change it by 10 km/h, 0 goes back to craft.cfg.
+            // Only for this session; put the number in max_speed to keep it.
+            if (Input.IsActionJustPressed(InputSetup.TopSpeedUp)) ChangeTopSpeed(10.0f);
+            if (Input.IsActionJustPressed(InputSetup.TopSpeedDown)) ChangeTopSpeed(-10.0f);
+            if (Input.IsActionJustPressed(InputSetup.TopSpeedReset)) ChangeTopSpeed(0.0f);
+
+            if (Input.IsActionJustPressed(InputSetup.ReloadTuning))
+            {
+                ReloadTuning();
+            }
+
+            if (Input.IsActionJustPressed(InputSetup.ToggleMirror))
+            {
+                _hud.ToggleMirror();
+            }
+
+            if (Input.IsActionJustPressed(InputSetup.NextEngine))
+            {
+                NextEngine();
+                _hud.ShowNotice($"Engine: {CarProfile.Current.Engine.Label}");
+            }
+
+            if (Input.IsActionJustPressed(InputSetup.ToggleHelp))
+            {
+                _hud.ToggleHelp();
+            }
+
+            // Hot reload: reload the tuning file whenever it changes on disk.
+            _tuningCheckTimer -= delta;
+            if (_tuningCheckTimer <= 0.0)
+            {
+                _tuningCheckTimer = TuningCheckInterval;
+                ulong modified = FileAccess.GetModifiedTime(_tuningPath);
+                if (modified != 0 && modified != _tuningModifiedTime)
+                {
+                    ReloadTuning();
+                }
+            }
+        }
+
+        /// <summary>Switch the car to its other engine sound.</summary>
+        public void NextEngine(int direction = 1)
+        {
+            CarProfile.Current.StepEngine(direction);
+            _audio.SetEngine(CarProfile.Current.Engine.Voice);
+        }
+
+        private void ChangeTopSpeed(float stepKmh)
+        {
+            float baseKmh = _craft.Tuning.MaxSpeed * 3.6f;
+            if (stepKmh == 0.0f)
+            {
+                _craft.TopSpeedOffset = 0.0f;
+            }
+            else
+            {
+                float kmh = Mathf.Clamp(Mathf.Round((baseKmh + _craft.TopSpeedOffset * 3.6f + stepKmh) / 10.0f) * 10.0f, 150.0f, 300.0f);
+                _craft.TopSpeedOffset = (kmh - baseKmh) / 3.6f;
+            }
+
+            float now = _craft.BaseTopSpeed;
+            _hud.ShowStatus($"Top speed {now * 3.6f:0} km/h (craft.cfg {baseKmh:0}). To keep it, set max_speed={now:0.0} in craft.cfg.");
+        }
+
+        private void ReloadTuning()
+        {
+            _tuningModifiedTime = FileAccess.GetModifiedTime(_tuningPath);
+            var tuning = new CraftTuning();
+            bool ok = tuning.Load(_tuningPath, out string message);
+            if (ok)
+            {
+                _craft.ApplyTuning(tuning);
+                _hud.ApplyTuning(tuning);
+                _audio.LoadLevels(_tuningPath);
+            }
+
+            _hud.ShowStatus(message, !ok);
+            GD.Print(message);
+        }
+
+        private void BuildEnvironment()
+        {
+            var sky = new Sky
+            {
+                SkyMaterial = new ProceduralSkyMaterial
+                {
+                    SkyTopColor = new Color(0.18f, 0.32f, 0.6f),
+                    SkyHorizonColor = new Color(0.65f, 0.72f, 0.82f),
+                    GroundBottomColor = new Color(0.1f, 0.1f, 0.12f),
+                    GroundHorizonColor = new Color(0.65f, 0.72f, 0.82f),
+                },
+            };
+
+            var environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Sky,
+                Sky = sky,
+                AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+                TonemapMode = Godot.Environment.ToneMapper.Filmic,
+                FogEnabled = true,
+                FogDensity = 0.0006f,
+                FogLightColor = new Color(0.65f, 0.72f, 0.82f),
+            };
+            _dayEnvironment = environment;
+            _nightEnvironment = MakeNightEnvironment();
+            _coastEnvironment = CoastScenery.MakeEnvironment();
+            _worldEnvironment = new WorldEnvironment { Environment = environment };
+            AddChild(_worldEnvironment);
+
+            var sun = _sun = new DirectionalLight3D
+            {
+                ShadowEnabled = true,
+                DirectionalShadowMaxDistance = 250.0f,
+                LightEnergy = 1.2f,
+            };
+            AddChild(sun);
+            sun.RotationDegrees = new Vector3(-50.0f, -30.0f, 0.0f);
+        }
+
+        /// <summary>A purple night sky over the city's glow, with matching haze and bloom for the neon.</summary>
+        private static Godot.Environment MakeNightEnvironment()
+        {
+            return new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Sky,
+                Sky = new Sky { SkyMaterial = CityScenery.SkyMaterial(), RadianceSize = Sky.RadianceSizeEnum.Size32 },
+                AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = new Color(0.58f, 0.55f, 0.88f),
+                AmbientLightEnergy = 0.75f,
+                TonemapMode = Godot.Environment.ToneMapper.Filmic,
+                FogEnabled = true,
+                FogDensity = 0.0007f,
+                FogLightColor = CityScenery.HazeColor,
+                FogSkyAffect = 0.0f,
+                GlowEnabled = true,
+                GlowIntensity = 0.6f,
+                GlowBloom = 0.02f,
+                GlowHdrThreshold = 1.0f,
+            };
+        }
+
+        /// <summary>Sky, haze and sunlight for the place being driven: plain day, night city or sunny coast.</summary>
+        private void OnDetailChanged(float level)
+        {
+            GameSettings.SaveDetail(level);
+            ApplyQuality();
+        }
+
+        public override void _ExitTree()
+        {
+            SceneryDetail.Changed -= OnDetailChanged;
+        }
+
+        private void ApplyQuality()
+        {
+            GraphicsQuality.Apply(SceneryDetail.Level, _sun, GetViewport(), _dayEnvironment, _nightEnvironment, _coastEnvironment);
+        }
+
+        private void SetLight(bool night, bool coast)
+        {
+            _worldEnvironment.Environment = night ? _nightEnvironment : (coast ? _coastEnvironment : _dayEnvironment);
+            _sun.LightEnergy = night ? 0.55f : (coast ? CoastScenery.SunEnergy : 1.2f);
+            _sun.LightColor = night ? new Color(0.7f, 0.78f, 1.0f) : (coast ? CoastScenery.SunColor : Colors.White);
+            _sun.RotationDegrees = coast ? CoastScenery.SunAngle : new Vector3(-50.0f, -30.0f, 0.0f);
+            _floorMesh.Visible = !night && !coast; // the city and the coast draw their own ground
+            ApplyQuality();
+        }
+
+        private void BuildFloor()
+        {
+            var floor = new StaticBody3D { Name = "Floor" };
+            floor.AddChild(new CollisionShape3D
+            {
+                Shape = new BoxShape3D { Size = new Vector3(FloorSize, 1.0f, FloorSize) },
+                Position = new Vector3(0.0f, -0.5f, 0.0f),
+            });
+
+            // 8 m checker tiles give a strong sense of speed.
+            var material = new StandardMaterial3D
+            {
+                AlbedoTexture = MakeCheckerTexture(),
+                Uv1Scale = new Vector3(FloorSize / 8.0f, FloorSize / 8.0f, 1.0f),
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+                Roughness = 0.9f,
+            };
+            floor.AddChild(_floorMesh = new MeshInstance3D
+            {
+                Mesh = new PlaneMesh { Size = new Vector2(FloorSize, FloorSize) },
+                MaterialOverride = material,
+            });
+            AddChild(floor);
+        }
+
+        private void BuildPillars(Node3D parent)
+        {
+            // A grid of pillars to steer around, keeping the start area clear.
+            var mesh = new BoxMesh { Size = new Vector3(1.5f, 8.0f, 1.5f) };
+            var shape = new BoxShape3D { Size = mesh.Size };
+            var orange = new StandardMaterial3D { AlbedoColor = new Color(1.0f, 0.5f, 0.15f) };
+            var white = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.9f, 0.92f) };
+            // With an even count, no pillar sits on the lines through the start,
+            // which leaves a clear runway straight ahead.
+            float half = (PillarsPerSide - 1) * PillarSpacing * 0.5f;
+
+            for (int ix = 0; ix < PillarsPerSide; ix++)
+            {
+                for (int iz = 0; iz < PillarsPerSide; iz++)
+                {
+                    var position = new Vector3(ix * PillarSpacing - half, 4.0f, iz * PillarSpacing - half);
+                    if (new Vector2(position.X, position.Z).Length() < 30.0f || NearTurnPole(position))
+                    {
+                        continue;
+                    }
+
+                    var pillar = new StaticBody3D { Position = position };
+                    pillar.AddChild(new CollisionShape3D { Shape = shape });
+                    pillar.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = (ix + iz) % 2 == 0 ? orange : white });
+                    parent.AddChild(pillar);
+                }
+            }
+        }
+
+        private static bool NearTurnPole(Vector3 position)
+        {
+            foreach (Vector3 pole in TurnPoles)
+            {
+                if (new Vector2(position.X - pole.X, position.Z - pole.Z).Length() < PoleClearRadius)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void BuildTurnPoles(Node3D parent)
+        {
+            var poleMesh = new CylinderMesh { TopRadius = 0.6f, BottomRadius = 0.6f, Height = 14.0f };
+            var capMesh = new CylinderMesh { TopRadius = 0.75f, BottomRadius = 0.75f, Height = 1.2f };
+            var red = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.1f, 0.1f) };
+            var glow = new StandardMaterial3D { AlbedoColor = new Color(1.0f, 1.0f, 1.0f), EmissionEnabled = true, Emission = new Color(1.0f, 0.9f, 0.6f), EmissionEnergyMultiplier = 2.0f };
+
+            for (int i = 0; i < TurnPoles.Length; i++)
+            {
+                var pole = new StaticBody3D { Name = $"TurnPole{i}", Position = TurnPoles[i] + new Vector3(0.0f, 7.0f, 0.0f) };
+                pole.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.6f, Height = 14.0f } });
+                pole.AddChild(new MeshInstance3D { Mesh = poleMesh, MaterialOverride = red });
+                pole.AddChild(new MeshInstance3D { Mesh = capMesh, MaterialOverride = glow, Position = new Vector3(0.0f, 7.6f, 0.0f) });
+                parent.AddChild(pole);
+            }
+        }
+
+        private static ImageTexture MakeCheckerTexture()
+        {
+            const int size = 64;
+            var image = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
+            var dark = new Color(0.22f, 0.23f, 0.26f);
+            var light = new Color(0.32f, 0.33f, 0.37f);
+            var line = new Color(0.55f, 0.57f, 0.62f);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    bool isLine = x == 0 || y == 0;
+                    bool isLight = (x < size / 2) ^ (y < size / 2);
+                    image.SetPixel(x, y, isLine ? line : (isLight ? light : dark));
+                }
+            }
+
+            image.GenerateMipmaps();
+            return ImageTexture.CreateFromImage(image);
+        }
+    }
+}

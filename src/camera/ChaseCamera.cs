@@ -1,0 +1,81 @@
+using Godot;
+
+namespace HoverRacer
+{
+    /// <summary>
+    /// Follows behind the craft. Runs every rendered frame and reads the craft's
+    /// interpolated transform, so it stays smooth at any frame rate.
+    /// </summary>
+    public partial class ChaseCamera : Camera3D
+    {
+        private const float SnapDistance = 40.0f;
+
+        public HoverCraft Target { get; set; }
+
+        private Vector3 _lastTargetPosition;
+        private Vector3 _direction = Vector3.Forward;
+        private bool _hasPosition;
+
+        public override void _Ready()
+        {
+            PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+            Current = true;
+            Near = 0.1f;
+            Far = 4000.0f;
+        }
+
+        public override void _Process(double delta)
+        {
+            if (Target == null)
+            {
+                return;
+            }
+
+            CraftTuning t = Target.Tuning;
+            Fov = t.CameraFov;
+
+            Transform3D craft = Target.GetGlobalTransformInterpolated();
+            Vector3 nose = Flatten(-craft.Basis.Z, Vector3.Forward);
+
+            // Aim partly along the direction of travel (velocity_follow) and let the
+            // camera swing round a little behind the craft (turn_sharpness), so a
+            // slide shows as the craft turning sideways on screen.
+            Vector3 velocity = Target.LinearVelocity;
+            float speedScale = Mathf.Clamp(velocity.Length() / 10.0f, 0.0f, 1.0f);
+            Vector3 travel = Flatten(velocity, nose);
+            Vector3 wanted = nose.Lerp(travel, t.CameraVelocityFollow * speedScale);
+            wanted = wanted.LengthSquared() > 0.0001f ? wanted.Normalized() : nose;
+
+            // Snap instead of swooping across the map after a restart.
+            bool snap = !_hasPosition || craft.Origin.DistanceTo(_lastTargetPosition) > SnapDistance;
+            _lastTargetPosition = craft.Origin;
+            _hasPosition = true;
+
+            float turnBlend = snap ? 1.0f : 1.0f - Mathf.Exp(-t.CameraTurnSharpness * (float)delta);
+            // Turn by yaw angle on the flat ground plane (robust, no slerp edge cases).
+            float currentYaw = Mathf.Atan2(_direction.X, _direction.Z);
+            float wantedYaw = Mathf.Atan2(wanted.X, wanted.Z);
+            float newYaw = currentYaw + Mathf.AngleDifference(currentYaw, wantedYaw) * turnBlend;
+            _direction = new Vector3(Mathf.Sin(newYaw), 0.0f, Mathf.Cos(newYaw));
+            Vector3 forward = _direction;
+
+            Vector3 desired = craft.Origin - forward * t.CameraDistance + Vector3.Up * t.CameraHeight;
+            // The smooth follow trails the craft by speed / follow_sharpness metres,
+            // which at 300 km/h pushed the camera out to about 16 m. Leading the
+            // target by part of that (speed_catch_up) keeps the car a sensible size.
+            Vector3 flatVelocity = new Vector3(velocity.X, 0.0f, velocity.Z);
+            desired += flatVelocity * (t.CameraSpeedCatchUp / Mathf.Max(t.CameraFollowSharpness, 0.1f));
+            Vector3 lookAt = craft.Origin + forward * t.CameraLookAhead;
+
+            float blend = snap ? 1.0f : 1.0f - Mathf.Exp(-t.CameraFollowSharpness * (float)delta);
+            Vector3 position = GlobalPosition.Lerp(desired, blend);
+            GlobalTransform = new Transform3D(Basis.Identity, position).LookingAt(lookAt, Vector3.Up);
+        }
+
+        private static Vector3 Flatten(Vector3 v, Vector3 fallback)
+        {
+            v.Y = 0.0f;
+            return v.LengthSquared() > 0.01f ? v.Normalized() : fallback;
+        }
+    }
+}

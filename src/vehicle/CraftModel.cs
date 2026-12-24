@@ -1,0 +1,700 @@
+using Godot;
+using System.Collections.Generic;
+
+namespace HoverRacer
+{
+    /// <summary>
+    /// The look of the player's craft: the pale arrowhead on dark, cyan-edged
+    /// wings from the cover of the design plan, built as low-poly meshes in code.
+    /// Purely visual. It has no collision and knows nothing about handling.
+    ///
+    /// Use: add it under the craft's visual node, then each tick call SetJet for
+    /// the four corner jets and SetEngine for the exhaust.
+    /// The nose points to -Z and the origin is the centre of the physics hull.
+    /// </summary>
+    public partial class CraftModel : Node3D
+    {
+        // ----- Proportions (metres). The cover art is 1.8x wider than it is long;
+        // ----- the game craft is stretched lengthwise to sit over a 2 x 4 m hull.
+        private const float HalfSpan = 1.85f;    // wing tip distance from the centre line
+        private const float NoseZ = -2.2f;
+        private const float RearZ = 1.85f;
+        private const float WidthCurve = 0.9f;   // below 1 widens the middle of the craft a little more than the wings
+        private const float TipRise = 0.42f;     // how far the wing tips sweep up, which keeps them out of banked roads
+        private const float LineWidth = 0.05f;
+
+        // ----- Colours from the cover (the painted ones a little darker, since sunlight brightens them)
+        private static readonly Color Pale = new Color("#a2c1ca");
+        private static readonly Color PaleShade = new Color("#7d9fab");
+        private static readonly Color Navy = new Color("#15293e");
+        private static readonly Color NavyDark = new Color("#0d1c2c");
+        private static readonly Color Gunmetal = new Color("#435e69");
+        private static readonly Color Dark = new Color("#0a121a");
+        private static readonly Color Cyan = new Color("#00bcd0");
+        private static readonly Color JetOff = new Color(0.05f, 0.09f, 0.12f);
+
+        private static readonly Vector3[] JetPositions =
+        {
+            new Vector3(-0.84f, 0.31f, -0.45f), new Vector3(0.84f, 0.31f, -0.45f),
+            new Vector3(-1.38f, 0.37f, 0.36f), new Vector3(1.38f, 0.37f, 0.36f),
+        };
+        private const float JetRadius = 0.19f;
+        private const float JetTilt = 0.42f; // radians the jet discs lean back toward the chase camera
+
+        private static readonly Vector3 NozzleCentre = new Vector3(0.55f, 0.13f, 1.86f);
+        private const float NozzleRadius = 0.2f;
+
+        private readonly StandardMaterial3D[] _jetMaterials = new StandardMaterial3D[4];
+        private readonly StandardMaterial3D[] _jetHaloMaterials = new StandardMaterial3D[4];
+        private readonly MeshInstance3D[] _jetHalos = new MeshInstance3D[4];
+        private readonly MeshInstance3D[] _flames = new MeshInstance3D[2];
+        private StandardMaterial3D _engineMaterial;
+        private StandardMaterial3D _panelMaterial;
+        private StandardMaterial3D _flameMaterial;
+        private StandardMaterial3D _engineHaloMaterial;
+        private StandardMaterial3D _trailMaterial;
+        private MeshInstance3D _trails;
+
+        /// <summary>Triangles in the whole craft, effects included.</summary>
+        public int TriangleCount { get; private set; }
+
+        public CraftModel()
+        {
+            Name = "CraftModel";
+            BuildBody();
+            BuildJets();
+            BuildExhaust();
+            for (int j = 0; j < 4; j++)
+            {
+                SetJet(j, 0.0f, Cyan, 0.0f);
+            }
+
+            SetEngine(0.0f, 0.0f, 0.0f, Cyan);
+        }
+
+        /// <summary>
+        /// Light one corner jet. Order: front-left, front-right, rear-left, rear-right.
+        /// level is 0..1, energy is the glow strength at full level.
+        /// </summary>
+        public void SetJet(int index, float level, Color color, float energy)
+        {
+            StandardMaterial3D disc = _jetMaterials[index];
+            disc.AlbedoColor = JetOff.Lerp(color, level);
+            disc.Emission = color;
+            disc.EmissionEnergyMultiplier = level * Mathf.Min(energy, 2.2f); // more just washes out to white
+
+            // A soft halo round the disc makes a firing jet readable from the chase camera.
+            _jetHalos[index].Visible = level > 0.02f;
+            _jetHaloMaterials[index].AlbedoColor = new Color(color.R, color.G, color.B, level * 0.85f);
+        }
+
+        /// <summary>
+        /// Engine glow. throttle and boost are 0..1, speed is 0..1 of top speed,
+        /// boostColor tints the flame while a boost is running.
+        /// </summary>
+        public void SetEngine(float throttle, float boost, float speed, Color boostColor)
+        {
+            speed = Mathf.Clamp(speed, 0.0f, 1.0f);
+            float power = Mathf.Clamp(0.25f + 0.55f * throttle + 0.2f * speed, 0.0f, 1.0f);
+            Color hot = new Color(0.25f, 0.9f, 1.0f).Lerp(boostColor, boost);
+            _engineMaterial.Emission = hot;
+            _engineMaterial.EmissionEnergyMultiplier = 0.8f + 2.2f * power + 2.0f * boost;
+            _panelMaterial.EmissionEnergyMultiplier = 0.7f + 0.4f * power + 0.6f * boost;
+
+            float length = 0.25f + 1.0f * throttle + 0.5f * speed * throttle + 1.8f * boost;
+            float width = 1.0f + 0.35f * boost;
+            foreach (MeshInstance3D flame in _flames)
+            {
+                flame.Scale = new Vector3(width, width, length);
+            }
+
+            _flameMaterial.AlbedoColor = new Color(hot.R, hot.G, hot.B, 0.35f + 0.5f * power + 0.15f * boost);
+            _engineHaloMaterial.AlbedoColor = new Color(hot.R, hot.G, hot.B, 0.15f + 0.3f * power + 0.4f * boost);
+
+            float streak = Mathf.Clamp((speed - 0.25f) / 0.75f, 0.0f, 1.0f);
+            _trails.Visible = streak > 0.01f;
+            _trails.Scale = new Vector3(1.0f, 1.0f, 0.5f + 2.5f * streak + 1.5f * boost);
+            Color streakColor = Cyan.Lerp(boostColor, boost * 0.7f);
+            _trailMaterial.AlbedoColor = new Color(streakColor.R, streakColor.G, streakColor.B, 0.55f * streak);
+        }
+
+        /// <summary>
+        /// The wings reach further out than the physics hull. When a wall is within
+        /// wing reach this slides the model (only the model) toward the other side,
+        /// so the tip rides along the wall instead of poking through it.
+        /// Call once per physics tick with the craft's physics body.
+        /// </summary>
+        public void KeepOffWalls(RigidBody3D body, uint wallMask, float dt)
+        {
+            const float reach = HalfSpan + 0.05f;
+            Transform3D xf = body.GlobalTransform;
+            PhysicsDirectSpaceState3D space = body.GetWorld3D().DirectSpaceState;
+            float shift = 0.0f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // From the centre line out past the wing tip, at the tip's place along the craft.
+                Vector3 from = xf * new Vector3(0.0f, 0.1f, Z(200));
+                Vector3 to = from + xf.Basis.X * side * reach;
+                // Disposed straight away: one of these is made every tick, and left to
+                // the garbage collector they piled up and could crash Godot on quit.
+                using var query = PhysicsRayQueryParameters3D.Create(from, to, wallMask);
+                query.HitBackFaces = true;
+                using Godot.Collections.Dictionary hit = space.IntersectRay(query);
+                if (hit.Count > 0)
+                {
+                    shift -= side * (reach - from.DistanceTo((Vector3)hit["position"]));
+                }
+            }
+
+            float rate = Mathf.Abs(shift) > Mathf.Abs(Position.X) ? 25.0f : 6.0f;
+            float x = Mathf.Lerp(Position.X, shift, 1.0f - Mathf.Exp(-rate * dt));
+            Position = new Vector3(x, Mathf.Abs(x) * 0.25f, 0.0f); // up a little too, so the far wing stays off the road
+        }
+
+        // ------------------------------------------------------------------
+        // Shape. Outline points are the cover art's own polygon points: u is the
+        // distance from the centre line, v the distance up the page.
+        // ------------------------------------------------------------------
+
+        private static float X(float u)
+        {
+            return HalfSpan * Mathf.Pow(u / 160.0f, WidthCurve);
+        }
+
+        private static float Z(float v)
+        {
+            return RearZ - (v - 181.2f) / 174.4f * (RearZ - NoseZ);
+        }
+
+        /// <summary>Upward sweep of the wings at a distance from the centre line.</summary>
+        private static float Sweep(float x)
+        {
+            float f = Mathf.Clamp((Mathf.Abs(x) - 0.6f) / (HalfSpan - 0.6f), 0.0f, 1.0f);
+            return TipRise * Mathf.Pow(f, 1.4f);
+        }
+
+        private static Vector3 P(float u, float v, float y)
+        {
+            float x = X(u);
+            return new Vector3(x, y + Sweep(x), Z(v));
+        }
+
+        private void BuildBody()
+        {
+            var paint = new MeshPart();
+            var glass = new MeshPart();
+            var lines = new MeshPart();
+            var panels = new MeshPart();
+
+            // --- Dark wing: outline from the nose, round the tip, to the rear notch.
+            Vector3[] wing =
+            {
+                P(0, 355.6f, 0.0f), P(46.4f, 306, 0.0f), P(131.2f, 262.8f, 0.0f), P(160, 194, 0.0f),
+                P(104, 218, 0.0f), P(51.2f, 181.2f, 0.0f), P(0, 200.4f, 0.0f),
+            };
+            // --- Pale body: same number of points, so the two outlines pair up.
+            Vector3[] body =
+            {
+                P(0, 342.8f, 0.07f), P(41.6f, 288.4f, 0.17f), P(100.8f, 258, 0.13f), P(118, 217.5f, 0.07f),
+                P(88, 224.4f, 0.14f), P(38.4f, 194, 0.16f), P(0, 214.8f, 0.2f),
+            };
+
+            // --- Flat keel underneath, paired with the wing outline too.
+            Vector3[] keel =
+            {
+                new Vector3(0.0f, -0.2f, -1.4f), new Vector3(0.33f, -0.2f, -0.6f), new Vector3(0.85f, -0.2f, 0.05f), new Vector3(0.98f, -0.18f, 0.35f),
+                new Vector3(0.75f, -0.2f, 0.45f), new Vector3(0.4f, -0.2f, 1.35f), new Vector3(0.0f, -0.2f, 1.1f),
+            };
+
+            Vector3[] inset = Inset(wing, LineWidth);
+            Vector3[] skirt = Inset(body, -0.035f);
+            var up = Vector3.Up;
+            var lift = new Vector3(0.0f, 0.03f, 0.0f);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                paint.Side = glass.Side = lines.Side = panels.Side = side;
+                for (int i = 0; i < 6; i++)
+                {
+                    int j = i + 1;
+                    Vector3 outward = Outward(wing[i], wing[j]);
+
+                    // Glowing edge line: a thin strip on top and the edge itself.
+                    lines.Quad(wing[i] + lift, wing[j] + lift, inset[j] + lift, inset[i] + lift, up, Cyan);
+                    lines.Quad(wing[i] + lift, wing[j] + lift, wing[j] - lift, wing[i] - lift, outward, Cyan);
+
+                    // Wing top, from the line in to the body's skirt.
+                    Color tone = i % 2 == 0 ? Navy : Navy.Lerp(NavyDark, 0.35f);
+                    paint.Quad(inset[i] + lift, inset[j] + lift, Low(skirt[j]), Low(skirt[i]), up, tone);
+
+                    // Body side wall.
+                    paint.Quad(body[i], body[j], Low(skirt[j]), Low(skirt[i]), Outward(body[i], body[j]) + up * 0.3f, PaleShade);
+
+                    // Underside: out to a flat keel.
+                    Vector3 k0 = keel[i], k1 = keel[j];
+                    paint.Quad(wing[i] - lift, wing[j] - lift, k1, k0, Vector3.Down + outward * 0.2f, NavyDark);
+                    paint.Tri(k0, k1, new Vector3(0.0f, -0.23f, 0.35f), Vector3.Down, Dark);
+                }
+
+                // Hover strip along the belly, seen on jumps.
+                lines.Quad(new Vector3(0.22f, -0.235f, -0.35f), new Vector3(0.34f, -0.235f, -0.35f), new Vector3(0.34f, -0.235f, 0.75f), new Vector3(0.22f, -0.235f, 0.75f), Vector3.Down, Cyan);
+
+                BuildDeck(paint, body);
+                BuildCanopy(glass, lines, paint);
+                BuildPanels(panels, paint);
+                BuildTailBlock(paint);
+            }
+
+            paint.Side = 1;
+            BuildNozzles(paint);
+            BuildJetPods(paint);
+
+            var paintMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.1f, Roughness = 0.62f };
+            var glassMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.55f, Roughness = 0.14f };
+            var lineMaterial = new StandardMaterial3D { AlbedoColor = Cyan * 0.25f, EmissionEnabled = true, Emission = Cyan, EmissionEnergyMultiplier = 1.25f };
+            _panelMaterial = new StandardMaterial3D { AlbedoColor = Cyan * 0.35f, EmissionEnabled = true, Emission = Cyan, Roughness = 0.35f };
+
+            var mesh = new ArrayMesh();
+            paint.AddTo(mesh, paintMaterial);
+            glass.AddTo(mesh, glassMaterial);
+            lines.AddTo(mesh, lineMaterial);
+            panels.AddTo(mesh, _panelMaterial);
+            AddMesh("Hull", mesh, null, true);
+        }
+
+        /// <summary>The faceted top of the pale body (one half).</summary>
+        private static void BuildDeck(MeshPart paint, Vector3[] b)
+        {
+            var up = Vector3.Up;
+            var spine = new Vector3(0.0f, 0.25f, Z(312));
+            var canopySide = new Vector3(0.36f, 0.33f, Z(272.4f));
+            var canopyRear = new Vector3(0.27f, 0.42f, Z(234));
+            var shoulder = new Vector3(0.63f, 0.40f, Z(244));
+            var boom = new Vector3(0.56f, 0.40f, Z(208));
+            var spineRear = new Vector3(0.0f, 0.44f, Z(234));
+
+            paint.Tri(b[0], spine, b[1], up, Pale);
+            paint.Tri(spine, canopySide, b[1], up, Pale.Lerp(PaleShade, 0.3f));
+            paint.Tri(b[1], canopySide, shoulder, up, Pale);
+            paint.Tri(b[1], shoulder, b[2], up, Pale.Lerp(PaleShade, 0.2f));
+            paint.Tri(b[2], shoulder, b[4], up, Pale);
+            paint.Tri(b[2], b[4], b[3], up, Pale.Lerp(PaleShade, 0.35f));
+            paint.Tri(shoulder, boom, b[4], up, Pale.Lerp(PaleShade, 0.15f));
+            paint.Tri(b[4], boom, b[5], up, Pale.Lerp(PaleShade, 0.4f));
+            paint.Tri(canopySide, canopyRear, shoulder, up, PaleShade);
+            paint.Tri(canopyRear, boom, shoulder, up, Pale);
+            paint.Tri(canopyRear, spineRear, b[6], up, PaleShade);
+            paint.Tri(canopyRear, b[6], boom, up, PaleShade.Lerp(Gunmetal, 0.3f));
+            paint.Tri(boom, b[6], b[5], up, PaleShade);
+
+            // Details laid just above the facets: an intake beside the canopy and panel seams.
+            Inlay(paint, canopySide, shoulder, canopyRear, 0.62f, Dark);
+            Seam(paint, b[1], canopySide, shoulder, 0.55f, 0.55f, 0.95f);
+            Seam(paint, b[2], shoulder, b[4], 0.45f, 0.45f, 1.0f);
+            Seam(paint, b[1], shoulder, b[2], 0.5f, 0.5f, 1.0f);
+        }
+
+        /// <summary>A smaller copy of a facet, sitting on it in another colour.</summary>
+        private static void Inlay(MeshPart paint, Vector3 a, Vector3 b, Vector3 c, float size, Color color)
+        {
+            Vector3 m = (a + b + c) / 3.0f;
+            Vector3 raise = UpNormal(a, b, c) * 0.008f;
+            paint.Tri(m + (a - m) * size + raise, m + (b - m) * size + raise, m + (c - m) * size + raise, Vector3.Up, color);
+        }
+
+        /// <summary>A thin dark line across facet a-b-c, from a point on edge a-b to a point on edge a-c.</summary>
+        private static void Seam(MeshPart paint, Vector3 a, Vector3 b, Vector3 c, float alongB, float alongC, float reach)
+        {
+            Vector3 raise = UpNormal(a, b, c) * 0.006f;
+            Vector3 p = a.Lerp(b, alongB) + raise, q = p.Lerp(a.Lerp(c, alongC) + raise, reach);
+            Vector3 across = (q - p).Cross(raise).Normalized() * 0.009f;
+            paint.Quad(p - across, q - across, q + across, p + across, Vector3.Up, Gunmetal);
+        }
+
+        private static Vector3 UpNormal(Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 n = (b - a).Cross(c - a).Normalized();
+            return n.Y < 0.0f ? -n : n;
+        }
+
+        private static void BuildCanopy(MeshPart glass, MeshPart lines, MeshPart paint)
+        {
+            var front = new Vector3(0.0f, 0.24f, Z(310.8f));
+            var side = new Vector3(0.33f, 0.36f, Z(272.4f));
+            var rear = new Vector3(0.24f, 0.44f, Z(234));
+            var rearMid = new Vector3(0.0f, 0.44f, Z(234));
+            var peak = new Vector3(0.0f, 0.68f, Z(262));
+            var peakSide = new Vector3(0.13f, 0.62f, Z(256));
+            var tail = new Vector3(0.0f, 0.62f, Z(241));
+            var up = Vector3.Up;
+            var glass1 = new Color("#17405c");
+            var glass2 = new Color("#123754");
+            var glass3 = new Color("#0c2539");
+
+            glass.Tri(front, peak, side, up, glass1);
+            glass.Tri(peak, peakSide, side, up, glass2);
+            glass.Tri(side, peakSide, rear, up + Vector3.Right, glass3);
+            glass.Tri(peak, tail, peakSide, up, glass1);
+            glass.Tri(peakSide, tail, rear, up + Vector3.Back, glass2);
+            glass.Tri(tail, rearMid, rear, Vector3.Back + up, glass2);
+
+            // Glowing trim round the base.
+            Vector3 raise = new Vector3(0.0f, 0.018f, 0.0f);
+            Vector3 wide = new Vector3(0.05f, -0.05f, 0.0f);
+            front += raise;
+            side += raise;
+            rear += raise;
+            rearMid += raise;
+            var frontOut = front + new Vector3(0.0f, -0.045f, -0.12f);
+            Vector3 down = new Vector3(0.0f, -0.05f, 0.0f);
+            lines.Quad(front, side, side + down, front + down, Vector3.Left, Cyan); // inner lip, so there is no gap to see under
+            lines.Quad(side, rear, rear + down, side + down, Vector3.Left, Cyan);
+            lines.Quad(front, side, side + wide, frontOut, up, Cyan);
+            lines.Quad(side, rear, rear + wide + new Vector3(0, 0, 0.04f), side + wide, up, Cyan);
+            lines.Quad(rear, rearMid, rearMid + new Vector3(0.0f, -0.05f, 0.05f), rear + wide + new Vector3(0, 0, 0.04f), up, Cyan);
+        }
+
+        private static void BuildPanels(MeshPart panels, MeshPart paint)
+        {
+            // The two bright flaps near the tail, raised off the deck like air brakes.
+            Vector3 a = P(99.2f, 235.6f, 0.17f), b = P(112, 214.8f, 0.13f), c = P(76.8f, 203.6f, 0.23f), d = P(59.2f, 224.4f, 0.34f);
+            panels.Quad(a, b, c, d, Vector3.Up, Cyan);
+            var under = new Vector3(0.0f, -0.065f, 0.0f);
+            paint.Quad(a + under, b + under, c + under, d + under, Vector3.Down, Dark);
+            Vector3 centre = (a + b + c + d) * 0.25f;
+            Vector3[] q = { a, b, c, d };
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p = q[i], n = q[(i + 1) % 4];
+                paint.Quad(p, n, n + under, p + under, (p + n) * 0.5f - centre, Dark);
+            }
+        }
+
+        private static void BuildTailBlock(MeshPart paint)
+        {
+            // Gunmetal engine block on the centre line.
+            Vector3 a = new Vector3(0.0f, 0.50f, Z(227.6f)), b = new Vector3(0.24f, 0.50f, Z(227.6f));
+            Vector3 c = new Vector3(0.36f, 0.42f, Z(213.2f)), d = new Vector3(0.0f, 0.40f, Z(202));
+            var up = Vector3.Up;
+            paint.Quad(a, b, c, d, up, Gunmetal);
+            Vector3 drop = new Vector3(0.0f, -0.4f, 0.0f);
+            paint.Quad(b, c, c + drop, b + drop, Vector3.Right, Gunmetal);
+            paint.Quad(c, d, d + drop, c + drop, Vector3.Back, Gunmetal.Lerp(Dark, 0.5f));
+            paint.Quad(a, b, b + drop, a + drop, Vector3.Forward, Gunmetal);
+        }
+
+        private static void BuildNozzles(MeshPart paint)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 c = new Vector3(NozzleCentre.X * side, NozzleCentre.Y, NozzleCentre.Z);
+                const int n = 8;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 d0 = Around(i, n), d1 = Around(i + 1, n);
+                    Vector3 mid = d0 + d1;
+                    float r = NozzleRadius;
+                    Vector3 front = new Vector3(0, 0, -0.7f), waist = new Vector3(0, 0, -0.14f);
+                    paint.Quad(c + front + d0 * r * 0.8f, c + front + d1 * r * 0.8f, c + waist + d1 * r * 1.12f, c + waist + d0 * r * 1.12f, mid, Gunmetal);
+                    paint.Quad(c + waist + d0 * r * 1.12f, c + waist + d1 * r * 1.12f, c + d1 * r, c + d0 * r, mid, Gunmetal.Lerp(Dark, 0.4f));
+                    // Rim and inside wall.
+                    paint.Quad(c + d0 * r, c + d1 * r, c + d1 * r * 0.82f, c + d0 * r * 0.82f, Vector3.Back, Gunmetal.Lerp(Colors.White, 0.2f));
+                    paint.Quad(c + d0 * r * 0.82f, c + d1 * r * 0.82f, c + waist + d1 * r * 0.75f, c + waist + d0 * r * 0.75f, -mid, Dark);
+                }
+            }
+        }
+
+        private static Basis JetBasis(int index)
+        {
+            float outward = index % 2 == 0 ? 1.0f : -1.0f;
+            return new Basis(Vector3.Right, JetTilt) * new Basis(Vector3.Back, outward * 0.12f);
+        }
+
+        private static void BuildJetPods(MeshPart paint)
+        {
+            const int n = 12;
+            for (int j = 0; j < 4; j++)
+            {
+                // A low blister: its open end faces up and back with the jet disc in it,
+                // and the cowl runs forward down to the wing.
+                var t = new Transform3D(JetBasis(j), JetPositions[j]);
+                Vector3 axis = t.Basis.Y;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 d0 = Flat(i, n), d1 = Flat(i + 1, n);
+                    float r = JetRadius;
+                    Vector3 lip = new Vector3(0.0f, 0.03f, 0.0f);
+                    Vector3 rim0 = t * (d0 * r * 1.22f), rim1 = t * (d1 * r * 1.22f);
+                    Vector3 mid = d0 + d1;
+                    paint.Quad(rim0, rim1, CowlFoot(j, d1), CowlFoot(j, d0), mid + Vector3.Up * 0.8f, mid.Z < -0.5f ? Navy.Lerp(PaleShade, 0.12f) : Navy);
+                    paint.Quad(rim0, rim1, t * (d1 * r * 1.1f + lip), t * (d0 * r * 1.1f + lip), axis + t.Basis * mid, PaleShade);
+                    paint.Quad(t * (d0 * r * 1.1f + lip), t * (d1 * r * 1.1f + lip), t * (d1 * r), t * (d0 * r), axis - t.Basis * mid * 0.3f, Dark);
+                }
+            }
+        }
+
+        /// <summary>Where a jet's cowl meets the wing: a teardrop, longer toward the nose.</summary>
+        private static Vector3 CowlFoot(int jet, Vector3 d)
+        {
+            Vector3 c = JetPositions[jet];
+            float x = c.X + d.X * JetRadius * 1.15f;
+            float z = c.Z + d.Z * JetRadius * 1.15f;
+            if (d.Z < 0.0f)
+            {
+                // Run forward along the wing's edge, which is swept more at the front pair.
+                float forward = -d.Z * JetRadius * 1.5f;
+                z -= forward;
+                x -= Mathf.Sign(c.X) * forward * (jet < 2 ? 0.9f : 0.3f);
+            }
+
+            return new Vector3(x, Sweep(x), z);
+        }
+
+        private void BuildJets()
+        {
+            const int n = 16;
+            var disc = new MeshPart();
+            var halo = new MeshPart();
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 d0 = Flat(i, n), d1 = Flat(i + 1, n);
+                disc.Tri(Vector3.Zero, d0 * JetRadius, d1 * JetRadius, Vector3.Up, Colors.White);
+                halo.Fade(Vector3.Zero, d0 * JetRadius * 3.0f, d1 * JetRadius * 3.0f, 1.0f, 0.0f, 0.0f);
+            }
+
+            var discMesh = new ArrayMesh();
+            disc.AddTo(discMesh, null);
+            var haloMesh = new ArrayMesh();
+            halo.AddTo(haloMesh, null);
+
+            for (int j = 0; j < 4; j++)
+            {
+                _jetMaterials[j] = new StandardMaterial3D { EmissionEnabled = true, Roughness = 1.0f, MetallicSpecular = 0.1f } /* no sun glint, or an idle jet looks lit */;
+                _jetHaloMaterials[j] = GlowMaterial();
+                var t = new Transform3D(JetBasis(j), JetPositions[j]);
+                AddMesh($"Jet{j}", discMesh, _jetMaterials[j], false).Transform = t.TranslatedLocal(new Vector3(0.0f, 0.005f, 0.0f));
+                _jetHalos[j] = AddMesh($"JetHalo{j}", haloMesh, _jetHaloMaterials[j], false);
+                _jetHalos[j].Transform = t.TranslatedLocal(new Vector3(0.0f, 0.06f, 0.0f));
+            }
+        }
+
+        private void BuildExhaust()
+        {
+            const int n = 16;
+            var disc = new MeshPart();
+            var halo = new MeshPart();
+            var flame = new MeshPart();
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 d0 = Around(i, n), d1 = Around(i + 1, n);
+                float r = NozzleRadius * 0.8f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 c = new Vector3(NozzleCentre.X * side, NozzleCentre.Y, NozzleCentre.Z - 0.08f);
+                    disc.Tri(c, c + d0 * r, c + d1 * r, Vector3.Back, Colors.White);
+                    Vector3 h = c + new Vector3(0, 0, 0.12f);
+                    halo.Fade(h, h + d0 * r * 3.2f, h + d1 * r * 3.2f, 1.0f, 0.0f, 0.0f);
+                }
+
+                // Flame: a bright inner cone inside a soft outer one, one metre long before scaling.
+                AddCone(flame, d0, d1, r * 0.9f, 1.0f, 0.5f);
+                AddCone(flame, d0, d1, r * 0.5f, 0.6f, 0.9f);
+            }
+
+            _engineMaterial = new StandardMaterial3D { AlbedoColor = Cyan, EmissionEnabled = true };
+            _engineHaloMaterial = GlowMaterial();
+            _flameMaterial = GlowMaterial();
+            _trailMaterial = GlowMaterial();
+
+            var discMesh = new ArrayMesh();
+            disc.AddTo(discMesh, null);
+            AddMesh("EngineGlow", discMesh, _engineMaterial, false);
+            var haloMesh = new ArrayMesh();
+            halo.AddTo(haloMesh, null);
+            AddMesh("EngineHalo", haloMesh, _engineHaloMaterial, false);
+
+            var flameMesh = new ArrayMesh();
+            flame.AddTo(flameMesh, null);
+            for (int k = 0; k < 2; k++)
+            {
+                _flames[k] = AddMesh($"Flame{k}", flameMesh, _flameMaterial, false);
+                _flames[k].Position = new Vector3(NozzleCentre.X * (k == 0 ? -1 : 1), NozzleCentre.Y, NozzleCentre.Z - 0.04f);
+            }
+
+            // The five thin light trails from the cover. They stretch with speed.
+            var trail = new MeshPart();
+            for (int i = -2; i <= 2; i++)
+            {
+                float x = i * 0.275f, w = 0.018f;
+                Vector3 a = new Vector3(x - w, 0, 0), b = new Vector3(x + w, 0, 0), back = new Vector3(0, 0, 1.0f);
+                trail.Fade(a, b, b + back, 1.0f, 1.0f, 0.0f);
+                trail.Fade(a, b + back, a + back, 1.0f, 0.0f, 0.0f);
+            }
+
+            var trailMesh = new ArrayMesh();
+            trail.AddTo(trailMesh, null);
+            _trails = AddMesh("Trails", trailMesh, _trailMaterial, false);
+            _trails.Position = new Vector3(0.0f, 0.0f, RearZ - 0.1f);
+        }
+
+        // ------------------------------------------------------------------
+        // Helpers
+        // ------------------------------------------------------------------
+
+        private static void AddCone(MeshPart part, Vector3 d0, Vector3 d1, float radius, float length, float alpha)
+        {
+            var tip = new Vector3(0.0f, 0.0f, length);
+            Vector3 bulge = new Vector3(0.0f, 0.0f, length * 0.25f);
+            part.Fade(d0 * radius * 0.8f, d1 * radius * 0.8f, bulge + d1 * radius, alpha, alpha, alpha * 0.7f);
+            part.Fade(d0 * radius * 0.8f, bulge + d1 * radius, bulge + d0 * radius, alpha, alpha * 0.7f, alpha * 0.7f);
+            part.Fade(bulge + d0 * radius, bulge + d1 * radius, tip, alpha * 0.7f, alpha * 0.7f, 0.0f);
+        }
+
+        private MeshInstance3D AddMesh(string name, Mesh mesh, Material material, bool shadow)
+        {
+            var node = new MeshInstance3D
+            {
+                Name = name,
+                Mesh = mesh,
+                MaterialOverride = material,
+                CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(node);
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                TriangleCount += mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+            }
+
+            return node;
+        }
+
+        /// <summary>Unlit, see-through, adds light to whatever is behind it.</summary>
+        private static StandardMaterial3D GlowMaterial()
+        {
+            return new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                VertexColorUseAsAlbedo = true,
+                DisableFog = true,
+            };
+        }
+
+        private static Vector3 Around(int i, int n)
+        {
+            float a = Mathf.Tau * (i + 0.5f) / n;
+            return new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0.0f);
+        }
+
+        private static Vector3 Flat(int i, int n)
+        {
+            float a = Mathf.Tau * i / n;
+            return new Vector3(Mathf.Cos(a), 0.0f, Mathf.Sin(a));
+        }
+
+        private static Vector3 Low(Vector3 p)
+        {
+            return new Vector3(p.X, Sweep(p.X) + 0.02f, p.Z);
+        }
+
+        /// <summary>Level direction pointing away from the craft across an outline edge (right-hand half).</summary>
+        private static Vector3 Outward(Vector3 a, Vector3 b)
+        {
+            // Outlines run nose -> tip -> tail on the +X side.
+            Vector3 along = b - a;
+            return new Vector3(-along.Z, 0.0f, along.X).Normalized() * -1.0f;
+        }
+
+        /// <summary>Move a half outline inward by a distance (negative = outward), mitred at the corners.</summary>
+        private static Vector3[] Inset(Vector3[] half, float distance)
+        {
+            var result = new Vector3[half.Length];
+            for (int i = 0; i < half.Length; i++)
+            {
+                Vector3 previous = i > 0 ? half[i - 1] : new Vector3(-half[1].X, half[1].Y, half[1].Z);
+                int last = half.Length - 1;
+                Vector3 next = i < last ? half[i + 1] : new Vector3(-half[last - 1].X, half[last - 1].Y, half[last - 1].Z);
+                Vector3 n0 = Outward(previous, half[i]), n1 = Outward(half[i], next);
+                Vector3 mitre = (n0 + n1).Normalized();
+                float scale = 1.0f / Mathf.Max(mitre.Dot(n0), 0.35f);
+                result[i] = half[i] - mitre * distance * scale;
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Collects flat-shaded triangles for one material. Every face is given a
+        /// rough outward direction and is flipped to match, so nothing ends up
+        /// inside out, on either side of the mirror line.
+        /// </summary>
+        private sealed class MeshPart
+        {
+            /// <summary>1 = as given, -1 = mirrored to the left half.</summary>
+            public int Side { get; set; } = 1;
+
+            private readonly List<Vector3> _points = new List<Vector3>();
+            private readonly List<Vector3> _normals = new List<Vector3>();
+            private readonly List<Color> _colors = new List<Color>();
+
+            public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, Color color)
+            {
+                Tri(a, b, c, outward, color);
+                Tri(a, c, d, outward, color);
+            }
+
+            public void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 outward, Color color)
+            {
+                a.X *= Side;
+                b.X *= Side;
+                c.X *= Side;
+                outward.X *= Side;
+                Vector3 normal = (b - a).Cross(c - a);
+                if (normal.LengthSquared() < 1e-9f)
+                {
+                    return; // no area
+                }
+
+                normal = normal.Normalized();
+                if (normal.Dot(outward) < 0.0f)
+                {
+                    normal = -normal;
+                    (b, c) = (c, b);
+                }
+
+                // Godot's front faces are clockwise.
+                Add(a, normal, color);
+                Add(c, normal, color);
+                Add(b, normal, color);
+            }
+
+            /// <summary>A white triangle with its own opacity at each corner, for glow effects.</summary>
+            public void Fade(Vector3 a, Vector3 b, Vector3 c, float alphaA, float alphaB, float alphaC)
+            {
+                Add(a, Vector3.Up, new Color(1, 1, 1, alphaA));
+                Add(b, Vector3.Up, new Color(1, 1, 1, alphaB));
+                Add(c, Vector3.Up, new Color(1, 1, 1, alphaC));
+            }
+
+            public void AddTo(ArrayMesh mesh, Material material)
+            {
+                var arrays = new Godot.Collections.Array();
+                arrays.Resize((int)Mesh.ArrayType.Max);
+                arrays[(int)Mesh.ArrayType.Vertex] = _points.ToArray();
+                arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
+                arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
+                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+            }
+
+            private void Add(Vector3 point, Vector3 normal, Color color)
+            {
+                _points.Add(point);
+                _normals.Add(normal);
+                _colors.Add(color);
+            }
+        }
+    }
+}

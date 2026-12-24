@@ -1,0 +1,145 @@
+using Godot;
+using System.Collections.Generic;
+
+namespace HoverRacer
+{
+    /// <summary>
+    /// Records every lap and replays the best one as a ghost. The first lap,
+    /// from the countdown, races your best standing start; every lap after that
+    /// races your best lap of all, by whichever route it took. It only watches the
+    /// lap timer and the car, so laps and times are the same with it on or off.
+    /// </summary>
+    public partial class GhostRace : Node3D
+    {
+        private const double FadeAfterFinish = 0.7; // seconds the ghost carries on over the line
+
+        private readonly Dictionary<string, TrackRecord> _records = new Dictionary<string, TrackRecord>();
+        private HoverCraft _craft;
+        private Node3D _body; // the car as drawn, so the ghost leans and hops the way it did
+        private GhostCar _car;
+        private bool _on = true;
+        private string _name;
+        private float[] _layout;
+        private TrackRecord _record;
+        private GhostLap _recording;
+        private int _lap;
+
+        /// <summary>Whether the ghost is shown. Laps are recorded either way.</summary>
+        public bool On
+        {
+            get => _on;
+            set
+            {
+                _on = value;
+                if (!value)
+                {
+                    _car.Visible = false;
+                }
+            }
+        }
+
+        /// <summary>The lap the ghost is replaying now, or null.</summary>
+        public GhostLap Racing => _record == null ? null : (_lap <= 1 ? _record.BestStart : _record.BestLap);
+
+        public void Follow(HoverCraft craft)
+        {
+            _craft = craft;
+            _body = craft.GetNode<Node3D>("Visual/CraftModel");
+            _car = new GhostCar { Name = "GhostCar", Player = craft };
+            AddChild(_car);
+        }
+
+        /// <summary>A track's saved record. Pass the track before it is built, as defined.</summary>
+        public TrackRecord RecordFor(TrackPath track)
+        {
+            if (!_records.TryGetValue(track.Name, out TrackRecord record))
+            {
+                record = GhostStore.Load(track.Name, GhostStore.LayoutOf(track));
+                _records[track.Name] = record;
+            }
+
+            return record;
+        }
+
+        /// <summary>Start on a track, or null for the open floor. Gives the lap timer its saved best times.</summary>
+        public void Begin(TrackPath track, LapTimer timer)
+        {
+            _record = track == null ? null : RecordFor(track);
+            _name = track?.Name;
+            _layout = track == null ? null : GhostStore.LayoutOf(track);
+            timer?.LoadBests(_record.Best, _record.BestMain, _record.BestAlternate);
+            Restart();
+        }
+
+        /// <summary>Back to the start line: drop the lap being recorded.</summary>
+        public void Restart()
+        {
+            _recording = null;
+            _lap = 0;
+            _car.Visible = false;
+        }
+
+        /// <summary>Call every physics tick after the lap timer, except during the countdown.</summary>
+        public void Tick(LapTimer timer)
+        {
+            Transform3D here = _body.GlobalTransform;
+            if (_recording != null && timer.Lap == _lap + 1)
+            {
+                FinishLap(timer, here);
+                _recording = null;
+            }
+
+            if (_recording == null || timer.Lap != _lap)
+            {
+                _recording = new GhostLap();
+                _lap = timer.Lap;
+            }
+
+            double time = timer.CurrentLapTime;
+            _recording.Record(time, here);
+
+            GhostLap ghost = Racing;
+            if (!_on || ghost == null || time > ghost.LapTime + FadeAfterFinish)
+            {
+                _car.Visible = false;
+                return;
+            }
+
+            _car.Strength = 1.0f - Mathf.Clamp((float)((time - ghost.LapTime) / FadeAfterFinish), 0.0f, 1.0f);
+            _car.Place(ghost.At(time));
+        }
+
+        private void FinishLap(LapTimer timer, Transform3D here)
+        {
+            double time = timer.LastLapTime;
+            _recording.Finish(time, here);
+            bool changed = timer.BestMainTime != _record.BestMain || timer.BestAlternateTime != _record.BestAlternate;
+            _record.BestMain = timer.BestMainTime;
+            _record.BestAlternate = timer.BestAlternateTime;
+            if (_record.Best < 0.0 || time < _record.Best)
+            {
+                _record.Best = time;
+                _record.BestLap = _recording.Complete ? _recording : null;
+                changed = true;
+            }
+
+            if (_lap == 1 && _recording.Complete && (_record.BestStart == null || time < _record.BestStart.LapTime))
+            {
+                _record.BestStart = _recording;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                GhostStore.Save(_name, _layout, _record);
+            }
+        }
+
+        public override void _ExitTree()
+        {
+            GhostStore.Finish();
+            // Let .NET finish tidying up before Godot closes, or it can complain on the way out.
+            System.GC.WaitForPendingFinalizers();
+        }
+    }
+}

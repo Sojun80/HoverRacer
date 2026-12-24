@@ -1,0 +1,100 @@
+using Godot;
+
+namespace HoverRacer
+{
+    /// <summary>
+    /// One wide rear-view mirror across the top of the screen. A second camera
+    /// above the craft looks backwards and draws into a small off-screen image,
+    /// shown flipped like a real mirror. It renders without anti-aliasing at the
+    /// resolution and rate set in craft.cfg ([hud] mirror_resolution and
+    /// mirror_every). M (or [hud] mirror=0) turns it off, which removes its cost.
+    /// </summary>
+    public partial class RearMirror : Control
+    {
+        public HoverCraft Craft { get; set; }
+
+        private SubViewport _viewport;
+        private Camera3D _camera;
+        private TextureRect _image;
+        private int _frame;
+        private int _every = 1;
+
+        public override void _Ready()
+        {
+            MouseFilter = MouseFilterEnum.Ignore;
+            _viewport = new SubViewport
+            {
+                Size = new Vector2I(640, 128),
+                Msaa3D = Viewport.Msaa.Disabled,
+                RenderTargetUpdateMode = SubViewport.UpdateMode.Once,
+                PositionalShadowAtlasSize = 0,
+            };
+            AddChild(_viewport);
+            // Wide and short like a real mirror: the field of view is set across the width.
+            _camera = new Camera3D { Fov = 70.0f, KeepAspect = Camera3D.KeepAspectEnum.Width, Near = 0.3f, Far = 900.0f, Current = true, CullMask = 0xFFFFF & ~DetailKit.SmallLayer };
+            _camera.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+            _viewport.AddChild(_camera);
+
+            var frame = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+            frame.SetAnchorsPreset(LayoutPreset.FullRect);
+            frame.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = new Color(0.02f, 0.03f, 0.06f, 0.9f),
+                BorderColor = new Color(0.3f, 0.95f, 1.0f, 0.6f),
+                BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 3,
+                CornerRadiusBottomLeft = 18, CornerRadiusBottomRight = 18, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6,
+            });
+            AddChild(frame);
+
+            _image = new TextureRect
+            {
+                Texture = _viewport.GetTexture(),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale,
+                FlipH = true,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            _image.SetAnchorsPreset(LayoutPreset.FullRect);
+            _image.OffsetLeft = 4; _image.OffsetTop = 4; _image.OffsetRight = -4; _image.OffsetBottom = -4;
+            AddChild(_image);
+        }
+
+        /// <summary>Resolution width (height follows the mirror's shape) and how often it redraws.</summary>
+        public void Configure(int width, int every)
+        {
+            width = Mathf.Clamp(width, 160, 1600);
+            _viewport.Size = new Vector2I(width, Mathf.Max(32, Mathf.RoundToInt(width * Size.Y / Mathf.Max(Size.X, 1.0f))));
+            _every = Mathf.Clamp(every, 1, 4);
+        }
+
+        public void SetOn(bool on)
+        {
+            Visible = on;
+            _viewport.RenderTargetUpdateMode = on ? SubViewport.UpdateMode.Once : SubViewport.UpdateMode.Disabled;
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!Visible || Craft == null)
+            {
+                return;
+            }
+
+            Transform3D xf = Craft.GetGlobalTransformInterpolated();
+            Vector3 back = xf.Basis.Z;
+            // Tilt with the craft, so on a steep hill the mirror looks along the
+            // road behind instead of into it, but never past 30 degrees.
+            Vector2 level = new Vector2(back.X, back.Z);
+            level = level.LengthSquared() > 1e-4f ? level.Normalized() : new Vector2(0.0f, 1.0f);
+            back = new Vector3(level.X, Mathf.Clamp(back.Y, -0.5f, 0.5f), level.Y).Normalized();
+            Vector3 eye = xf.Origin + Vector3.Up * 1.6f - back * 0.6f;
+            _camera.GlobalTransform = new Transform3D(Basis.Identity, eye).LookingAt(eye + back * 20.0f - Vector3.Up * 1.2f, Vector3.Up);
+
+            _frame++;
+            if (_frame % _every == 0)
+            {
+                _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            }
+        }
+    }
+}

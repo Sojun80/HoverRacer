@@ -1,0 +1,208 @@
+using Godot;
+
+namespace HoverRacer
+{
+    /// <summary>Speed, frame rate, tuning status and a controls reminder.</summary>
+    public partial class Hud : CanvasLayer
+    {
+        private const string HelpText =
+            "W / Up / RT  throttle\n" +
+            "S / Down / LT  brake, then reverse\n" +
+            "A D / Left Right / left stick  steer\n" +
+            "Space / Shift / LB RB  hold to drift\n" +
+            "R / Back  restart (track: back to the start line)\n" +
+            "1 2 3 4 / Tab / Y  quick switch: oval, figure 8, Riviera Keys, Midnight Skyway  (`  test space)\n" +
+            "T  reload tuning (it also reloads on save)\n" +
+            "= / - / 0 (D-pad up / down / left)  top speed up, down, back to normal\n" +
+            "M  rear-view mirror on / off      E / D-pad right  switch engine sound\n" +
+            "Esc / P / Start  pause menu (restart, other track, main menu)\n" +
+            "H  hide this help";
+
+        public HoverCraft Craft { get; set; }
+
+        private Label _stats;
+        private Label _status;
+        private Label _help;
+        private Label _notice;
+        private double _noticeTimer;
+        private Label _race;
+        private LapBadge _lap;
+        private RaceGauges _gauges;
+        private MiniMap _map;
+        private EnergyBar _energy;
+        private RearMirror _mirror;
+        private CountdownDisplay _countdown;
+        private bool _mirrorOn = true;
+        private double _statusTimer;
+        private bool _measuring;
+        private double _gpuSmooth;
+
+        public override void _Ready()
+        {
+            // Rear-view mirror across the top centre.
+            _mirror = new RearMirror { Name = "RearMirror", Craft = Craft };
+            _mirror.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+            _mirror.OffsetLeft = -380.0f; _mirror.OffsetRight = 380.0f; _mirror.OffsetTop = 8.0f; _mirror.OffsetBottom = 158.0f;
+            AddChild(_mirror);
+
+            // Speed and power gauges either side of the car, over the whole screen.
+            _gauges = new RaceGauges { Name = "Gauges", Craft = Craft, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _gauges.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            AddChild(_gauges);
+
+            // Minimap at the middle of the left edge, the energy bar just under it.
+            _map = new MiniMap { Name = "MiniMap", Craft = Craft, Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _map.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
+            _map.OffsetLeft = 24.0f; _map.OffsetRight = 264.0f; _map.OffsetTop = -100.0f; _map.OffsetBottom = 140.0f;
+            AddChild(_map);
+            _energy = new EnergyBar { Name = "Energy", MouseFilter = Control.MouseFilterEnum.Ignore };
+            _energy.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
+            _energy.OffsetLeft = 24.0f; _energy.OffsetRight = 264.0f; _energy.OffsetTop = 148.0f; _energy.OffsetBottom = 182.0f;
+            AddChild(_energy);
+
+            _countdown = new CountdownDisplay { Name = "Countdown", MouseFilter = Control.MouseFilterEnum.Ignore };
+            _countdown.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            AddChild(_countdown);
+
+            _stats = AddLabel(new Vector2(24, 16), 18);
+            _status = AddLabel(new Vector2(24, 44), 18);
+            // Small enough to end above the minimap.
+            _help = AddLabel(new Vector2(24, 76), 14);
+            _help.Text = HelpText;
+            _race = AddLabel(new Vector2(0, 84), 26);
+            _race.AnchorLeft = 1.0f;
+            _race.AnchorRight = 1.0f;
+            _race.OffsetLeft = -400.0f;
+            _race.OffsetRight = -24.0f;
+            _race.HorizontalAlignment = HorizontalAlignment.Right;
+
+            // A short message low in the middle, big enough to read while driving.
+            _notice = AddLabel(Vector2.Zero, 32);
+            _notice.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+            _notice.OffsetLeft = 0.0f; _notice.OffsetRight = 0.0f;
+            _notice.OffsetTop = -130.0f; _notice.OffsetBottom = -80.0f;
+            _notice.HorizontalAlignment = HorizontalAlignment.Center;
+
+            // The lap number, big, above the times.
+            _lap = new LapBadge { Name = "LapBadge", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _lap.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+            _lap.OffsetLeft = -360.0f; _lap.OffsetRight = -24.0f; _lap.OffsetTop = 8.0f; _lap.OffsetBottom = 84.0f;
+            AddChild(_lap);
+        }
+
+        /// <summary>The lap being driven, or 0 to hide it (test space).</summary>
+        public void SetLap(int lap)
+        {
+            _lap?.SetLap(lap);
+        }
+
+        public void ShowStatus(string message, bool isError = false)
+        {
+            _status.Text = message;
+            _status.Modulate = isError ? new Color(1.0f, 0.4f, 0.4f) : new Color(0.6f, 1.0f, 0.6f);
+            _statusTimer = isError ? 8.0 : 2.5;
+        }
+
+        /// <summary>Show a few big words for a moment, for something just switched while driving.</summary>
+        public void ShowNotice(string message)
+        {
+            _notice.Text = message;
+            _noticeTimer = 1.8;
+        }
+
+        public void SetRaceText(string text)
+        {
+            if (_race != null && _race.Text != text)
+            {
+                _race.Text = text;
+            }
+        }
+
+        /// <summary>The start countdown to draw in the middle of the screen.</summary>
+        public void SetCountdown(StartCountdown countdown)
+        {
+            _countdown.Countdown = countdown;
+        }
+
+        public void SetWrongWay(bool wrongWay)
+        {
+            _countdown.WrongWay = wrongWay;
+        }
+
+        /// <summary>Show the map for a track, or hide it (open floor) with null.</summary>
+        public void SetTrack(TrackPath track)
+        {
+            _map.SetTrack(track);
+        }
+
+        public void ApplyTuning(CraftTuning t)
+        {
+            _mirrorOn = t.HudMirror;
+            _mirror.Configure(t.HudMirrorWidth, t.HudMirrorEvery);
+            _mirror.SetOn(_mirrorOn);
+            _gauges.SizeScale = t.HudGaugeSize;
+            _gauges.Opacity = t.HudGaugeOpacity;
+            _map.Modulate = new Color(1, 1, 1, Mathf.Clamp(t.HudMapOpacity, 0.1f, 1.0f));
+        }
+
+        public void ToggleMirror()
+        {
+            _mirrorOn = !_mirrorOn;
+            _mirror.SetOn(_mirrorOn);
+            ShowStatus(_mirrorOn ? "Mirror on" : "Mirror off");
+        }
+
+        public void ToggleHelp()
+        {
+            _help.Visible = !_help.Visible;
+        }
+
+        public override void _Process(double delta)
+        {
+            _noticeTimer = Mathf.Max(0.0, _noticeTimer - delta);
+            _notice.Modulate = new Color(1, 1, 1, Mathf.Clamp((float)_noticeTimer / 0.4f, 0.0f, 1.0f));
+            if (Craft != null)
+            {
+                string surface = Craft.SurfaceName.Length > 0 ? "   " + Craft.SurfaceName : "";
+                string drift = Craft.IsBoosting ? "   BOOST" : (Craft.IsDrifting ? (Craft.BoostChargeLevel > 0 ? $"   DRIFT {Craft.BoostChargeLevel}" : "   DRIFT") : "");
+                // Graphics card time per frame: shows the headroom even when the frame rate is capped.
+                Rid vp = GetViewport().GetViewportRid();
+                if (!_measuring)
+                {
+                    RenderingServer.ViewportSetMeasureRenderTime(vp, true);
+                    _measuring = true;
+                }
+
+                double gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp);
+                _gpuSmooth = _gpuSmooth <= 0.0 ? gpu : _gpuSmooth + (gpu - _gpuSmooth) * 0.1;
+                string gpuText = _gpuSmooth > 0.0 ? $"  GPU {_gpuSmooth:0.0} ms" : "";
+                _stats.Text = $"{Engine.GetFramesPerSecond():0} FPS{gpuText}   slide {Mathf.Abs(Craft.SlipAngleDeg):0}°   hover rays {Craft.GroundedRays}/4{drift}{surface}";
+            }
+
+            if (_statusTimer > 0.0)
+            {
+                _statusTimer -= delta;
+                if (_statusTimer <= 0.0)
+                {
+                    _status.Text = "";
+                }
+            }
+        }
+
+        private Label AddLabel(Vector2 position, int fontSize)
+        {
+            var label = new Label
+            {
+                Position = position,
+                LabelSettings = new LabelSettings
+                {
+                    FontSize = fontSize,
+                    OutlineSize = 6,
+                    OutlineColor = new Color(0, 0, 0, 0.8f),
+                },
+            };
+            AddChild(label);
+            return label;
+        }
+    }
+}

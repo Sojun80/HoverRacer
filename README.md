@@ -1,0 +1,361 @@
+# Hover Racer, step 1: hover box driving lab
+
+A box that floats on four spring rays over a big checkered floor. You drive it
+with throttle, brake and steering, a camera follows it, and every handling
+number lives in `tuning/craft.cfg`, which reloads while the game runs.
+
+## One-time setup on Windows (about 15 minutes)
+
+1. **Install the .NET 10 SDK.** Godot 4.8 needs .NET 10 for C#.
+   Go to https://dotnet.microsoft.com/download, pick .NET 10.0, and run the
+   "SDK x64" Windows installer. To check it worked, open a new Command Prompt
+   and type `dotnet --version`. It should print a number starting with 10.
+2. **Download Godot 4.8, the .NET version.** On
+   https://godotengine.org/download/windows choose **Godot Engine - .NET**
+   (x86_64). The Steam, itch.io and Epic versions have no C# support, so don't
+   use those.
+3. **Unzip Godot** somewhere simple, like `C:\Godot\`. Keep the `GodotSharp`
+   folder next to the `.exe`. There's no installer; you just run
+   `Godot_v4.8-stable_mono_win64.exe`.
+4. **Unzip this project** somewhere like `Documents\GodotProjects\HoverRacer`.
+5. In Godot's Project Manager, click **Import**, pick the `project.godot` file
+   in that folder, then **Import & Edit**.
+6. Click the **Build** button (hammer icon, top right). The first build takes
+   a minute because it downloads Godot's C# packages.
+7. Press **F5** (or the Play arrow, top right) to drive.
+
+A code editor isn't needed for this step. Later, VS Code with the C# Dev Kit,
+JetBrains Rider, or Visual Studio 2026 all work (Visual Studio 2022 stops at
+.NET 9, so it can't build Godot 4.8 C# projects).
+
+## Main menu
+
+The game opens on the main menu. **Time trial** leads to the track list:
+1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, easiest first. Single race, Hero mode and Two
+player are grayed out for now. Under **Developer**, **Test space** is the open
+floor with pillars and turn poles. Move with the arrow keys, D-pad or left
+stick; pick with Enter, Space or A; go back with Esc or B; the mouse works
+too. In a race, Esc, P or Start pauses and opens a menu with Resume,
+Restart, Choose track and Main menu. The track list and pause menu show your
+best lap on each track, which is kept when you quit.
+
+## Start countdown
+
+Every time trial starts with three red lights over the start line (and a big
+3, 2, 1 on screen), then all green for GO. The craft hovers on the line and
+can't move until GO, and the lap clock starts at GO, so holding the throttle
+early does nothing. Restarting (R, or Restart in the pause menu) runs a quicker
+countdown. The test space has none. Timings are in `[start]` in craft.cfg.
+
+## Lap number
+
+The lap you're on is the big number at the top right, above the times. It swells
+and turns yellow for a moment each time you cross the line. A lit board over the
+start line shows the lap you're about to start: it's dark on your first lap until
+you're nearly round, then reads LAP 2, LAP 3 and so on. Restarting goes back to 1.
+
+## Best lap ghost
+
+Once you've done a lap, a see-through gold copy of your best one starts each lap
+with you. Beat it and the new lap is the ghost from then on. On the first lap,
+from the countdown, it replays your best first lap instead, because a flying lap
+would be gone before you got moving. It takes whichever route that lap took.
+
+You can't touch it, and it fades out when it's on top of you or right in front of
+the camera. Switch it off with **Ghost** on the track list or the pause menu; laps
+are still recorded while it's off.
+
+Best times and ghosts are kept between runs, one file per track, in
+`%APPDATA%\Godot\app_userdata\Hover Racer\ghosts` on Windows. Delete a track's
+file to start it fresh. If a track's shape changes in a new version of the game,
+its old best and ghost are left out and it starts fresh too.
+
+## Wrong way
+
+Drive back down a track for about a second (or sit pointing back along it) and a
+flashing WRONG WAY appears; it goes as soon as you head the right way again.
+It follows whichever road you're on, alternate route included, and ignores
+drifts, spins and reversing with the nose pointing the right way. Driving
+backward over the start line or a checkpoint never counts. Not in the test space.
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Throttle (brakes first if rolling backward) | W or Up | Right trigger |
+| Brake, then reverse | S or Down | Left trigger |
+| Steer | A D or Left Right | Left stick |
+| Drift (hold while steering) | Space or Shift | LB or RB |
+| Top speed up / down 10 km/h | = / - | D-pad up / down |
+| Top speed back to craft.cfg | 0 | D-pad left |
+| Restart (on a track: back to the start line) | R | Back / View |
+| Pause menu (resume, restart, choose track, main menu) | Esc or P | Start / Menu |
+| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway (same numbers as the menu) | 1 / 2 / 3 / 4, or Tab to cycle | Y to cycle |
+| Quick switch: test space | ` (the key left of 1) | |
+| Reload tuning | T | |
+| Rear-view mirror on / off | M | |
+| Switch the car's engine sound | E | D-pad right |
+| Hide help | H | |
+
+## Tuning while it runs
+
+Open `tuning/craft.cfg` in Notepad (or double-click it in Godot's FileSystem
+panel), change a number and save. The game picks it up within half a second
+and shows "Tuning loaded." If a value can't be read it keeps the old ones.
+In an exported build, edit the `craft.cfg` that sits next to `HoverRacer.exe`
+instead (the game copies it there on first run if it's missing).
+
+Good first values to try:
+
+- **Speed:** `acceleration` and `max_speed` (75 m/s = 270 km/h).
+- **Turning:** `turn_rate`, `turn_rate_at_top_speed` and `turn_falloff`
+  decide how much heavier steering gets as you speed up.
+- **Sliding:** `grip` is the most sideways push the craft has (m/s^2).
+  Lower it for more slide. `slide_align` decides how quickly a slide
+  straightens out (lower = longer slides). `slide_coast_drag` is how much
+  faster a slide slows you off throttle. `slide_speed_loss` is the slight
+  loss in a slide on the throttle, and `slide_assist_speed` is the speed
+  below which the throttle still helps in a slide.
+- **Jets:** the `[jets]` section. `drift_turn_push` is the main setting
+  for tight drift turns, `turn_push` for ordinary steering and `swap_push`
+  for side swaps.
+- **Drift:** the `[drift]` section: `grip`, `turn_multiplier`, `kick`,
+  `hop`, and `bump_height` / `bump_time` for the visible pop. `hold_angle`
+  and `hold_angle_slow` are the slide a drift keeps by itself, and `lean` is
+  how much it curves with the stick let go.
+- **Drift boost:** the `[boost]` section: `charge_time_1` / `charge_time_2`
+  (seconds of sliding for each level), `push_1` / `push_2` (how hard),
+  `time_1` / `time_2` (how long), and `overspeed` (how far past top speed a
+  boost can take you).
+- **Floatiness:** `spring`, `damping` and `gravity`. Lower `damping` bobs
+  more; around 15 stops the bounce.
+- **Camera:** `distance`, `height` and `fov`.
+
+Tip: in Godot, **Debug > Visible Collision Shapes** shows the four hover rays.
+
+## Drifting
+
+Hold the drift button while steering (or press it as you turn in). The
+craft flicks its nose in, pops up with a little bump and slides. While you
+keep the button held, steering controls the slide: more steer = wider
+slide, easing off = smaller, and steering hard the other way swings it
+through to a slide on the other side. Let go of the button to straighten out.
+
+A drift holds a slide by itself, so it works on gentle bends too: with the
+stick let go the craft stays sideways and curves gently, steering in tightens
+the line, and steering out a little opens it up. On a keyboard, start the
+drift, then tap the steer key to tighten the line.
+
+On the throttle a slide keeps your speed, more or less, losing a little
+over time; it can't speed you up. Below about 120 km/h the throttle still
+helps, so a slow slide out of the hairpin doesn't feel stuck. Lift off the
+throttle while sliding and the craft slows much faster than coasting
+straight, more so the wider the slide (`slide_coast_drag`).
+
+## Drift boost
+
+Hold a slide and let go of drift to get a boost. Only a slide round a bend
+charges it, so holding drift on a straight or tapping it earns nothing,
+and swapping sides starts the charge again. Steering into the slide charges
+at full speed; a slide held open on a wide line charges at 40% of it
+(`wide_rate`). On a long bend you can let go for a boost and drift again.
+
+- **Level 1:** about 0.7 s of sliding. The jet circles turn orange. Let go
+  for a short push, about +16 km/h.
+- **Level 2:** about 1.8 s of sliding. The jets turn pink. Let go for a
+  longer push, about +45 km/h, which can take you up to 8% past top speed
+  for a moment.
+
+The jets flash white as the boost fires, and the HUD shows DRIFT 1,
+DRIFT 2 and BOOST. A hard wall hit, a restart or being put back on the
+track loses the charge.
+
+## Corner jets and quick 180s
+
+The four circles on the deck are jets. They light up when they fire:
+turning right fires front-left and rear-right to swing the nose, and the
+left-side pair to push you into the turn. While drifting they push hard,
+so a drift can whip the craft round a tight corner, and steering the other
+way swings the slide through to the other side.
+
+Two red poles stand straight ahead of the start in clear space. The
+quickest fun way round one: brake briefly as you turn in, then hold drift
+and the throttle. Lifting off while drifting turns tighter still but
+leaves you slow.
+
+## Race HUD
+
+- **Mirror:** one wide rear-view mirror across the top. M turns it off.
+  It draws the scene a second time; `[hud]` in craft.cfg sets its
+  resolution and how often it redraws, if a slower PC needs it cheaper.
+- **Gauges either side of the car:** see-through curves that fill from the
+  bottom. Left is speed: blue up to 150 km/h, green to 250, yellow to your
+  normal top speed, pink above it (momentum or boost), with a white tick
+  at your current top speed. Right is engine power: cyan to 70%, green to
+  100%, orange past 100% while a drift boost fires. While drifting, a band
+  inside the power gauge shows the boost charge: orange for level 1, pink
+  for level 2. `[hud]` gauge_size and gauge_opacity change their size and
+  how see-through they are.
+- **Minimap (middle of the left edge):** the track with your car as an
+  arrow and the start line in red. Not shown on the open floor.
+  `[hud]` map_opacity.
+- **Energy bar:** under the minimap. Nothing uses energy yet.
+- Lap times stay top right, FPS top left, with GPU (how many milliseconds the
+  graphics card took to draw the last frame) beside it. The camera now sits a little
+  closer (`[camera]` distance 6.5, height 2.4).
+
+## Momentum top speed
+
+Keep the throttle down near your top speed and the top speed slowly
+climbs, about 2 km/h a second, up to 50 km/h past normal. The HUD shows
+"top" and the momentum you've built. Brake, lift off or slow for any
+reason and it follows your speed back down; a slide on the throttle
+doesn't build it, and a hard crash halves it. Settings: the `[momentum]`
+section in craft.cfg.
+
+The = and - keys (D-pad up and down) change the normal top speed by
+10 km/h, from 150 to 300 km/h, and 0 (D-pad left) puts it back. The
+change lasts until you close the game; to keep a number, put it in
+`max_speed` (the HUD tells you the value). Above about 300 km/h base the
+hover can't hold its height in the oval's banked turns or on the figure
+8's jump landing, so the keys stop there.
+
+## Tracks
+
+- **Test space (`):** pillars and two red turn poles for practising.
+- **Oval (1):** a short NASCAR-style oval, about 970 m, two straights and
+  two 18° banked left turns.
+- **Figure 8 (2):** about 1,540 m. The north end is a tight 150° hairpin,
+  the south end a wide smooth sweeper, and at the crossing you jump over the
+  other road. The road runs straight for 100 m after the jump, so even a
+  boosted jump lands on road. You need about 150 km/h to clear the jump;
+  come up short and you're put back at the last checkpoint.
+
+The top right shows the lap, current lap time, last lap and best lap.
+Checkpoints aren't marked on the track, but each one still has to be driven
+through. Leave the road for a second and you're put back at the last
+checkpoint. Tracks are built from a list of straights and
+arcs in `src/track/TrackDefinitions.cs`, so they're easy to reshape.
+
+**Riviera Keys (3)** (4.0 km, sunny island) follows a marina, climbs a switchback
+through the old town and runs through the Grand Riviera hotel on the hilltop.
+From there a clifftop bend leads into a tunnel that drops to the beach strip and
+a fork.
+
+- **Main route:** over the sea on a long, humped bridge. Flat out all the way.
+- **Alternate route (green, on the right):** down through the aquarium and along a
+  glass tunnel on the sea bed. It is narrower and winds, and about 0.3 seconds
+  quicker if you drive it clean.
+- **Off the road:** where the track runs past buildings, one continuous blue and
+  white fence follows the road, set back from it and in front of the houses, hotels
+  and the palms before them, with solid grass or sand in between. It stands 2.6 m
+  above the higher of the road edge and the ground: solid to 1.2 m, clear above. Other barriers
+  stand only on the outside of the two sharp turns (the hairpin and the lighthouse)
+  and leading into tunnels. Inside a tunnel the tunnel wall is the barrier, and the
+  road opens up as soon as you come out. Everywhere else, the marina, the bridge and
+  its climb included, the edge is open: off the road the craft is slower (about 150
+  km/h at most), slides more and builds no drift charge. Drop off an edge or into the
+  sea and you're put back on the road just before where you left it, facing the right
+  way. Trees and palms aren't solid yet.
+- **Lighthouse corner:** the inside is open grass with solid boulders round the
+  tower and a few scattered towards the apex, with gaps wide enough to thread.
+  The sharp-turn and tunnel lead-in barriers are switches on each track
+  (`WallSharpTurns`, `WallTunnelEntries` in `TrackPath`), so a harder track can drop them.
+- **Corner cuts:** a cut counts as long as you drive through every checkpoint (they
+  have no marker). Miss one and you're put back on the track.
+- **Puddles and drifted sand:** three light blue puddles (marina, leaving the hotel,
+  past the lighthouse) are slippery, and a patch of sand on the beach strip drags.
+  Each covers part of the road, so you can steer round it.
+- **Lighthouse:** the last corner goes most of the way round it. Drift early.
+
+How much each surface slows you is in `[surface]` in `tuning/craft.cfg`. Off-road
+and patches are on Riviera Keys only for now.
+
+Drop into the sea and you're put back at the last checkpoint straight away. The
+layout is in `src/track/TrackDefinitions.RivieraKeys.cs` and the scenery in
+`src/track/coast/`. The land shapes itself round the road, so the layout can be
+changed without redrawing the island.
+
+**Midnight Skyway (4)** (4.2 km, night city) is the hard one. The road drops from
+the start to street level, runs between buildings, climbs round the Halo tower
+and over the rooftops, then plunges to a fork.
+
+- **Main route:** a tight left and a hairpin.
+- **Alternate route (green, on the right):** three switchbacks inside a parking
+  garage. It is narrower, and about half a second quicker if you drive it clean.
+  The top right shows your best lap by each route.
+- **Rooftop bend:** the outside edge is open. You can slide onto the roof beside
+  it and drive back, but past the red lip you fall.
+
+If you hold the throttle against a wall for 2 seconds without moving, you're put
+back at the last checkpoint.
+
+## How it's built
+
+- `scenes/Main.tscn` is a single node; `src/Main.cs` builds the floor,
+  pillars, light, craft, camera and HUD in code, and watches the tuning file.
+- `src/vehicle/HoverCraft.cs` is a RigidBody3D with its own hover, drive and
+  steering code (no stock vehicle physics). Each corner ray is a spring-damper
+  that also carries a quarter of the craft's weight, so `hover_height` is the
+  real float height.
+- `src/vehicle/CraftTuning.cs` reads `tuning/craft.cfg`.
+- `src/camera/ChaseCamera.cs`, `src/ui/Hud.cs`, `src/input/InputSetup.cs`
+  (input actions are created in code, so no Project Settings edits needed).
+- Physics runs at a fixed 120 ticks per second with physics interpolation on,
+  so motion stays smooth at any frame rate.
+
+## Detail
+
+The title and pause screens have a DETAIL row with five
+steps: PLAIN, LOW, MEDIUM, HIGH and MAX. Pick it and press left or right.
+Your choice is saved between runs; a first run starts on MEDIUM.
+PLAIN is the look the game had before. Each step adds more, cheapest first:
+LOW adds sea glints, sky reflections and a soft glow on the coast, and the
+first extra boat and building detail. MEDIUM adds longer, softer sun shadows
+and more scenery. HIGH adds shadows from the small scenery pieces and
+shading in corners. MAX adds a sharper shadow map
+and 4x anti-aliasing, and costs the most.
+
+Above PLAIN, Riviera Keys and Midnight Skyway also get their finer road surfaces:
+tarmac, setts in the old town, a concrete bridge deck, tiled tunnels, and dark
+plates that pick up the neon in the city. The shaders are in
+`src/track/RoadSurface.cs` (shared parts and textures, all made in code),
+`src/track/CitySurface.cs` and `src/track/coast/CoastSurface.cs`; the colour of
+each kind of road is the first `vec3` in its block. The oval, figure 8 and test
+space keep their plain look at every level.
+
+## Sound
+
+The car, the race and the menus have sound, and each big track has its own
+music. MUSIC and EFFECTS volume (0 to 10) are on the title and pause screens
+and are saved between runs.
+
+- **Engine:** pitch follows speed and jumps a little with the throttle. It keeps
+  climbing past 270 km/h as momentum builds. On the start line the throttle revs it.
+  The car has two versions of it, Less hiss and Even less hiss: press E or D-pad right
+  while driving, or use the ENGINE row on the pause screen. Your choice is saved.
+- **Cars:** this one is called the Kingfisher. A car's name and engine sounds are together in
+  `src/vehicle/CarProfile.cs`; the sounds themselves are in `src/audio/EngineVoice.cs`, where
+  two more engines (Deep and Glide) wait for later cars.
+- **Slides:** a puff as the slide kicks in, then tearing air that gets louder the
+  wider it is. A tone climbs while a boost charges, a chime marks each level, and
+  the boost itself is short for level 1, longer and deeper for level 2. Losing a
+  charge (a wall, or swapping sides) makes a small falling note.
+- **The rest:** wind, side jets, brakes, wall knocks by how hard you hit, scraping,
+  landings, water, sand, rough ground, start lights, laps, best laps, wrong way
+  and being put back on the road.
+- **Music:** Riviera Keys is sunny and quick (D major, 132 beats a minute, steel pan
+  and electric piano). Midnight Skyway is dark drum and bass (D minor, 174). The oval,
+  figure 8 and test space share a bouncy electro piece (138), and the menu has a calm
+  one (96). All four use the same short tune. The big moment lands on GO, music carries
+  on through a restart, and it sits back, muffled, while paused.
+
+`[sound]` in craft.cfg sets how loud each kind of sound is against the rest, and
+reloads while you drive. `src/audio/GameAudio.cs` plays everything; it only watches the
+car and the race, so the driving code doesn't know about it. All sounds and music are
+original, made from scratch by the scripts in `tools/sound` (Python with numpy, scipy
+and numba; `sfx.py` and `music.py`), with no samples from anywhere else.
+
+## Credits
+
+The Japanese sign lettering on Midnight Skyway is drawn from outlines of Noto Sans CJK Bold, licensed under the SIL Open Font License 1.1.

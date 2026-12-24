@@ -1,0 +1,10 @@
+# Godot and .NET output
+.godot/
+.vs/
+bin/
+obj/
+*.user
+# build output and zips
+build/
+dist/
+*.zip
