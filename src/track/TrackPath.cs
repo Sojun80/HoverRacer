@@ -30,6 +30,10 @@ namespace HoverRacer
         public bool NightCity;
         /// <summary>Sunny island look: painted kerbs, sea, beach and harbour town from CoastScenery.</summary>
         public bool Coast;
+        /// <summary>Winter mountain look: ploughed road, snow you can drive on, pines and ice from SnowScenery.</summary>
+        public bool Snow;
+        /// <summary>Where the parts of a Snow track are, for its scenery.</summary>
+        public SnowMarks Snowfields = new SnowMarks();
         /// <summary>What stands along each stretch of a Coast track.</summary>
         public readonly List<CoastPlace> Places = new List<CoastPlace>();
         /// <summary>Height of the sea, on tracks that have one. A craft that drops into it is put back at once.</summary>
@@ -330,6 +334,7 @@ namespace HoverRacer
         public float Centre;      // metres right of the centre line
         public float Width;       // metres across
         public bool Water;        // water if true, sand if false
+        public bool Ice;          // slick ice instead; a Width of 0 covers the whole road
     }
 
     /// <summary>A strip of flat roof beside an open edge that you can slide onto and drive back from.</summary>

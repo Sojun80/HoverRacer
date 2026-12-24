@@ -97,6 +97,8 @@ namespace HoverRacer
             for (int j = 0; j < n; j++)
             {
                 float s = (j + startIndex) % n * TrackPath.Step;
+                // Where a run starts and ends its floor is the whole road.
+                float FloorOf((float s, float floor, float left, float right) key) => key.left + key.right > 0.0f ? key.floor : path.HalfWidth(j);
                 var slice = new TubeSlice { Floor = path.HalfWidth(j) };
                 for (int k = 0; k < _tubes.Count - 1; k++)
                 {
@@ -105,7 +107,7 @@ namespace HoverRacer
                     if (s < a.s || s > b.s || a.left + a.right + b.left + b.right <= 0.0f) continue;
                     float f = (s - a.s) / Mathf.Max(b.s - a.s, 0.01f);
                     f = f * f * (3.0f - 2.0f * f);
-                    slice = new TubeSlice { Floor = Mathf.Lerp(a.floor, b.floor, f), Left = Mathf.Lerp(a.left, b.left, f), Right = Mathf.Lerp(a.right, b.right, f) };
+                    slice = new TubeSlice { Floor = Mathf.Lerp(FloorOf(a), FloorOf(b), f), Left = Mathf.Lerp(a.left, b.left, f), Right = Mathf.Lerp(a.right, b.right, f) };
                 }
 
                 path.Tubes.Add(slice);

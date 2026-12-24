@@ -28,6 +28,11 @@ namespace HoverRacer
                 CoastScenery.Build(root, path, surfaces);
             }
 
+            if (path.Snow)
+            {
+                SnowScenery.Build(root, path, surfaces); // first too: it opens the edges
+            }
+
             var body = new StaticBody3D { Name = "TrackBody", PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.15f, Bounce = 0.0f } };
             body.AddToGroup(TrackGroup);
             root.AddChild(body);
@@ -97,11 +102,12 @@ namespace HoverRacer
             };
 
             road.GenerateTangents();
-            var roadNode = new MeshInstance3D { Name = "Road", Mesh = road.Commit(), MaterialOverride = path.NightCity ? CityScenery.RoadMaterial() : (path.Coast ? CoastScenery.RoadMaterial() : roadMat) };
+            var roadNode = new MeshInstance3D { Name = "Road", Mesh = road.Commit(), MaterialOverride = path.NightCity ? CityScenery.RoadMaterial() : (path.Coast ? CoastScenery.RoadMaterial() : (path.Snow ? SnowScenery.RoadMaterial() : roadMat)) };
             root.AddChild(roadNode);
             if (path.NightCity) surfaces.Swap(roadNode, CityScenery.FineRoadMaterial());
             if (path.Coast) surfaces.Swap(roadNode, CoastScenery.FineRoadMaterial());
-            if (!path.NightCity && !path.Coast) // these draw their own barriers
+            if (path.Snow) surfaces.Swap(roadNode, SnowScenery.FineRoadMaterial());
+            if (!path.NightCity && !path.Coast && !path.Snow) // these draw their own barriers
             {
                 root.AddChild(new MeshInstance3D { Name = "Walls", Mesh = walls.Commit(), MaterialOverride = wallMat });
             }
@@ -139,21 +145,23 @@ namespace HoverRacer
         /// <summary>Puddles and drifted sand: a thin layer just above the road that the hover rays stand on.</summary>
         private static void AddPatches(Node3D root, TrackPath path, DetailSet surfaces)
         {
-            for (int kind = 0; kind < 2; kind++)
+            for (int kind = 0; kind < 3; kind++)
             {
-                bool water = kind == 0;
+                bool water = kind == 0, ice = kind == 2;
                 var st = new SurfaceTool();
                 st.Begin(Mesh.PrimitiveType.Triangles);
                 var faces = new List<Vector3>();
                 foreach (RoadPatch patch in path.Patches)
                 {
-                    if (patch.Water != water) continue;
+                    if (patch.Water != water || patch.Ice != ice) continue;
                     int n = patch.To - patch.From;
                     for (int i = patch.From; i < patch.To; i++)
                     {
                         // Rounded ends: narrow at each end, full width in the middle.
                         float ShapeAt(int k) => Mathf.Sqrt(Mathf.Clamp(Mathf.Sin(Mathf.Pi * (k - patch.From) / Mathf.Max(n, 1)), 0.0f, 1.0f));
-                        Vector3 P(int k, float across) => path.Points[path.Wrap(k)] + path.Rights[path.Wrap(k)] * (patch.Centre + across * patch.Width * 0.5f * Mathf.Max(ShapeAt(k), 0.15f)) + path.Ups[path.Wrap(k)] * 0.04f;
+                        Vector3 P(int k, float across) => patch.Width <= 0.0f
+                            ? path.Points[path.Wrap(k)] + path.Rights[path.Wrap(k)] * across * path.HalfWidth(k) + path.Ups[path.Wrap(k)] * 0.04f
+                            : path.Points[path.Wrap(k)] + path.Rights[path.Wrap(k)] * (patch.Centre + across * patch.Width * 0.5f * Mathf.Max(ShapeAt(k), 0.15f)) + path.Ups[path.Wrap(k)] * 0.04f;
                         Vector3 a = P(i, -1.0f), b = P(i, 1.0f), c = P(i + 1, 1.0f), d = P(i + 1, -1.0f);
                         foreach (Vector3 v in new[] { a, c, b, a, d, c })   // wound so the top face faces up
                         {
@@ -165,7 +173,7 @@ namespace HoverRacer
                 }
 
                 if (faces.Count == 0) continue;
-                var mat = new StandardMaterial3D
+                Material mat = ice ? SnowScenery.IceMaterial(false) : new StandardMaterial3D
                 {
                     AlbedoColor = water ? new Color(0.42f, 0.72f, 0.95f, 0.62f) : new Color(0.8f, 0.68f, 0.46f),
                     Transparency = water ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled,
@@ -176,11 +184,12 @@ namespace HoverRacer
                     Emission = new Color(0.12f, 0.3f, 0.45f),
                     CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                 };
-                var node = new MeshInstance3D { Name = water ? "Puddles" : "DriftedSand", Mesh = st.Commit(), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                var node = new MeshInstance3D { Name = water ? "Puddles" : (ice ? "Ice" : "DriftedSand"), Mesh = st.Commit(), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
                 root.AddChild(node);
-                surfaces.Swap(node, water ? CoastScenery.PuddleMaterial() : CoastScenery.SandPatchMaterial());
-                var body = new StaticBody3D { Name = water ? "PuddleBody" : "SandBody", CollisionMask = 0 };
-                body.AddToGroup(water ? WaterGroup : SandGroup);
+                if (ice) surfaces.Follow((ShaderMaterial)mat);
+                else surfaces.Swap(node, water ? CoastScenery.PuddleMaterial() : CoastScenery.SandPatchMaterial());
+                var body = new StaticBody3D { Name = water ? "PuddleBody" : (ice ? "IceBody" : "SandBody"), CollisionMask = 0 };
+                body.AddToGroup(water ? WaterGroup : (ice ? IceGroup : SandGroup));
                 var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
                 shape.SetFaces(faces.ToArray());
                 body.AddChild(new CollisionShape3D { Shape = shape });

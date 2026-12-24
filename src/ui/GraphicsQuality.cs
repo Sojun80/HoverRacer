@@ -26,7 +26,7 @@ namespace HoverRacer
         }
 
         /// <summary>Applies the level to the sun, the three skies and the window.</summary>
-        public static void Apply(float level, DirectionalLight3D sun, Viewport viewport, Environment day, Environment night, Environment coast)
+        public static void Apply(float level, DirectionalLight3D sun, Viewport viewport, Environment day, Environment night, Environment coast, Environment snow)
         {
             // Sun shadows: further out, softer, and split blending to hide the seams.
             sun.DirectionalShadowMaxDistance = Mathf.Lerp(BaseShadowDistance, 400.0f, level);
@@ -36,7 +36,7 @@ namespace HoverRacer
 
             // Ambient occlusion: darker corners where buildings meet the ground.
             RenderingServer.EnvironmentSetSsaoQuality(level >= 0.95f ? RenderingServer.EnvironmentSsaoQuality.Medium : RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, 2, 50.0f, 300.0f);
-            foreach (Environment env in new[] { day, night, coast })
+            foreach (Environment env in new[] { day, night, coast, snow })
             {
                 env.SsaoEnabled = level >= 0.75f;
                 env.SsaoRadius = 1.6f;
@@ -44,14 +44,17 @@ namespace HoverRacer
                 env.SsaoDetail = 0.5f;
             }
 
-            // On the coast: the sea and paint pick up the sky, and the sun's glints bloom.
-            coast.ReflectedLightSource = level >= 0.25f ? Environment.ReflectionSource.Sky : Environment.ReflectionSource.Disabled;
-            coast.GlowEnabled = level >= 0.25f;
-            coast.GlowIntensity = 0.35f;
-            coast.GlowStrength = 1.0f;
-            coast.GlowBloom = 0.0f;
-            coast.GlowHdrThreshold = 1.05f;
-            coast.GlowBlendMode = Environment.GlowBlendModeEnum.Softlight;
+            // On the coast and in the snow: water, ice and paint pick up the sky, and the sun's glints bloom.
+            foreach (Environment env in new[] { coast, snow })
+            {
+                env.ReflectedLightSource = level >= 0.25f ? Environment.ReflectionSource.Sky : Environment.ReflectionSource.Disabled;
+                env.GlowEnabled = level >= 0.25f;
+                env.GlowIntensity = 0.35f;
+                env.GlowStrength = 1.0f;
+                env.GlowBloom = 0.0f;
+                env.GlowHdrThreshold = 1.05f;
+                env.GlowBlendMode = Environment.GlowBlendModeEnum.Softlight;
+            }
 
             // Night city: a touch more neon bloom.
             night.GlowIntensity = Mathf.Lerp(0.6f, 0.8f, level);

@@ -1,0 +1,208 @@
+using Godot;
+using System.Collections.Generic;
+
+namespace HoverRacer
+{
+    /// <summary>The ice itself: the runs you ride up the walls of, and the cave the second one goes through.</summary>
+    public static partial class SnowScenery
+    {
+        /// <summary>
+        /// Ice meshes carry, on top of a normal: metres across and metres along (UV), how
+        /// much light comes through from behind and how far the surface leans (UV2).
+        /// </summary>
+        private static SurfaceTool BeginIce()
+        {
+            var st = new SurfaceTool();
+            st.Begin(Mesh.PrimitiveType.Triangles);
+            return st;
+        }
+
+        private static void IceCorner(SurfaceTool st, Vector3 p, Vector3 normal, float across, float along, float light, float lean)
+        {
+            st.SetNormal(normal);
+            st.SetColor(Colors.Black);
+            st.SetUV(new Vector2(across, along));
+            st.SetUV2(new Vector2(light, lean));
+            st.AddVertex(p);
+        }
+
+        /// <summary>A flat piece of ice: a-b along its top, d-c along its foot.</summary>
+        private static void IceQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, float across, float down, float light)
+        {
+            float wide = a.DistanceTo(b), deep = a.DistanceTo(d);
+            IceCorner(st, a, normal, across, down, light, 1); IceCorner(st, b, normal, across + wide, down, light, 1); IceCorner(st, c, normal, across + wide, down + deep, light, 1);
+            IceCorner(st, a, normal, across, down, light, 1); IceCorner(st, c, normal, across + wide, down + deep, light, 1); IceCorner(st, d, normal, across, down + deep, light, 1);
+        }
+
+        private static void AddRun(TrackPath path, int from, int to, SurfaceTool ice, SurfaceTool glow)
+        {
+            for (int i = from; i < to; i++)
+            {
+                int j = path.Wrap(i + 1);
+                if (!path.HasTube(i) && !path.HasTube(j)) continue;
+                TubeSlice a = path.Tubes[i], b = path.Tubes[j];
+                float along = i * TrackPath.Step;
+                for (int k = 0; k < TubeSlice.Strips; k++)
+                {
+                    float a0 = a.Cut(k), a1 = a.Cut(k + 1), b0 = b.Cut(k), b1 = b.Cut(k + 1);
+                    if (a1 - a0 + b1 - b0 < 0.02f) continue;
+                    void Corner(int s, TubeSlice slice, float across, float at)
+                    {
+                        // UV2.y: how high up the wall, 0 on the floor to 1 at the very top.
+                        float reach = slice.Reach(across < 0 ? -1 : 1), up = Mathf.Max(Mathf.Abs(across) - slice.Floor, 0.0f) / Mathf.Max(reach - slice.Floor, 0.01f);
+                        IceCorner(ice, path.TubePoint(s, across), path.TubeUp(s, across), across, at, 0.35f, up);
+                    }
+
+                    Corner(i, a, a0, along); Corner(i, a, a1, along); Corner(j, b, b1, along + TrackPath.Step);
+                    Corner(i, a, a0, along); Corner(j, b, b1, along + TrackPath.Step); Corner(j, b, b0, along + TrackPath.Step);
+                }
+
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    // A painted rail along the top of the wall, so its edge is easy to see.
+                    float ra = side * a.Reach(side), rb = side * b.Reach(side);
+                    if (a.Curl(side) < 0.12f || b.Curl(side) < 0.12f) continue;
+                    Color block = (i / 2) % 2 == 0 ? (a.Curl(side) > 1.7f ? CornerColor : EdgeColor) : White;
+                    Vector3 up = Vector3.Up * 0.35f, outA = CoastKit.Flat(path.Rights[i]) * side * 0.5f, outB = CoastKit.Flat(path.Rights[j]) * side * 0.5f;
+                    Vector3 p = path.TubePoint(i, ra), q = path.TubePoint(j, rb), pa = path.TubePoint(i, ra - side * 0.55f, 0.03f), qa = path.TubePoint(j, rb - side * 0.55f, 0.03f);
+                    CoastKit.Quad(glow, pa, p + up, q + up, qa, block);
+                    CoastKit.Quad(glow, p + up, p + up + outA, q + up + outB, q + up, White);
+                }
+            }
+        }
+
+        // ---- The cave ---------------------------------------------------------
+
+        private const int VaultStrips = 14;
+
+        /// <summary>The cave's roof at sample i, from the top of the left wall of the run over to the right one.</summary>
+        private static Vector3 Vault(TrackPath path, int i, int k)
+        {
+            TubeSlice t = path.Tubes[i];
+            Vector2 l = t.At(-t.Reach(-1)), r = t.At(t.Reach(1));
+            l += new Vector2(-0.6f, -0.4f); r += new Vector2(0.6f, -0.4f);
+            float f = k / (float)VaultStrips, x = Mathf.Lerp(l.X, r.X, f), y = Mathf.Lerp(l.Y, r.Y, f);
+            // Bulge out sideways and up, roughly: it's a cave.
+            float rise = Mathf.Max(Mathf.Sin(f * Mathf.Pi), 0.0f), lump = Lump(i * 0.31f, k * 0.9f) * 0.9f * rise;
+            y = Mathf.Lerp(y, SnowTerrain.CaveRoof - 1.5f, Mathf.Pow(rise, 0.6f)) + lump;
+            x += Mathf.Cos(f * Mathf.Pi) * -4.0f * rise;
+            return path.Points[i] + path.Rights[i] * x + path.Ups[i] * y;
+        }
+
+        private static float Lump(float a, float b) { return Mathf.Sin(a) * 0.5f + Mathf.Sin(a * 2.3f + b * 1.7f) * 0.35f + Mathf.Sin(b * 2.9f + a * 0.6f) * 0.3f; }
+
+        private static void AddCave(Node3D snow, TrackPath main, SnowTerrain land, SurfaceTool paint, Material lit)
+        {
+            TrackPath path = main.Branch;
+            SnowMarks marks = main.Snowfields;
+            var random = new RandomNumberGenerator { Seed = 8 };
+            var icicle = new Shape();
+            icicle.Tube(Vector3.Zero, Vector3.Down, 0.5f, 0.02f, 5, Shape.Of(new Color(0.72f, 0.90f, 1.0f), 1.0f));
+            var kit = new CoastKit();
+            kit.Define("Icicle", icicle.Done(), CoastKit.Glow(0.92f), false, 260.0f);
+            SurfaceTool glow = CoastKit.Begin();
+            for (int from = marks.CaveFrom; from < marks.CaveTo; from += Stretch)
+            {
+                SurfaceTool roof = BeginIce();
+                for (int i = from; i < Mathf.Min(from + Stretch, marks.CaveTo); i++)
+                {
+                    for (int k = 0; k < VaultStrips; k++)
+                    {
+                        Vector3 N(int s, int m) => (Vault(path, s, Mathf.Min(m + 1, VaultStrips)) - Vault(path, s, Mathf.Max(m - 1, 0))).Cross(path.Tangents[s]).Normalized() * -1.0f;
+                        void Corner(int s, int m)
+                        {
+                            // More daylight through the top of the ice.
+                            float light = 0.25f + 0.75f * Mathf.Sin(m / (float)VaultStrips * Mathf.Pi);
+                            Vector3 n = N(s, m);
+                            IceCorner(roof, Vault(path, s, m), n.Dot(path.Ups[s]) > 0.0f ? -n : n, m * 2.4f, s * TrackPath.Step, light, 1.0f);
+                        }
+
+                        Corner(i, k); Corner(i, k + 1); Corner(i + 1, k + 1);
+                        Corner(i, k); Corner(i + 1, k + 1); Corner(i + 1, k);
+                    }
+
+                    if (i % 3 == 0)
+                    {
+                        int k = random.RandiRange(4, VaultStrips - 4);
+                        float thick = random.RandfRange(0.6f, 1.5f), longs = random.RandfRange(1.0f, 3.4f);
+                        kit.Add("Icicle", new Transform3D(Basis.Identity.Scaled(new Vector3(thick, longs, thick)), Vault(path, i, k) + Vector3.Up * 0.3f), Colors.White);
+                    }
+
+                    if ((i - marks.CaveFrom) % 12 < 5)
+                    {
+                        // Lamps along the roof, showing the way it bends.
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            int k = VaultStrips / 2 + side * 3;
+                            Vector3 a = Vault(path, i, k) - path.Ups[i] * 0.25f, b = Vault(path, i + 1, k) - path.Ups[i] * 0.25f, w = path.Rights[i] * 0.35f;
+                            CoastKit.Quad(glow, a - w, a + w, b + w, b - w, side < 0 ? new Color(0.45f, 1.0f, 0.75f) : new Color(1.0f, 0.97f, 0.85f));
+                        }
+                    }
+                }
+
+                ShaderMaterial ice = IceMaterial(true);
+                CoastKit.Show(snow, "CaveRoof", roof, ice);
+            }
+
+            CoastKit.Show(snow, "CaveLamps", glow, lit);
+            kit.Commit(snow);
+            AddCaveFront(snow, main, path, marks.CaveFrom, -1.0f, land);
+            AddCaveFront(snow, main, path, marks.CaveTo, 1.0f, land);
+
+            // The roof is solid, for a craft that comes off the top of a wall.
+            var faces = new List<Vector3>();
+            for (int i = marks.CaveFrom; i < marks.CaveTo; i++)
+            {
+                for (int k = 0; k < VaultStrips; k++) AddFace(faces, Vault(path, i, k), Vault(path, i, k + 1), Vault(path, i + 1, k + 1), Vault(path, i + 1, k));
+            }
+
+            AddBody(snow, "CaveRoofBody", faces, TrackBuilder.WallLayer, null, 0.02f);
+        }
+
+        /// <summary>A ragged wall of glacier ice round a mouth of the cave, wide enough to meet the hill.</summary>
+        private static void AddCaveFront(Node3D snow, TrackPath main, TrackPath path, int i, float way, SnowTerrain land)
+        {
+            SurfaceTool st = BeginIce();
+            Vector3 along = CoastKit.Flat(path.Tangents[i]) * way, across = CoastKit.Flat(path.Rights[i]), centre = path.Points[i];
+            float top = SnowTerrain.CaveRoof + 7.0f;
+            var reach = new float[2];
+            for (int s = 0; s < 2; s++)
+            {
+                float side = s == 0 ? -1.0f : 1.0f;
+                reach[s] = path.HalfWidth(i) + 3.0f;
+                while (reach[s] < path.HalfWidth(i) + 17.0f && !NearRoad(main, centre + across * side * (reach[s] + 2.0f))) reach[s] += 1.0f;
+            }
+
+            TubeSlice tube = path.Tubes[i];
+            int n = VaultStrips + 2;
+            Vector3 Inner(int k) => k == 0 ? path.TubePoint(i, -tube.Reach(-1)) + Vector3.Down * 3.0f : (k == n ? path.TubePoint(i, tube.Reach(1)) + Vector3.Down * 3.0f : Vault(path, i, k - 1));
+            Vector3 Outer(int k)
+            {
+                float f = k / (float)n, x = k == 0 ? -reach[0] : (k == n ? reach[1] : Mathf.Lerp(-reach[0], reach[1], (k - 1) / (float)(n - 2)));
+                float up = k == 0 || k == n ? -6.0f : top * (0.82f + 0.18f * Mathf.Sin((k - 1) / (float)(n - 2) * Mathf.Pi)) + Lump(k * 1.9f, i) * 1.6f;
+                return centre + across * x + Vector3.Up * up;
+            }
+
+            for (int k = 0; k < n; k++)
+            {
+                Vector3 a = Inner(k), b = Inner(k + 1), c = Outer(k + 1), d = Outer(k);
+                Vector3 am = a.Lerp(d, 0.45f) + along * (2.2f + Lump(k, 3.0f)), bm = b.Lerp(c, 0.45f) + along * (2.2f + Lump(k + 1, 3.0f));
+                IceQuad(st, am, bm, b, a, along, k * 3.0f, 0.0f, 0.75f);
+                IceQuad(st, d - along * 2.0f, c - along * 2.0f, bm, am, along, k * 3.0f, 4.0f, 0.55f);
+                IceQuad(st, d - along * 14.0f + Vector3.Down * 3.0f, c - along * 14.0f + Vector3.Down * 3.0f, c - along * 2.0f, d - along * 2.0f, Vector3.Up, k * 3.0f, 8.0f, 0.4f);
+            }
+
+            CoastKit.Show(snow, "CaveFront", st, IceMaterial(true));
+        }
+
+        private static bool NearRoad(TrackPath road, Vector3 p)
+        {
+            for (int i = 0; i < road.Count; i += 2)
+            {
+                if (new Vector2(road.Points[i].X - p.X, road.Points[i].Z - p.Z).Length() < road.HalfWidth(i) + 1.5f) return true;
+            }
+
+            return false;
+        }
+    }
+}
