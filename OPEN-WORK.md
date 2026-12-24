@@ -1,7 +1,7 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 6 merged.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 7 merged.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
@@ -17,9 +17,8 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| The camera stays out of trees, and tree roots stay within their solid part | `cc/solid-trees` | Sojun to drive it |
 
-Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet.
+Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7.
 
 ## Free, and a good fit for Claude Code on a Windows PC
 
