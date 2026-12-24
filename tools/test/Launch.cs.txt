@@ -1,0 +1,53 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Throws a car off the road at speed, out over the open ground, from every `every`th sample, to both sides and both ways round,
+// and checks it never ends up under the land without being put back straight away.
+//   godot --headless --path . res://LAUNCH.tscn --fixed-fps 120 -- mode=6 car=heavy kmh=250 angle=30 every=20 secs=4 [from=0 to=N]
+public partial class Launch : Node
+{
+    class Hold : CarControls { public override void Update(HoverCraft c, double d) { Throttle = 1; Brake = 0; Steer = 0; Drift = Boost = false; } }
+    readonly Dictionary<string, string> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : d;
+    Main _m; HoverCraft _c; TrackPath _p; int _k = -1, _sample, _side, _dir; double _t, _under; bool _lost; int _runs, _lostRuns, _wait;
+    readonly List<string> _bad = new();
+    object Priv(string f) => typeof(Main).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { int i = a.IndexOf('='); A[i < 0 ? a : a[..i]] = i < 0 ? "1" : a[(i + 1)..]; }
+        _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)Priv("_menu")).Show(MainMenu.Screen.Hidden);
+        if (A.ContainsKey("car")) _m.SetCar(Array.Find(CarProfile.All, q => q.Id == A["car"]));
+        _m.SetMode((int)F("mode", 6)); _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)Priv("_track"); _c.Controls = new Hold();
+    }
+    bool Under(Vector3 pos)
+    {
+        var ray = PhysicsRayQueryParameters3D.Create(pos, pos + Vector3.Up * 80f, TrackBuilder.RoadLayer); ray.HitBackFaces = true;
+        var hit = _c.GetWorld3D().DirectSpaceState.IntersectRay(ray);
+        return hit.Count > 0 && hit["collider"].AsGodotObject() is Node n && n.IsInGroup(TrackBuilder.OffRoadGroup);
+    }
+    void Next()
+    {
+        _k++; int every = (int)F("every", 20); int per = 4; // left/right x forward/back
+        _sample = (int)F("from", 0) + (_k / per) * every; _side = (_k % 2) * 2 - 1; _dir = ((_k / 2) % 2) * 2 - 1;
+        if (_sample >= Math.Min(_p.Count, (int)F("to", 1e9f))) { Done(); return; }
+        Vector3 t = _p.Tangents[_sample] * _dir; Vector3 r = new Vector3(_p.Rights[_sample].X, 0, _p.Rights[_sample].Z).Normalized() * _side;
+        float a = Mathf.DegToRad(F("angle", 30)); Vector3 v = (t * Mathf.Cos(a) + r * Mathf.Sin(a)).Normalized() * F("kmh", 250) / 3.6f;
+        Vector3 at = _p.Points[_sample] + Vector3.Up * 1.2f;
+        _c.GlobalTransform = new Transform3D(Basis.LookingAt(v.Normalized(), Vector3.Up), at); _c.LinearVelocity = v; _c.AngularVelocity = Vector3.Zero;
+        _t = 0; _under = 0; _lost = false; _runs++; _wait = 2;
+    }
+    void Done()
+    {
+        GD.Print($"LAUNCH {_p.Name} {_c.Profile.Name}: {_runs} throws, {_lostRuns} lost under the land or the world");
+        foreach (var b in _bad.Take(30)) GD.Print("  " + b);
+        GetTree().Quit(); _k = int.MaxValue / 2;
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_k >= int.MaxValue / 4) return;
+        if (_k < 0) { if (++_wait > 30) Next(); return; }
+        if (_wait > 0) { _wait--; return; }
+        _t += d; Vector3 pos = _c.GlobalPosition;
+        bool under = Under(pos) || pos.Y < -50;
+        _under = under ? _under + d : 0;
+        if (_under > 0.6 && !_lost) { _lost = true; _lostRuns++; _bad.Add($"m{_sample} side {(_side < 0 ? "L" : "R")} {(_dir > 0 ? "fwd" : "back")}: under for {_under:0.0} s at x {pos.X:0} y {pos.Y:0} z {pos.Z:0}"); }
+        if (_t > F("secs", 4)) Next();
+    }
+}

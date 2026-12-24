@@ -62,6 +62,7 @@ namespace HoverRacer
             Shape();
             RaiseIcefall();
             Carve();
+            Widen((road, i) => Kind(road, i) == Bed.Cave);
             Blunt();
             ShapeMouths();
             CutCrevasse();
@@ -189,6 +190,7 @@ namespace HoverRacer
         private void Carve()
         {
             Array.Fill(_far, 200.0f);
+            _nearCave = new bool[_far.Length];
             const int reach = 9;
             foreach (bool raise in new[] { true, false })
             {
@@ -218,6 +220,7 @@ namespace HoverRacer
                         int i = at[n];
                         Bed bed = Kind(road, i);
                         if (bed != Bed.Cave) _far[n] = Mathf.Min(_far[n], best[n]);
+                        else _nearCave[n] = true; // the land over the cave: leave it as it was
                         Vector3 p = road.Points[i];
                         Vector2 q = At(n);
                         float across = (q.X - p.X) * road.Rights[i].X + (q.Y - p.Z) * road.Rights[i].Z, half = road.HalfWidth(i) + 1.0f;
@@ -331,13 +334,50 @@ namespace HoverRacer
             }
         }
 
+        // ---- Solid out past the put-back line --------------------------------
+
+        private float[] _wide;
+        private bool[] _nearCave;
+
+        /// <summary>
+        /// How far each point of the land is past the edge of the nearest road, out to well past where a car is put
+        /// back (LapTimer.SolidPast). Only for which ground is solid: the land's shape doesn't use it.
+        /// </summary>
+        private void Widen(Func<TrackPath, int, bool> skip)
+        {
+            _wide = new float[_nx * _nz];
+            Array.Fill(_wide, float.MaxValue);
+            int reach = Mathf.CeilToInt((LapTimer.SolidPast + 30.0f) / Cell);
+            foreach (TrackPath road in _roads)
+            {
+                for (int i = 0; i < road.Count; i += 2)
+                {
+                    if (skip(road, i)) continue;
+                    Vector3 p = road.Points[i];
+                    float half = road.HalfWidth(i);
+                    int cx = Mathf.RoundToInt((p.X - _origin.X) / Cell), cz = Mathf.RoundToInt((p.Z - _origin.Y) / Cell);
+                    for (int z = Math.Max(0, cz - reach); z <= Math.Min(_nz - 1, cz + reach); z++)
+                    {
+                        for (int x = Math.Max(0, cx - reach); x <= Math.Min(_nx - 1, cx + reach); x++)
+                        {
+                            int n = z * _nx + x;
+                            float d = At(n).DistanceTo(new Vector2(p.X, p.Z)) - half;
+                            if (d < _wide[n]) _wide[n] = d;
+                        }
+                    }
+                }
+            }
+        }
+
+        private bool WithinSolid(int a, int b, int c) => _wide != null && !_nearCave[a] && !_nearCave[b] && !_nearCave[c] && Mathf.Min(_wide[a], Mathf.Min(_wide[b], _wide[c])) <= LapTimer.SolidPast;
+
         /// <summary>The land as triangles, for driving on, out to `within` metres from a road, minus any the test turns down.</summary>
         public List<Vector3> DrivableFaces(float within, Func<Vector3, bool> keep)
         {
             var faces = new List<Vector3>();
             foreach (var t in Triangles(0, 0, _nx - 1, _nz - 1))
             {
-                if (Mathf.Min(_far[t.Item1], Mathf.Min(_far[t.Item2], _far[t.Item3])) > within) continue;
+                if (Mathf.Min(_far[t.Item1], Mathf.Min(_far[t.Item2], _far[t.Item3])) > within && !WithinSolid(t.Item1, t.Item2, t.Item3)) continue;
                 Vector3 a = Corner(t.Item1), b = Corner(t.Item2), c = Corner(t.Item3);
                 if (!keep((a + b + c) / 3.0f)) continue;
                 faces.Add(a); faces.Add(b); faces.Add(c);

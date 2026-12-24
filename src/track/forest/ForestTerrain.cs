@@ -60,6 +60,7 @@ namespace HoverRacer
             _roadY = new float[_nx * _nz];
             Shape();
             Carve();
+            Widen((road, i) => OnDeck(_path, road, i));
             Blunt();
             UnderDeck();
             DigPond();
@@ -374,6 +375,42 @@ namespace HoverRacer
             return even;
         }
 
+        // ---- Solid out past the put-back line --------------------------------
+
+        private float[] _wide;
+
+        /// <summary>
+        /// How far each point of the land is past the edge of the nearest road, out to well past where a car is put
+        /// back (LapTimer.SolidPast). Only for which ground is solid: the land's shape doesn't use it.
+        /// </summary>
+        private void Widen(Func<TrackPath, int, bool> skip)
+        {
+            _wide = new float[_nx * _nz];
+            Array.Fill(_wide, float.MaxValue);
+            int reach = Mathf.CeilToInt((LapTimer.SolidPast + 30.0f) / Cell);
+            foreach (TrackPath road in _roads)
+            {
+                for (int i = 0; i < road.Count; i += 2)
+                {
+                    if (skip(road, i)) continue;
+                    Vector3 p = road.Points[i];
+                    float half = road.HalfWidth(i);
+                    int cx = Mathf.RoundToInt((p.X - _origin.X) / Cell), cz = Mathf.RoundToInt((p.Z - _origin.Y) / Cell);
+                    for (int z = Math.Max(0, cz - reach); z <= Math.Min(_nz - 1, cz + reach); z++)
+                    {
+                        for (int x = Math.Max(0, cx - reach); x <= Math.Min(_nx - 1, cx + reach); x++)
+                        {
+                            int n = z * _nx + x;
+                            float d = At(n).DistanceTo(new Vector2(p.X, p.Z)) - half;
+                            if (d < _wide[n]) _wide[n] = d;
+                        }
+                    }
+                }
+            }
+        }
+
+        private bool WithinSolid(int a, int b, int c) => _wide != null && Mathf.Min(_wide[a], Mathf.Min(_wide[b], _wide[c])) <= LapTimer.SolidPast;
+
         // ---- Triangles ------------------------------------------------------
 
         /// <summary>The land as triangles, for driving on, out to `within` metres from a road, minus any the test turns down.</summary>
@@ -387,7 +424,7 @@ namespace HoverRacer
                     int a = z * _nx + x, b = a + 1, c = a + _nx, d = c + 1;
                     foreach (var (i, j, k) in new[] { (a, b, c), (b, d, c) })
                     {
-                        if (Mathf.Min(_clear[i], Mathf.Min(_clear[j], _clear[k])) > within) continue;
+                        if (Mathf.Min(_clear[i], Mathf.Min(_clear[j], _clear[k])) > within && !WithinSolid(i, j, k)) continue;
                         Vector3 p = Corner(i), q = Corner(j), r = Corner(k);
                         if (!keep((p + q + r) / 3.0f)) continue;
                         faces.Add(p); faces.Add(q); faces.Add(r);
