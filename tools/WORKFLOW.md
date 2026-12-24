@@ -65,12 +65,20 @@ which prints the moment, any sudden speed loss and its contacts, and draws a map
 - `src/input/CarControls.cs`: what drives a car. The car calls `Update(craft, delta)` once per
   physics tick, then reads Throttle, Brake, Steer, Drift and Boost. `PlayerControls` is the person
   at this PC. Never read `Input` in anything that belongs to a car: use `craft.Controls`.
-- `src/race/ComputerDriver.cs`: the computer driver, a `CarControls` made for each computer car with
-  its `Race` and `Racer`. It can see the track (`race.Track`), every car (`race.Racers`,
-  `race.Standings`) and where each one is (`racer.Laps.Index`, `.OnAlternateRoute`, `.BranchIndex`,
-  `racer.Distance`, `racer.Craft`). `Race.ControlsFor` is the only place that hands out controls.
+- `src/race/ComputerDriver.cs`: the AI driver, a `CarControls` made for each computer car with its
+  `Race` and `Racer`. It only sets the controls. `Race.ControlsFor` is the only place that hands out controls.
+  - `src/ai/RacingLine.cs`: the line and corner speeds for one way round a track, worked out from the
+    TrackPath and the car's own tuning, so a new track or car needs nothing extra. It knows about jumps
+    (`Gap`, `Ledges`), alternate routes, and water and sand patches. Any other kind of road surface that
+    changes grip has to be told to it (see `PatchCost` and `FindSpeeds`).
+  - `src/ai/AiRoster.cs`: names, colours, cars and habits of the racers, and the numbers for each `AiLevel`.
+    `AiRoster.FillGrid(people)` gives a full grid: AI racers in front, people at the back.
+  - `src/ai/AiField.cs`: what they all share, and the catch-up. `RaceSetup.Level` and `RaceSetup.CatchUp` set both.
 - `src/race/Race.cs`: grid, laps, places, put-backs, finish. `Main.StartRace(new RaceSetup(mode, laps,
   grid))` starts one, each `Entrant` being a name, a `Driver` (Player, Computer or Remote) and a paint.
 - `src/race/CarBumps.cs`: cars touching. There is no hard contact between cars.
 - Test: `RC.tscn -- mode=1 cars=8 laps=4 secs=120` runs a race and prints places, knocks and put-backs
   (`swerve=0.4` makes them barge about, `rematch=1` runs it again). `--fixed-fps 120` runs it fast.
+- Test for the AI: `AI.tscn -- mode=4 level=medium laps=4 people=1 pace=0.85` prints laps, bumps, wall hits,
+  put-backs and who got stuck. `people` are stand-ins driven at `pace` of the AI's best (0.85 laps Riviera
+  Keys in about 58 s, 0.65 in 73, 0.55 in 84). `solo=0 car=heavy` runs one car, `trouble=1` spins and shoves them.

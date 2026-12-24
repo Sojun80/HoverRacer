@@ -28,6 +28,11 @@ namespace HoverRacer
     {
         public const int MaxCars = 8;
         public const int DefaultLaps = 4;
+
+        /// <summary>How hard the AI racers are to beat.</summary>
+        public AiLevel Level { get; init; } = AiLevel.Medium;
+        /// <summary>AI racers far ahead of the people ease off and ones far behind try harder. False = a straight race.</summary>
+        public bool CatchUp { get; init; } = true;
     }
 
     /// <summary>One car in a race and how it is doing.</summary>

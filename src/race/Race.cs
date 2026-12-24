@@ -17,6 +17,8 @@ namespace HoverRacer
 
         public TrackPath Track { get; }
         public RaceSetup Setup { get; }
+        /// <summary>What the AI racers share: racing lines and where every car is.</summary>
+        public AiField Computers { get; }
         public int LapCount => Setup.Laps;
         /// <summary>Every car, in grid order.</summary>
         public IReadOnlyList<Racer> Racers => _racers;
@@ -47,6 +49,7 @@ namespace HoverRacer
             Name = "Race";
             Track = track;
             Setup = setup;
+            Computers = new AiField(this);
             for (int spot = 0; spot < setup.Grid.Count; spot++)
             {
                 Entrant entrant = setup.Grid[spot];
@@ -161,7 +164,7 @@ namespace HoverRacer
         {
             racer.Untouchable = Math.Max(0.0, racer.Untouchable - delta);
             Transform3D? putBack = racer.Laps.Update(racer.Craft, delta);
-            if (putBack.HasValue && !racer.Finished)
+            if (putBack.HasValue && (!racer.Finished || racer.Driver == Driver.Computer))
             {
                 racer.Craft.RequestTeleport(Clear(racer, putBack.Value));
                 racer.Untouchable = UntouchableTime;
@@ -202,7 +205,7 @@ namespace HoverRacer
             racer.FinishTime = time;
             racer.Lap = LapCount;
             racer.Distance = LapCount * Track.Count * TrackPath.Step;
-            if (racer.RunHere)
+            if (racer.RunHere && racer.Driver != Driver.Computer) // those roll on round the track by themselves
             {
                 racer.Craft.Controls = new ParkControls();
             }

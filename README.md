@@ -91,6 +91,19 @@ and car, in
 file to start it fresh. If a track's shape changes in a new version of the game,
 its old best and ghost are left out and it starts fresh too.
 
+## AI racers
+Races can be filled up with AI racers: Vesper, Rook, Juno, Pike, Tansy, Brick and Dot, each with its own
+colour, car and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route).
+They use the same controls and the same cars as you, energy boost included, and get no extra speed.
+
+- **Easy:** gentle corners, no energy boost, waits for you.
+- **Medium:** about 58 to 61 seconds a lap on Riviera Keys.
+- **Hard:** about 53 to 55 seconds, flat out.
+
+Mild catch-up keeps the pack near: racers well ahead of you ease off, ones well behind push a little. With
+two people racing, half the field keeps company with whoever is in front and half with whoever is behind.
+Pace, mistakes and catch-up are in `src/ai/AiRoster.cs`; catch-up is one switch when a race is set up.
+
 ## Wrong way
 
 Drive back down a track for about a second (or sit pointing back along it) and a
