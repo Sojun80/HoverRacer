@@ -1,0 +1,68 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Is there ground everywhere a car can get to before it's put back? Walks out from both road edges, 1 m at a time, to `out` metres past
+// the put-back line (half width + 90 m on off-road tracks), and casts a ray straight down from high above. Lists stretches with nothing
+// solid below. Stops at walls, trees and rocks, at a face too steep to drive, and where another road is closer.
+//   godot --headless --path . res://REACH.tscn -- mode=6 [out=5] [every=1]
+public partial class Reach : Node3D
+{
+    Main _m; int _wait;
+    static object Priv(Main m, string f) => typeof(Main).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m);
+    readonly Dictionary<string, string> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : d;
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { int i = a.IndexOf('='); A[i < 0 ? a : a[..i]] = i < 0 ? "1" : a[(i + 1)..]; }
+        _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)Priv(_m, "_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode((int)F("mode", 6));
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_wait < 5) return;
+        var p = (TrackPath)Priv(_m, "_track"); var space = GetWorld3D().DirectSpaceState; int probes = 0, every = (int)F("every", 1); float extra = F("out", 5);
+        var roads = new[] { p, p.Branch }.Where(r => r != null).ToArray();
+        var holes = new List<(string at, float off, Vector3 q)>(); var names = new Dictionary<string, int>();
+        bool NearerOther(Vector3 q, TrackPath road, int i)
+        {
+            float mine = new Vector2(q.X - road.Points[i].X, q.Z - road.Points[i].Z).Length() - road.HalfWidth(i);
+            foreach (var r in roads) for (int k = 0; k < r.Count; k += 2)
+            {
+                if (r == road && Math.Abs(k - i) < 40) continue;
+                if (new Vector2(q.X - r.Points[k].X, q.Z - r.Points[k].Z).Length() - r.HalfWidth(k) < mine - 1) return true;
+            }
+            return false;
+        }
+        foreach (var road in roads)
+            for (int i = 0; i < road.Count; i += every)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    if ((s < 0 ? road.LeftWalls[i] : road.RightWalls[i]) != 0) continue;
+                    if (road.FallPutsBack && i >= p.Woods.WalkFrom && i <= p.Woods.WalkTo) continue; // a raised road: falling off is meant
+                    if (road.Gap[i]) continue; // a jump's gap
+                    Vector3 right = new Vector3(road.Rights[i].X, 0, road.Rights[i].Z).Normalized() * s; float edge = road.HalfWidth(i);
+                    float reach = p.OffRoad ? edge + 90.0f + extra : Mathf.Max(edge * 2.0f, 22.0f) * 1.6f + extra;
+                    float prev = road.Points[i].Y;
+                    for (float o = 0.5f; edge + o < reach; o += 1.0f)
+                    {
+                        probes++; Vector3 q = road.Points[i] + right * (edge + o);
+                        if ((int)o % 10 == 0 && o > 20 && NearerOther(q, road, i)) break;
+                        var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(q.X, prev + 60, q.Z), new Vector3(q.X, prev - 200, q.Z), 3));
+                        if (hit.Count > 0 && hit["collider"].AsGodotObject() is CollisionObject3D c && (c.CollisionLayer & 1) == 0) break; // wall, tree or rock
+                        if (hit.Count == 0 && p.WaterLevel > -1000 && prev > p.WaterLevel) break; // the sea
+                        if (hit.Count == 0) { holes.Add(($"{(road == p ? "m" : "a")}{i}{(s < 0 ? "L" : "R")}", o, q)); break; }
+                        float y = ((Vector3)hit["position"]).Y; string what = ((Node)hit["collider"].AsGodotObject()).Name;
+                        if (y < prev - 6.0f && y <= p.WaterLevel + 0.5f && prev > p.WaterLevel) break; // over the edge into the sea: put back at once, as meant
+                        if (y < prev - 6.0f) { holes.Add(($"{(road == p ? "m" : "a")}{i}{(s < 0 ? "L" : "R")}", o, q)); names[what] = names.GetValueOrDefault(what) + 1; break; } // a sudden drop: through the land onto what's below
+                        if (y > prev + 25) break; // a cliff face: no car drives up that
+                        prev = y;
+                    }
+                }
+        GD.Print($"REACH {p.Name}: {probes} probes, {holes.Count} with nothing below or a drop of over 6 m; landed on: {string.Join(", ", names.Select(kv => kv.Key + " " + kv.Value))}");
+        string key = "", first = "", last = ""; int n = 0; float lo = 0, hi = 0; Vector3 at = default;
+        void Out() { if (n > 0) GD.Print($"  {first} to {last}: {n} lines, nothing or a drop from {lo:0} to {hi:0} m past the edge (e.g. x {at.X:0} z {at.Z:0})"); }
+        foreach (var h in holes.OrderBy(h => h.at[0]).ThenBy(h => h.at[^1]).ThenBy(h => int.Parse(h.at[1..^1])))
+        {
+            int i = int.Parse(h.at[1..^1]); string k = $"{h.at[0]}{h.at[^1]}";
+            if (k != key || i > int.Parse(last[1..^1]) + 3 * every) { Out(); first = h.at; n = 0; lo = hi = h.off; at = h.q; }
+            key = k; last = h.at; n++; lo = Mathf.Min(lo, h.off); hi = Mathf.Max(hi, h.off);
+        }
+        Out(); GetTree().Quit();
+    }
+}

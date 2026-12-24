@@ -326,6 +326,16 @@ namespace HoverRacer
                 OffReason = $"fell off {road.Name}";
             }
 
+            // Under the open ground (through a gap in it, or knocked down past it): put it back at once
+            // rather than let it drive about out of sight. A road that runs under the land itself, a cave
+            // or a tunnel, doesn't count.
+            bool under = Path.OffRoad && !fell && dist > road.HalfWidth(at) + 2.0f && UnderLand(craft, pos) && !UnderLand(craft, road.Points[at] + Vector3.Up * 1.5f);
+            if (under)
+            {
+                _offTrack = OffTrackTime + 1.0;
+                OffReason = "under the ground";
+            }
+
             // Nose against a wall with the throttle held and not moving: help out too.
             bool jammed = _started && craft.LinearVelocity.Length() < 1.0f && craft.Controls.Throttle > 0.5f;
             _jammed = jammed ? _jammed + delta : 0.0;
@@ -341,7 +351,7 @@ namespace HoverRacer
                 _offTrack = 0;
                 _wrongTime = 0;
                 WrongWay = false;
-                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : "Back on the track")));
+                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : "Back on the track"))));
                 if (Path.OffRoad && !missed)
                 {
                     // Back on the road a little before where you left it, facing the right way.
@@ -389,6 +399,15 @@ namespace HoverRacer
             return null;
         }
 
+        /// <summary>Is there open ground (the land beside the road) above this point?</summary>
+        private static bool UnderLand(HoverCraft craft, Vector3 from)
+        {
+            var ray = PhysicsRayQueryParameters3D.Create(from, from + Vector3.Up * 80.0f, TrackBuilder.RoadLayer);
+            ray.HitBackFaces = true;
+            var hit = craft.GetWorld3D().DirectSpaceState.IntersectRay(ray);
+            return hit.Count > 0 && hit["collider"].AsGodotObject() is Node node && node.IsInGroup(TrackBuilder.OffRoadGroup);
+        }
+
         private const float JumpMissed = 7.0f; // metres below the far edge of a jump, or below the road beyond it
 
         private const float FallenOff = 5.0f;  // metres below a raised road that count as fallen off it
@@ -397,7 +416,8 @@ namespace HoverRacer
 
         // Off-road tracks.
         private const float ReacquireDistance = 25.0f; // metres past the road edge before searching the whole lap
-        private const float OffRoadLimit = 90.0f;      // metres past the road edge that count as off
+        public const float OffRoadLimit = 90.0f;       // metres past the road edge that count as off
+        public const float SolidPast = OffRoadLimit + 20.0f; // open ground stays solid this far past the road edge, so you're put back before it ends
         private const float LowGround = 10.0f;         // this far below the road, even on the ground, counts as off
         private const int PutBackBehind = 8;           // samples (2 m each) behind where you left the road
         private const float GateMargin = 35.0f;        // how far past the road edge a checkpoint still counts
