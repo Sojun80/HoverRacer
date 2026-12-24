@@ -96,7 +96,7 @@ Braking, lifting off or slowing down for any reason brings it back down
 with your speed; a hard crash halves it.
 
 DRIFT BOOST
-Hold a slide, then let go of drift for a boost. Slide about 0.7 s and the
+Hold a slide, then let go of drift for a boost. Slide about half a second and the
 jet circles turn orange (small boost); keep it going about 1.8 s and they
 turn pink (big boost). Swapping sides starts the charge again. On the
 throttle a slide keeps your speed but can't add to it; the reward is the
