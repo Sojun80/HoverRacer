@@ -17,6 +17,7 @@ public partial class RC : Node
         foreach (var c in _r.Racers) GD.Print($"{c.Name} {c.Craft.Profile.Name}: {c.Craft.Mass:0} kg, accel {c.Craft.Tuning.Acceleration:0}, top {c.Craft.BaseTopSpeed * 3.6f:0}, boost push {c.Craft.Tuning.Energy.Push:0}, nozzles {c.Craft.Model.FindChildren("Flame*", "", true, false).Count}");
         Hook();
     }
+    readonly Dictionary<Racer, double> _slowFor = new(); double _worst; string _worstAt = "";
     void Hook() { _r.Knocked += (a, b, v, at) => { _knocks++; _hardest = Mathf.Max(_hardest, v); }; _r.CarFinished += c => GD.Print($"FINISH {c.Name} place {c.Place} {Main.FormatTime(c.FinishTime)} best {Main.FormatTime(c.BestLap)}"); }
     public override void _PhysicsProcess(double d)
     {
@@ -26,6 +27,7 @@ public partial class RC : Node
         foreach (var c in _r.Racers)
         {
             var p = c.Craft.GlobalPosition; if (_was.TryGetValue(c, out var w) && _r.Started && w.DistanceTo(p) > 8) { _backs++; GD.Print($"PUT BACK {c.Name} at {_r.Clock:0.0}s lap {c.Lap} sample {c.Laps.Index}: {c.Laps.OffReason} / {c.Laps.LastEvent}"); } _was[c] = p;
+            _slowFor[c] = _r.Clock > 3 && !c.Finished && c.Craft.SpeedKmh < 12 ? _slowFor.GetValueOrDefault(c) + d : 0; if (_slowFor[c] > _worst) { _worst = _slowFor[c]; _worstAt = $"{c.Name} at {(c.Laps.OnAlternateRoute ? "a" + c.Laps.BranchIndex : "m" + c.Laps.Index)}"; }
             var road = c.Laps.OnAlternateRoute ? _r.Track.Branch : _r.Track; _highest = Mathf.Max(_highest, p.Y - road.Point(c.Laps.OnAlternateRoute ? c.Laps.BranchIndex : c.Laps.Index).Y);
         }
         for (int i = 0; i < _r.Racers.Count; i++) for (int j = i + 1; j < _r.Racers.Count; j++)
@@ -38,7 +40,7 @@ public partial class RC : Node
         if (_r.Standings.All(c => c.Finished) || _t > F("secs", 300))
         {
             if (_overAt < 0) { _overAt = _t; return; } if (_t < _overAt + 1) return;
-            GD.Print($"RESULT order {_order} | place changes {_changes} knocks {_knocks} hardest {_hardest:0.0} m/s, longest overlap {_longest:0.00}s {_longestWho}, put back {_backs}, highest over road {_highest:0.0} m, over {_r.Over}");
+            GD.Print($"RESULT order {_order} | place changes {_changes} knocks {_knocks} hardest {_hardest:0.0} m/s, longest overlap {_longest:0.00}s {_longestWho}, put back {_backs}, highest over road {_highest:0.0} m, over {_r.Over}, longest standstill {_worst:0.0}s {_worstAt}");
             if (_again++ < F("rematch", 0)) { _m.Rematch(); _overAt = -1; _t = 0; _was.Clear(); _knocks = _backs = 0; return; }
             if (F("trial", 0) > 0) { _m.StartMode(_r.Setup.Mode); GD.Print($"back in time trial: race {_m.CurrentRace == null}, summary '{_m.PauseSummary}', player in {_m.PlayersCar.Name}, accel {_m.GetNode<HoverCraft>("HoverCraft").Tuning.Acceleration:0}"); }
             _done = true; GameAudio.QuitGame(GetTree());
