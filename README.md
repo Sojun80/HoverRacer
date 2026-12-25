@@ -125,6 +125,16 @@ Mild catch-up keeps the pack near: racers well ahead of you ease off, ones well 
 two people racing, half the field keeps company with whoever is in front and half with whoever is behind.
 Pace, mistakes and catch-up are in `src/ai/AiRoster.cs`; catch-up is one switch when a race is set up.
 
+## Put back on the road in a race
+
+Leave the road for good, get stuck, or ask for it (R, or Put me back on the road in the pause menu), and your car comes
+back stopped, a little behind where it left the road (the last checkpoint on the oval, the figure 8 and Midnight Skyway).
+It comes back as a ghost: see-through, pale and blinking. Nobody can bump a ghost, a ghost can't bump anyone, and AI racers
+drive as if it weren't there. It turns solid at 216 km/h (less where the road is slower), once there's room round it,
+or after 8 seconds if it never gets that fast. AI racers and people on other PCs get the same. The standing start is
+the whole penalty: about 2 to 3 seconds on the three open tracks, 3 to 12 on the others. `src/race/Comeback.cs`
+has the rules, `src/vehicle/HoverCraft.Ghost.cs` the look. The gold ghost in time trial is another thing: your best lap.
+
 ## Wrong way
 
 Drive back down a track for about a second (or sit pointing back along it) and a

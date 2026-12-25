@@ -70,6 +70,8 @@ The shared folder's `HoverRacer/` is a plain copy refreshed at each release, for
 ## Test tools
 
 `tools/test/` holds the robot driver and checks as `.cs.txt` (so they never go into the game):
+Back (what a put-back costs all round a track against driving on: `BACK mode=4 kind=r` or `kind=off alt=1`; none may gain. Its
+clean lap stumbles in Icefall Pass's ice cave, so a put-back just before it looks nearly free),
 T (laps), Edge (open road edges), Road (road under every point), Holes and Drop (Riviera Keys
 ground), SnowHoles (Icefall Pass ground, or Redbark Hollow with `mode=6`), Reach (ground out past the put-back line), Launch (throws a car off the road all round a track; it must never stay under the land), Pocket (cars beside the road at Redbark Hollow's hollow log must get out), Held (the going-nowhere put-back fires for a boxed-in car, not a parked one), Scouts (where the loading screen looks from on each map; `hitch=1` checks the long-frame log),
 Solid (nothing drawn from one side only is built inside out, or it looks hollow and seems to turn with you),
@@ -121,9 +123,10 @@ which prints the moment, any sudden speed loss and its contacts, and draws a map
   - `src/ai/AiField.cs`: what they all share, and the catch-up. `RaceSetup.Level` and `RaceSetup.CatchUp` set both.
 - `src/race/Race.cs`: grid, laps, places, put-backs, finish. `Main.StartRace(new RaceSetup(mode, laps,
   grid))` starts one, each `Entrant` being a name, a `Driver` (Player, Computer or Remote) and a paint.
+- `src/race/Comeback.cs`: a car put back on the road is a ghost until it's up to speed and clear of others.
 - `src/race/CarBumps.cs`: cars touching. There is no hard contact between cars.
 - Test: `RC.tscn -- mode=1 cars=8 laps=4 secs=120` runs a race and prints places, knocks and put-backs
-  (`swerve=0.4` makes them barge about, `rematch=1` runs it again). `--fixed-fps 120` runs it fast.
+  (`swerve=0.4` makes them barge about, `rematch=1` runs it again, `back=4` puts cars back in the thick of it). `--fixed-fps 120` runs it fast.
 - Test for the AI: `AI.tscn -- mode=4 level=medium laps=4 people=1 pace=0.85` prints laps, bumps, wall hits,
   put-backs and who got stuck. `people` are stand-ins driven at `pace` of the AI's best (0.85 laps Riviera
   Keys in about 58 s, 0.65 in 73, 0.55 in 84). `solo=0 car=heavy` runs one car, `trouble=1` spins and shoves them.

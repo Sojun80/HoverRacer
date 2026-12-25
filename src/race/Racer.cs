@@ -63,12 +63,14 @@ namespace HoverRacer
         public double BestLap { get; set; } = -1;
         /// <summary>Out of the race: its player left.</summary>
         public bool Left { get; set; }
-        /// <summary>Seconds left of not being bumped, just after being put back on the road.</summary>
-        public double Untouchable { get; set; }
+        /// <summary>Just put back on the road and not up to speed yet: see-through, and nothing can bump it. See Comeback.</summary>
+        public bool Ghost { get; set; }
+        /// <summary>Seconds it has been one.</summary>
+        public double GhostTime { get; set; }
 
         /// <summary>Whether this PC works out how the car moves.</summary>
         public bool RunHere => Driver != Driver.Remote;
         /// <summary>Whether other cars can bump it now.</summary>
-        public bool Solid => !Finished && !Left && Untouchable <= 0.0 && !Craft.Held && (RunHere || Craft.WordAge < 0.3);
+        public bool Solid => !Finished && !Left && !Ghost && !Craft.Held && (RunHere || Craft.WordAge < 0.3);
     }
 }

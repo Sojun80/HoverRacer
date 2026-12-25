@@ -55,7 +55,7 @@ namespace HoverRacer
     /// <summary>Where one car is and what it is doing, as sent between PCs.</summary>
     public struct CarState
     {
-        public const byte FlagDrift = 1, FlagBoost1 = 2, FlagBoost2 = 4, FlagEnergy = 8, FlagUntouchable = 16, FlagBranch = 32, FlagPad = 64;
+        public const byte FlagDrift = 1, FlagBoost1 = 2, FlagBoost2 = 4, FlagEnergy = 8, FlagGhost = 16, FlagBranch = 32, FlagPad = 64;
 
         public byte Car;            // its place on the grid
         public byte Flags;

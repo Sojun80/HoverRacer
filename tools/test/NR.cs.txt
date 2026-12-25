@@ -2,11 +2,12 @@ using Godot; using HoverRacer; using System; using System.Collections.Generic; u
 // Network races between copies of the game. One per process, in real time:
 //   godot --headless --path . res://NR.tscn -- role=host name=ONE players=2 mode=1 laps=2 computers=2 races=2 end=quit time=4 fog=2
 //   godot --headless --path . res://NR.tscn -- role=find name=TWO            (or role=join at=127.0.0.1:24800)
+// back=6 asks to be put back on the road every 6 s; every copy logs when it sees a car turn ghost or solid.
 // quitat=SECONDS into a race leaves then; killat=SECONDS drops dead with no goodbye; freeze=SECONDS stops answering for 3 s.
 public partial class NR : Node
 {
     readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; double F(string k, double d) => A.TryGetValue(k, out var v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : d;
-    Main _m; NetSession N => _m.Net; MainMenu _menu; Race _r; int _races, _screenWas = -1; double _t, _asked, _over; readonly GameFinder _f = new(); bool _frozen, _joined;
+    Main _m; NetSession N => _m.Net; MainMenu _menu; Race _r; int _races, _screenWas = -1; double _t, _asked, _over; readonly GameFinder _f = new(); bool _frozen, _joined; double _nextBack = 5; readonly HashSet<Racer> _ghosts = new();
     readonly Dictionary<Racer, Vector3> _was = new(); double _worst, _sum; int _n, _jumps; double _late; string Me => S("name", "?");
     void Log(string s) => GD.Print($"{Me} {Time.GetTicksMsec() / 1000.0:0.0}s {s}");
     object Priv(object o, string n) => o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o);
@@ -38,6 +39,8 @@ public partial class NR : Node
         {
             var p = c.Craft.GlobalPosition; if (_was.TryGetValue(c, out var w)) { double step = p.DistanceTo(w), want = c.Craft.LinearVelocity.Length() * d, off = Math.Abs(step - want); if (step > 6) { _jumps++; } else { _worst = Math.Max(_worst, off); _sum += off; _n++; } } _was[c] = p; _late = Math.Max(_late, c.Craft.WordAge);
         }
+        if (_r.Player is { Finished: false } mine && _r.Clock > _nextBack) { _nextBack = _r.Clock + F("back", 1e9); if (_nextBack < 1e8 && _r.Clock > 3) mine.Laps.AskPutBack(); }
+        foreach (var c in _r.Racers) if (_ghosts.Contains(c) != c.Ghost) { if (c.Ghost) _ghosts.Add(c); else _ghosts.Remove(c); bool look = (c.Craft.Model.FindChild("Hull", true, false) as MeshInstance3D).MaterialOverride != null; Log($"at {_r.Clock:0.00} {c.Name} {(c.Ghost ? "GHOST" : "SOLID")}, drawn {(look ? "see-through" : "solid")}, {c.Craft.SpeedKmh:0} km/h"); }
         if (_r.Clock > F("quitat", 1e9)) { A.Remove("quitat"); Log("LEAVING"); N.Leave(); _over = 0.1; return; }
         if (_r.Clock > F("killat", 1e9)) { Log("DROPPING DEAD"); System.Diagnostics.Process.GetCurrentProcess().Kill(); }
         if (_r.Clock > F("freeze", 1e9) && !_frozen) { _frozen = true; Log("FREEZE"); System.Threading.Thread.Sleep((int)(1000 * F("freezefor", 3))); }

@@ -1,5 +1,5 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
-// Pictures of the race screens: what=title|race|network|find|lobby|guest|drive|results|pause out=/path.png mode=4 at=SECONDS of racing
+// Software Vulkan is slow: add --fixed-fps 15. Pictures of the race screens: what=ghost (you and the car in front, just put back)|title|race|network|find|lobby|guest|drive|results|pause out=/path.png mode=4 at=SECONDS of racing
 public partial class RP : Node
 {
     readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d;
@@ -15,7 +15,7 @@ public partial class RP : Node
         if (what == "network") _menu.Show(MainMenu.Screen.Network);
         if (what == "find") { _menu.Show(MainMenu.Screen.Find); }
         if (what == "lobby") { _m.Net.Host("Dad", 0, "heavy"); _menu.Show(MainMenu.Screen.Lobby); }
-        if (what is "drive" or "results" or "pause" or "finish")
+        if (what is "ghost" or "drive" or "results" or "pause" or "finish")
         {
             int mode = int.Parse(S("mode", "4")); _m.StartSoloRace(mode, int.Parse(S("laps", "4")), 8, AiLevel.Medium, true); _menu.Show(MainMenu.Screen.Hidden); Race r = _m.CurrentRace; double at = double.Parse(S("at", "5"));
             void Drive() { if (r.Player.Craft.Controls is PlayerControls) r.Player.Craft.Controls = new ComputerDriver(r, r.Player); }
@@ -23,6 +23,7 @@ public partial class RP : Node
             while (r.Clock < at) await Frames(1);
             // Rather than draw a whole race: call it finished where it stands.
             if (what is "finish" or "results") { double t = 83.4; foreach (var c in r.Standings.ToList()) { c.BestLap = 20.1 + c.Place * 0.13; if (c.Place < 7) r.Finish(c, t += 0.7 + 0.1 * c.Place); } if (!r.Player.Finished) r.Finish(r.Player, t + 1.3); for (int i = 0; i < 12; i++) await Frames(1); }
+            if (what == "ghost") { r.Player.Laps.AskPutBack(); r.Racers[6].Craft.RequestTeleport(r.Track.SpawnTransform(r.Player.Laps.Index + int.Parse(S("ahead", "4")))); await Frames(2); r.Racers[6].Laps.AskPutBack(); double t0 = r.Clock; while (r.Clock < t0 + double.Parse(S("wait", "1.2"))) await Frames(1); GD.Print($"ghosts {string.Join(" ", r.Racers.Where(c => c.Ghost).Select(c => c.Name))}"); }
             if (what == "results") { while (_menu.Current != MainMenu.Screen.Results) await Frames(1); }
             if (what == "pause") _menu.Show(MainMenu.Screen.RacePause);
             GetTree().PhysicsFrame -= Drive;

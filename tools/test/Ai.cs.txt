@@ -25,10 +25,9 @@ public partial class Ai : Node
             if(d!=null){if(d.Drift&&!c.D)c.Slides++;c.D=d.Drift;if(d.Doing!=c.Pd){c.Did[d.Doing]=c.Did.GetValueOrDefault(d.Doing)+1;c.Pd=d.Doing;}}
             if(x.Energy.Boosting)c.Boost+=dt;if(!c.R.Finished)c.En.Tick(x,dt);EnergyLog.Set(x,F("fill",-1),F("refill",-1));c.Top=Mathf.Max(c.Top,x.SpeedKmh);int ch=x.BoostChargeLevel;if(ch==0&&c.Ch>0&&x.IsDriftBoosting){if(c.Ch==2)c.B2++;else c.B1++;}c.Ch=ch;
             float before=c.V.Length(),lost=before-x.LinearVelocity.Length();c.V=x.LinearVelocity;
-            if(!c.R.Finished&&lost>20&&x.LinearVelocity.Length()<1.5f&&c.R.Untouchable>1.9){}
-            if(c.R.Untouchable>1.99&&c.Still>=0){c.Backs++;c.Still=-1;_log.Add($"{_r.Clock:0.0} PUT BACK {c.R.Name} lap {c.R.Lap} at {Where(c)}: {c.R.Laps.OffReason} / {c.R.Laps.LastEvent}{(c.R.Finished?" (finished)":"")}");}
-            else if(lost>2.5f&&!c.R.Finished&&c.R.Untouchable<=0){c.Walls++;if(_v)_log.Add($"{_r.Clock:0.0} HIT {c.R.Name} {before*3.6:0} to {x.SpeedKmh:0} km/h at {Where(c)} air {x.GroundedRays==0} doing {c.Pd}");}
-            if(x.LinearVelocity.Length()<3&&_r.Clock>3&&!c.R.Finished){c.Still=Math.Max(c.Still,0)+dt;c.MaxStill=Math.Max(c.MaxStill,c.Still);}else if(c.R.Untouchable<1.9)c.Still=0;
+            if(c.R.Ghost&&c.R.GhostTime<.01&&c.Still>=0){c.Backs++;c.Still=-1;_log.Add($"{_r.Clock:0.0} PUT BACK {c.R.Name} lap {c.R.Lap} at {Where(c)}: {c.R.Laps.OffReason} / {c.R.Laps.LastEvent}{(c.R.Finished?" (finished)":"")}");}
+            else if(lost>2.5f&&!c.R.Finished&&!c.R.Ghost){c.Walls++;if(_v)_log.Add($"{_r.Clock:0.0} HIT {c.R.Name} {before*3.6:0} to {x.SpeedKmh:0} km/h at {Where(c)} air {x.GroundedRays==0} doing {c.Pd}");}
+            if(x.LinearVelocity.Length()<3&&_r.Clock>3&&!c.R.Finished){c.Still=Math.Max(c.Still,0)+dt;c.MaxStill=Math.Max(c.MaxStill,c.Still);}else if(!c.R.Ghost||c.R.GhostTime>.1)c.Still=0;
             if(c.R.Laps.Lap>c.Lap){c.Lap=c.R.Laps.Lap;if(c.Laps.Count<_r.LapCount)c.Laps.Add(c.R.Laps.LastLapTime);}}
         Trouble();
         if(_t%60==0){var now=_r.Standings.Select(q=>q.Index).ToArray();if(_order!=null)for(int k=0;k<now.Length;k++)if(now[k]!=_order[k])_changes++;_order=now;}

@@ -12,9 +12,6 @@ namespace HoverRacer
     /// </summary>
     public partial class Race : Node3D
     {
-        private const double UntouchableTime = 2.0; // after being put back on the road
-        private const float PutBackRoom = 9.0f;     // metres kept clear of other cars when putting one back
-
         public TrackPath Track { get; }
         public RaceSetup Setup { get; }
         /// <summary>What the AI racers share: racing lines and where every car is.</summary>
@@ -34,6 +31,8 @@ namespace HoverRacer
 
         /// <summary>The player's car was put back on the road. The text says why.</summary>
         public event Action<string> PlayerPutBack;
+        /// <summary>The player's car is no longer a ghost: it can be bumped again.</summary>
+        public event Action PlayerSolid;
         /// <summary>A car crossed the line for the last time.</summary>
         public event Action<Racer> CarFinished;
         /// <summary>Two cars knocked together: how fast in m/s, and where.</summary>
@@ -82,6 +81,7 @@ namespace HoverRacer
                 }
 
                 if (racer.RunHere) racer.Craft.Controls = ControlsFor(racer);
+                if (racer.RunHere) Computers.LinesFor(racer.Craft); // worked out now, not at the first put-back
             }
 
             _standings = new List<Racer>(_racers);
@@ -153,7 +153,7 @@ namespace HoverRacer
                 racer.Finished = false;
                 racer.FinishTime = racer.BestLap = -1;
                 racer.Lap = 1;
-                racer.Untouchable = 0.0;
+                SetGhost(racer, false);
                 racer.Distance = StartGrid.Sample(racer.Index) * TrackPath.Step;
             }
 
@@ -212,12 +212,17 @@ namespace HoverRacer
         /// <summary>Laps, put-backs and the finish, for a car this PC runs.</summary>
         private void Follow(Racer racer, double delta)
         {
-            racer.Untouchable = Math.Max(0.0, racer.Untouchable - delta);
+            if (racer.Ghost && Comeback.Done(this, racer, delta))
+            {
+                SetGhost(racer, false);
+                if (racer == Player) PlayerSolid?.Invoke();
+            }
+
             Transform3D? putBack = racer.Laps.Update(racer.Craft, delta);
             if (putBack.HasValue && (!racer.Finished || racer.Driver == Driver.Computer))
             {
-                racer.Craft.RequestTeleport(Clear(racer, putBack.Value));
-                racer.Untouchable = UntouchableTime;
+                racer.Craft.RequestTeleport(Comeback.Spot(this, racer, putBack.Value));
+                SetGhost(racer, true);
                 if (racer == Player) PlayerPutBack?.Invoke(racer.Laps.LastEvent);
             }
 
@@ -233,6 +238,13 @@ namespace HoverRacer
             {
                 Finish(racer, Clock - PastTheLine(racer));
             }
+        }
+
+        private static void SetGhost(Racer racer, bool on)
+        {
+            racer.Ghost = on;
+            racer.GhostTime = 0.0;
+            racer.Craft.SeeThrough(on, racer.Color);
         }
 
         /// <summary>Seconds since the nose of the car's middle crossed the line, for a finer finish time than one tick.</summary>
@@ -254,7 +266,7 @@ namespace HoverRacer
 
             racer.Craft.Tell(state, raceTime);
             racer.Laps.Show(state.Index, (state.Flags & CarState.FlagBranch) != 0, state.BranchIndex);
-            racer.Untouchable = (state.Flags & CarState.FlagUntouchable) != 0 ? 1.0 : 0.0;
+            SetGhost(racer, (state.Flags & CarState.FlagGhost) != 0);
             if (!racer.Finished)
             {
                 racer.Distance = state.Distance;
@@ -295,21 +307,6 @@ namespace HoverRacer
 
             Rank();
             CarFinished?.Invoke(racer);
-        }
-
-        /// <summary>The put-back spot, moved across the road if another car is on it.</summary>
-        private Transform3D Clear(Racer racer, Transform3D spot)
-        {
-            foreach (float across in new[] { 0.0f, 4.5f, -4.5f, 7.0f, -7.0f })
-            {
-                Vector3 at = spot.Origin + spot.Basis.X * across;
-                if (_racers.All(o => o == racer || o.Left || o.Craft.GlobalPosition.DistanceTo(at) > (across == 0.0f ? PutBackRoom : 4.0f)))
-                {
-                    return new Transform3D(spot.Basis, at);
-                }
-            }
-
-            return spot;
         }
 
         /// <summary>Finished cars by time, then the rest by how far they've come, then any that left.</summary>
