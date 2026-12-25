@@ -39,6 +39,7 @@ namespace HoverRacer
             // The town goes first so that, off-road, the barriers can be taken away
             // wherever nothing stands beside the road and the ground is level with it.
             _rocks.Clear();
+            _shut.Clear();
             _lighthouse = null;
             var plots = BuildTown(coast, path, roads, land, out Town town);
             if (path.OffRoad)
@@ -83,6 +84,7 @@ namespace HoverRacer
                 AddFronts(coast, road, roads, solid);
             }
 
+            AddShutBody(coast);
             AddDeckBody(coast);
 
             AddSigns(coast, path, solid, lit);
@@ -479,6 +481,8 @@ namespace HoverRacer
                 float x = k <= 1 ? -reach[0] : (k >= 11 ? reach[1] : side * wide);
                 return centre + across * x + Vector3.Up * up;
             }
+
+            for (int k = 0; path != roads[0] && k < 12; k++) Shut(arch[k], arch[k + 1], Outer(k + 1), Outer(k)); // the way under the sea: no slipping in beside its mouth
 
             for (int face = 0; face < 2; face++)
             {

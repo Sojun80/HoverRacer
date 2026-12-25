@@ -422,6 +422,26 @@ namespace HoverRacer
                 CoastKit.Quad(town.Paint, a, b, new Vector3(b.X, top + 3.0f, b.Z), new Vector3(a.X, top + 3.0f, a.Z), new Color(0.12f, 0.42f, 0.56f));
             }
 
+            // The hall is wider than the road and the road bends in it: shut the strip behind each barrier
+            // at the way in, and the corners between the hall and the tunnel at the back.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 kerb = CoastKit.Beside(road, place.From, side * road.HalfWidth(place.From), 0.0f), mouth = CoastKit.Beside(road, place.To, side * road.HalfWidth(place.To), 0.0f);
+                Vector3 door = road.Points[place.From] + across * side * (inner + 0.6f), corner = road.Points[place.To] + across * side * (inner + 0.6f);
+                foreach (var (a, b) in new[] { (kerb, door), (mouth, corner) })
+                {
+                    Vector3 a0 = new Vector3(a.X, floor, a.Z), b0 = new Vector3(b.X, floor, b.Z), a1 = new Vector3(a.X, top + 3.0f, a.Z), b1 = new Vector3(b.X, top + 3.0f, b.Z);
+                    CoastKit.Quad(town.Paint, a0, b0, b1, a1, new Color(0.12f, 0.42f, 0.56f));
+                    Shut(a0, b0, b1, a1);
+                }
+
+                // A slanted wing outside the door, so a car a little wide is led in and doesn't hit the wall flat.
+                Vector3 tip = CoastKit.Beside(road, place.From - 5, side * (road.HalfWidth(place.From - 5) + 3.2f), 0.0f);
+                Vector3 low = Vector3.Down * 3.0f, high = Vector3.Up * 2.4f, tall = Vector3.Up * 9.0f;
+                CoastKit.Quad(town.Paint, kerb + low, tip + low, tip + high, kerb + high, AlternateColor);
+                Shut(kerb + low, tip + low, tip + tall, kerb + tall);
+            }
+
             Vector3 front = road.Points[place.From] - along * 1.5f;
             for (int side = -1; side <= 1; side += 2)
             {

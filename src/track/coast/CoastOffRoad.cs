@@ -275,6 +275,21 @@ namespace HoverRacer
         private const float OtherRoadReach = 10.0f;
         private const float LandOnDrop = 15.0f;
 
+        /// <summary>Solid faces with no body of their own: what shuts the ways round the walls of the tunnel under the sea.</summary>
+        private static readonly List<Vector3> _shut = new List<Vector3>();
+
+        private static void Shut(Vector3 a, Vector3 b, Vector3 c, Vector3 d) { _shut.AddRange(new[] { a, b, c, a, c, d }); }
+
+        private static void AddShutBody(Node3D coast)
+        {
+            if (_shut.Count == 0) return;
+            var body = new StaticBody3D { Name = "TunnelEnds", CollisionLayer = TrackBuilder.WallLayer, CollisionMask = 0, PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.05f, Bounce = 0.0f } };
+            var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
+            shape.SetFaces(_shut.ToArray());
+            body.AddChild(new CollisionShape3D { Shape = shape });
+            coast.AddChild(body);
+        }
+
         /// <summary>True inside a tunnel (on the headland or under the sea).</summary>
         private static bool InTube(TrackPath path, int i)
         {
