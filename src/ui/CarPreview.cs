@@ -15,6 +15,7 @@ namespace HoverRacer
         private const float BarWidth = 420.0f;
         private Node3D _turntable;
         private Label _name, _about, _engine;
+        private BrandLogo _maker;
 
         public override void _Ready()
         {
@@ -66,6 +67,7 @@ namespace HoverRacer
             float last = 551.0f + _bars.Length * 34.0f;
             Text("Engine", 20, new Color(1, 1, 1, 0.75f), 0, last);
             _engine = Text("", 20, Colors.White, 170, last);
+            AddChild(_maker = new BrandLogo { Position = new Vector2(400, last - 3), Size = new Vector2(0, 34) });
         }
 
         public void Show(CarProfile car, CraftTuning tuning)
@@ -82,6 +84,7 @@ namespace HoverRacer
             _name.Text = car.Name.ToUpper();
             _about.Text = car.About;
             _engine.Text = car.Engine.Voice.Maker;
+            _maker.Show(BrandMark.Find(car.Engine.Voice.Maker.Split(',')[0]));
 
             float[] levels =
             {

@@ -13,7 +13,8 @@ namespace HoverRacer
     {
         public static readonly string[] Names = { "dragline", "truck", "crusher", "conveyor", "dozer", "crane", "excavator", "drum", "furnace" };
 
-        private static readonly Color Rust = ScrapScenery.Rust, Steel = ScrapScenery.Steel, Dark = ScrapScenery.Dark, Yellow = ScrapScenery.Yellow, Teal = ScrapScenery.Teal;
+        // Every machine here is a Drumlok, in the maker's sand color.
+        private static readonly Color Rust = ScrapScenery.Rust, Steel = ScrapScenery.Steel, Dark = ScrapScenery.Dark, Body = new Color(0.80f, 0.68f, 0.46f), Teal = ScrapScenery.Teal;
         private static readonly Color Tyre = new Color(0.07f, 0.07f, 0.08f), Window = new Color(1.0f, 0.82f, 0.45f), Red = new Color(1.0f, 0.12f, 0.06f), Hot = new Color(1.0f, 0.48f, 0.08f), White = new Color(1.0f, 0.95f, 0.85f);
 
         /// <summary>Spots the machines stand on, so that no scrap is strewn there.</summary>
@@ -104,13 +105,15 @@ namespace HoverRacer
             Vector3 turn = new Vector3(x, g + 4.5f, 0.0f);
             Moving(rig, "DraglineBoom", p =>
             {
-                p.Box(new Vector3(0.0f, 7.0f, 4.0f), new Vector3(17.0f, 13.0f, 26.0f), Yellow);
+                p.Box(new Vector3(0.0f, 7.0f, 4.0f), new Vector3(17.0f, 13.0f, 26.0f), Body);
                 p.Box(new Vector3(0.0f, 14.0f, 4.0f), new Vector3(18.0f, 1.0f, 27.0f), Dark);
                 p.Box(new Vector3(0.0f, 16.5f, 8.0f), new Vector3(8.0f, 5.0f, 9.0f), Rust);
-                p.Box(new Vector3(6.4f, 9.0f, -10.5f), new Vector3(4.6f, 5.0f, 4.0f), Yellow);
+                p.Box(new Vector3(6.4f, 9.0f, -10.5f), new Vector3(4.6f, 5.0f, 4.0f), Body);
                 p.Lamp(new Vector3(6.4f, 9.6f, -12.55f), new Vector3(4.0f, 2.4f, 0.1f), Window);
                 for (int n = 0; n < 6; n++) foreach (float s in new[] { -8.55f, 8.55f }) p.Lamp(new Vector3(s, 9.5f, -5.0f + n * 4.0f), new Vector3(0.1f, 1.2f, 2.2f), Window);
                 p.Box(new Vector3(0.0f, 2.2f, -9.1f), new Vector3(17.1f, 1.6f, 0.3f), Dark);
+                foreach (float s in new[] { -1.0f, 1.0f }) p.Name(new Vector3(s * 8.6f, 4.4f, 4.0f), new Vector3(s, 0.0f, 0.0f), 22.0f, 4.2f);
+                p.Name(new Vector3(0.0f, 6.5f, 17.1f), Vector3.Back, 15.0f, 3.4f);
                 Vector3 root = new Vector3(0.0f, 3.0f, -9.0f), tip = new Vector3(0.0f, 46.0f, -76.0f), mast = new Vector3(0.0f, 33.0f, -6.0f);
                 p.Truss(root, tip, 5.0f, 0.55f, Rust, 0.5f);
                 p.Truss(new Vector3(0.0f, 13.0f, 2.0f), mast, 3.0f, 0.45f, Rust);
@@ -133,7 +136,7 @@ namespace HoverRacer
                 foreach (float s in new[] { -1.0f, 1.0f })
                 {
                     if (z == 15.5f) continue;
-                    rig.Wheel(new Vector3(s * (x - 3.6f), 5.2f, z), new Vector3(s * (x + 3.6f), 5.2f, z), 7.0f, Tyre, Yellow, 20, 0.28f, true);
+                    rig.Wheel(new Vector3(s * (x - 3.6f), 5.2f, z), new Vector3(s * (x + 3.6f), 5.2f, z), 7.0f, Tyre, Body, 20, 0.28f, true);
                     rig.Beam(new Vector3(s * x, 5.2f, z), new Vector3(s * x, 13.0f, z), 2.0f, Dark);
                 }
             }
@@ -141,18 +144,20 @@ namespace HoverRacer
             foreach (float s in new[] { -1.0f, 1.0f }) Take(rig, s * x, 0.0f, 24.0f);
             float wide = 2.0f * x + 4.0f;
             rig.Box(new Vector3(0.0f, 13.4f, -1.0f), new Vector3(wide - 6.0f, 2.2f, 40.0f), Dark);
-            rig.Box(new Vector3(0.0f, 16.0f, -17.5f), new Vector3(wide, 4.0f, 9.0f), Yellow);
+            rig.Box(new Vector3(0.0f, 16.0f, -17.5f), new Vector3(wide, 4.0f, 9.0f), Body);
             for (int n = -5; n <= 5; n++) rig.Box(new Vector3(n * wide * 0.055f, 15.8f, -22.1f), new Vector3(wide * 0.028f, 3.0f, 0.3f), Dark);
             foreach (float s in new[] { -0.42f, -0.34f, 0.34f, 0.42f }) rig.Lamp(new Vector3(s * wide, 16.0f, -22.15f), new Vector3(1.4f, 1.4f, 0.3f), White);
-            rig.Box(new Vector3(-wide * 0.3f, 21.0f, -16.0f), new Vector3(9.0f, 6.0f, 7.0f), Yellow);
+            rig.Box(new Vector3(-wide * 0.3f, 21.0f, -16.0f), new Vector3(9.0f, 6.0f, 7.0f), Body);
             rig.Lamp(new Vector3(-wide * 0.3f, 21.8f, -19.55f), new Vector3(8.0f, 2.6f, 0.1f), Window);
             // The bed, sloping up to the back, heaped with scrap.
             Vector3 P(float px, float py, float pz) => rig.At * new Vector3(px, py, pz);
             float h = wide * 0.5f;
-            foreach (float s in new[] { -1.0f, 1.0f }) CoastKit.Quad(rig.Steel, P(s * h, 15.0f, -10.0f), P(s * h, 26.0f, -12.0f), P(s * h, 25.0f, 24.0f), P(s * h, 18.5f, 22.0f), Yellow);
+            foreach (float s in new[] { -1.0f, 1.0f }) CoastKit.Quad(rig.Steel, P(s * h, 15.0f, -10.0f), P(s * h, 26.0f, -12.0f), P(s * h, 25.0f, 24.0f), P(s * h, 18.5f, 22.0f), Body);
             CoastKit.Quad(rig.Steel, P(-h, 15.0f, -10.0f), P(h, 15.0f, -10.0f), P(h, 18.5f, 22.0f), P(-h, 18.5f, 22.0f), Rust);
-            CoastKit.Quad(rig.Steel, P(-h, 15.0f, -10.0f), P(-h, 26.0f, -12.0f), P(h, 26.0f, -12.0f), P(h, 15.0f, -10.0f), Yellow);
-            rig.Box(new Vector3(0.0f, 26.2f, -16.0f), new Vector3(wide, 0.6f, 9.0f), Yellow);
+            CoastKit.Quad(rig.Steel, P(-h, 15.0f, -10.0f), P(-h, 26.0f, -12.0f), P(h, 26.0f, -12.0f), P(h, 15.0f, -10.0f), Body);
+            rig.Box(new Vector3(0.0f, 26.2f, -16.0f), new Vector3(wide, 0.6f, 9.0f), Body);
+            foreach (float s in new[] { -1.0f, 1.0f }) rig.Name(new Vector3(s * (h + 0.1f), 21.4f, 4.0f), new Vector3(s, 0.0f, 0.0f), 22.0f, 4.0f);
+            rig.Name(new Vector3(0.0f, 13.4f, 19.1f), Vector3.Back, 16.0f, 2.8f);
             for (int n = 0; n < 40; n++)
             {
                 float a = Hash(n, 1), b = Hash(n, 2), c = Hash(n, 3);
@@ -172,12 +177,14 @@ namespace HoverRacer
                 for (int n = 0; n < 5; n++) rig.Wheel(new Vector3(x - 8.0f + n * 4.0f, g + 1.6f, z - 3.1f), new Vector3(x - 8.0f + n * 4.0f, g + 1.6f, z + 3.1f), 1.5f, Steel, Rust, 10);
             }
 
-            rig.Box(new Vector3(x, g + 7.0f, 0.0f), new Vector3(14.0f, 7.0f, 18.0f), Yellow, true);
+            rig.Box(new Vector3(x, g + 7.0f, 0.0f), new Vector3(14.0f, 7.0f, 18.0f), Body, true);
             rig.Box(new Vector3(x + side * 3.0f, g + 13.5f, 0.0f), new Vector3(12.0f, 6.0f, 13.0f), Rust);
+            rig.Name(new Vector3(x, g + 7.0f, 9.1f), Vector3.Back, 13.0f, 2.8f);
+            rig.Name(new Vector3(x - side * 7.1f, g + 5.2f, 0.0f), new Vector3(-side, 0.0f, 0.0f), 16.0f, 2.8f);
             for (int n = 0; n < 4; n++) rig.Lamp(new Vector3(x - side * 7.06f, g + 8.0f, -6.0f + n * 4.0f), new Vector3(0.1f, 1.6f, 2.4f), Window);
             Vector3 neck = new Vector3(x - side * 4.0f, up, 0.0f), wheel = new Vector3(far, 9.5f, 0.0f), mast = new Vector3(x + side * 2.0f, up + 21.0f, 0.0f), over = new Vector3(far + side * 7.0f, 14.5f, 0.0f);
-            rig.Truss(neck, over, 4.0f, 0.5f, Yellow);
-            rig.Beam(over, wheel, 1.6f, Yellow);
+            rig.Truss(neck, over, 4.0f, 0.5f, Body);
+            rig.Beam(over, wheel, 1.6f, Body);
             rig.Truss(new Vector3(x, g + 14.0f, 0.0f), mast, 3.0f, 0.45f, Rust);
             foreach (float z in new[] { -1.6f, 1.6f }) { rig.Beam(mast + Vector3.Back * z, over + Vector3.Back * z, 0.25f, Dark); rig.Beam(mast + Vector3.Back * z, new Vector3(x + side * 20.0f, g + 16.0f, z), 0.25f, Dark); }
             rig.Box(new Vector3(x + side * 20.0f, g + 14.5f, 0.0f), new Vector3(8.0f, 5.0f, 9.0f), Steel);
@@ -185,11 +192,11 @@ namespace HoverRacer
             rig.Lamp(mast + Vector3.Up, new Vector3(1.2f, 1.2f, 1.2f), Red);
             Moving(rig, "BucketWheel", p =>
             {
-                p.Wheel(new Vector3(-0.9f, 0.0f, 0.0f), new Vector3(0.9f, 0.0f, 0.0f), 7.2f, Rust, Yellow, 20);
+                p.Wheel(new Vector3(-0.9f, 0.0f, 0.0f), new Vector3(0.9f, 0.0f, 0.0f), 7.2f, Rust, Body, 20);
                 for (int n = 0; n < 10; n++)
                 {
                     var turn = new Transform3D(new Basis(Vector3.Right, Mathf.Tau * n / 10.0f), Vector3.Zero);
-                    SnowScenery.AddBox(p.Steel, turn * CoastKit.Box(new Vector3(0.0f, 8.0f, 0.0f), new Vector3(3.0f, 2.2f, 2.4f)), n % 2 == 0 ? Yellow : Steel);
+                    SnowScenery.AddBox(p.Steel, turn * CoastKit.Box(new Vector3(0.0f, 8.0f, 0.0f), new Vector3(3.0f, 2.2f, 2.4f)), n % 2 == 0 ? Body : Steel);
                     for (int k = -1; k <= 1; k++) SnowScenery.AddBox(p.Steel, turn * CoastKit.Box(new Vector3(k * 1.0f, 9.3f, 1.1f), new Vector3(0.4f, 1.2f, 0.5f)), Dark);
                 }
             }, t => new Transform3D(new Basis(Vector3.Right, t * 0.45f), wheel));
@@ -208,7 +215,7 @@ namespace HoverRacer
                 foreach (float z in new[] { -7.0f, 7.0f })
                 {
                     float g = Ground(rig, s * x, z);
-                    rig.Beam(new Vector3(s * (x + 2.0f), g - 1.0f, z), new Vector3(s * x, top, z * 0.45f), 1.3f, Yellow);
+                    rig.Beam(new Vector3(s * (x + 2.0f), g - 1.0f, z), new Vector3(s * x, top, z * 0.45f), 1.3f, Body);
                     rig.Block(new Vector3(s * (x + 1.6f), g + 4.0f, z), new Vector3(1.9f, 14.0f, 1.9f));
                 }
 
@@ -217,7 +224,8 @@ namespace HoverRacer
                 Take(rig, s * x, 0.0f, 13.0f);
             }
 
-            foreach (float z in new[] { -3.0f, 3.0f }) rig.Truss(new Vector3(-Leg(-1.0f) - 9.0f, top + 1.0f, z), new Vector3(Leg(1.0f) + 9.0f, top + 1.0f, z), 2.6f, 0.4f, Yellow);
+            foreach (float z in new[] { -3.0f, 3.0f }) rig.Truss(new Vector3(-Leg(-1.0f) - 9.0f, top + 1.0f, z), new Vector3(Leg(1.0f) + 9.0f, top + 1.0f, z), 2.6f, 0.4f, Body);
+            rig.Name(new Vector3(0.0f, top + 1.0f, 4.6f), Vector3.Back, 18.0f, 3.0f);
             foreach (float s in new[] { -1.0f, 1.0f }) rig.Lamp(new Vector3(s * (Leg(s) + 9.0f), top + 3.0f, 0.0f), new Vector3(1.0f, 1.0f, 1.0f), Red);
             x = near;
             rig.Box(new Vector3(x - 4.0f, top - 2.2f, 5.2f), new Vector3(4.0f, 3.6f, 3.6f), Teal);
@@ -242,12 +250,14 @@ namespace HoverRacer
             foreach (float s in new[] { -3.0f, 3.0f })
             {
                 rig.Box(new Vector3(s, 1.5f, 0.6f), new Vector3(1.9f, 2.6f, 10.0f), Tyre);
-                for (int n = 0; n < 4; n++) rig.Wheel(new Vector3(s - 1.05f, 1.4f, -3.0f + n * 2.4f), new Vector3(s + 1.05f, 1.4f, -3.0f + n * 2.4f), 0.9f, Yellow, Dark, 10);
-                rig.Beam(new Vector3(s * 0.95f, 1.4f, -1.0f), new Vector3(s * 0.95f, 1.2f, -6.6f), 0.6f, Yellow);
+                for (int n = 0; n < 4; n++) rig.Wheel(new Vector3(s - 1.05f, 1.4f, -3.0f + n * 2.4f), new Vector3(s + 1.05f, 1.4f, -3.0f + n * 2.4f), 0.9f, Body, Dark, 10);
+                rig.Beam(new Vector3(s * 0.95f, 1.4f, -1.0f), new Vector3(s * 0.95f, 1.2f, -6.6f), 0.6f, Body);
             }
 
-            rig.Box(new Vector3(0.0f, 3.4f, -1.4f), new Vector3(4.2f, 2.8f, 6.4f), Yellow);
-            rig.Box(new Vector3(0.0f, 5.6f, 2.6f), new Vector3(4.4f, 3.6f, 3.6f), Yellow);
+            rig.Box(new Vector3(0.0f, 3.4f, -1.4f), new Vector3(4.2f, 2.8f, 6.4f), Body);
+            rig.Box(new Vector3(0.0f, 5.6f, 2.6f), new Vector3(4.4f, 3.6f, 3.6f), Body);
+            foreach (float s in new[] { -1.0f, 1.0f }) rig.Name(new Vector3(s * 2.15f, 3.7f, -1.6f), new Vector3(s, 0.0f, 0.0f), 5.8f, 1.15f);
+            rig.Name(new Vector3(0.0f, 5.2f, 4.45f), Vector3.Back, 4.2f, 0.95f);
             rig.Lamp(new Vector3(0.0f, 6.0f, 0.75f), new Vector3(3.8f, 1.8f, 0.1f), Window);
             rig.Beam(new Vector3(1.4f, 4.6f, -2.8f), new Vector3(1.4f, 7.4f, -2.8f), 0.4f, Dark);
             rig.Lamp(new Vector3(0.0f, 7.7f, 2.6f), new Vector3(0.8f, 0.7f, 0.8f), Hot);
@@ -336,13 +346,15 @@ namespace HoverRacer
         {
             const float high = 19.0f;
             Hall(rig, road, m, high, Steel, Teal);
+            rig.At = Upright(road, m.From);
+            rig.Name(new Vector3(0.0f, high - 2.4f, 2.6f), Vector3.Back, 17.0f, 3.0f);
             int mid = (m.From + m.To) / 2;
             float reach = (m.To - m.From) * TrackPath.Step * 0.36f;
             rig.At = Upright(road, mid);
             for (int s = -1; s <= 1; s += 2)
             {
                 int way = s;
-                Moving(rig, "Roller", p => p.Wheel(new Vector3(0.0f, 0.0f, -reach), new Vector3(0.0f, 0.0f, reach), 2.9f, Rust, Yellow, 16, 0.9f), t => new Transform3D(new Basis(Vector3.Back, way * t * 0.9f), new Vector3(way * 3.9f, 14.6f, 0.0f)));
+                Moving(rig, "Roller", p => p.Wheel(new Vector3(0.0f, 0.0f, -reach), new Vector3(0.0f, 0.0f, reach), 2.9f, Rust, Body, 16, 0.9f), t => new Transform3D(new Basis(Vector3.Back, way * t * 0.9f), new Vector3(way * 3.9f, 14.6f, 0.0f)));
                 for (int n = -1; n <= 1; n += 2) Sparks(rig.At * new Vector3(way * (road.HalfWidth(mid) - 1.0f), 13.0f, n * reach * 0.6f), Vector3.Down);
             }
         }
@@ -358,7 +370,7 @@ namespace HoverRacer
                 Color sheet = wall * new Color(shade, shade, shade);
                 foreach (float s in new[] { -1.0f, 1.0f })
                 {
-                    CoastKit.Quad(rig.Steel, P(i, s, 0.1f, -2.0f), P(i, s, 0.1f, 2.2f), P(i + 1, s, 0.1f, 2.2f), P(i + 1, s, 0.1f, -2.0f), (i / 3) % 2 == 0 ? Yellow : Dark);
+                    CoastKit.Quad(rig.Steel, P(i, s, 0.1f, -2.0f), P(i, s, 0.1f, 2.2f), P(i + 1, s, 0.1f, 2.2f), P(i + 1, s, 0.1f, -2.0f), (i / 3) % 2 == 0 ? Body : Dark);
                     CoastKit.Quad(rig.Steel, P(i, s, 0.15f, 2.2f), P(i, s, 0.15f, high), P(i + 1, s, 0.15f, high), P(i + 1, s, 0.15f, 2.2f), i % 12 is 5 or 6 ? Rust : sheet);
                     CoastKit.Quad(rig.Steel, P(i, s, 1.6f, -6.0f), P(i, s, 1.6f, high + 1.0f), P(i + 1, s, 1.6f, high + 1.0f), P(i + 1, s, 1.6f, -6.0f), sheet);
                     SnowScenery.AddFace(rig.Solid, P(i, s, 1.6f, -6.0f), P(i, s, 1.6f, high), P(i + 1, s, 1.6f, high), P(i + 1, s, 1.6f, -6.0f));
@@ -383,7 +395,7 @@ namespace HoverRacer
                 for (int n = 0; n < 9; n++)
                 {
                     float y = n * 2.0f + 1.0f;
-                    foreach (float s in new[] { -1.0f, 1.0f }) rig.Lamp(new Vector3(s * (h + 1.1f), y, out_), new Vector3(1.9f, 2.0f, 0.5f), n % 2 == 0 ? Yellow : Dark);
+                    foreach (float s in new[] { -1.0f, 1.0f }) rig.Lamp(new Vector3(s * (h + 1.1f), y, out_), new Vector3(1.9f, 2.0f, 0.5f), n % 2 == 0 ? Body : Dark);
                 }
 
                 rig.Box(new Vector3(0.0f, high + 1.0f, out_), new Vector3(h * 2.0f + 6.0f, 4.0f, 1.0f), Rust);
@@ -483,7 +495,7 @@ namespace HoverRacer
                 {
                     Vector3 right = CoastKit.Flat(road.Rights[road.Wrap(end)]) * s, back = CoastKit.Flat(road.Tangents[road.Wrap(end)]) * (end == m.From ? -1.0f : 1.0f), a = road.Point(end) + right * road.HalfWidth(end), b = road.Point(end) + right * (road.HalfWidth(end) + 9.0f);
                     Vector3 tip = a + back * 0.5f, side = b;
-                    CoastKit.Quad(rig.Steel, tip + Vector3.Down * 3.0f, tip + Vector3.Up * 2.0f, side + Vector3.Up * 15.0f, side + Vector3.Down * 8.0f, Yellow);
+                    CoastKit.Quad(rig.Steel, tip + Vector3.Down * 3.0f, tip + Vector3.Up * 2.0f, side + Vector3.Up * 15.0f, side + Vector3.Down * 8.0f, Body);
                     SnowScenery.AddFace(rig.Solid, tip + Vector3.Down * 3.0f, tip + Vector3.Up * 3.0f, side + Vector3.Up * 15.0f, side + Vector3.Down * 8.0f);
                 }
             }
@@ -494,7 +506,7 @@ namespace HoverRacer
             rig.At = Upright(road, mid);
             Moving(rig, "Ladle", p =>
             {
-                p.Box(new Vector3(0.0f, 3.6f, 0.0f), new Vector3(16.0f, 1.0f, 3.0f), Yellow);
+                p.Box(new Vector3(0.0f, 3.6f, 0.0f), new Vector3(16.0f, 1.0f, 3.0f), Body);
                 foreach (float s in new[] { -3.4f, 3.4f }) p.Beam(new Vector3(s, 3.4f, 0.0f), new Vector3(s, -1.0f, 0.0f), 0.5f, Dark);
                 p.Wheel(new Vector3(0.0f, -3.4f, 0.0f), new Vector3(0.0f, 0.4f, 0.0f), 3.0f, Dark, Rust, 16);
                 p.Lamp(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(3.6f, 0.2f, 3.6f), Hot);

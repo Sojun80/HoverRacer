@@ -21,6 +21,7 @@ right 75 r140 bank 6
   cut right from Gate.end-20 to end+30 width 9
 section Truck                       # between the wheels of the giant truck
 straight 130
+  brand Drumlok board left at Truck+146 out 6
   width 18 from start to 50
   machine truck at 78
   height 64 at 100 curve 70
@@ -35,6 +36,7 @@ straight 130
   checkpoint at 50
 section Fork                        # the Furnace Road leaves to the right
 straight 130
+  brand Varrow board right at Heap-188 out 5
   width 32 from start to 25
   height 71 at end+20 curve 70
 section Heap                        # over the top of the slag heap; a hairpin on its crown, or straight across it
@@ -54,10 +56,12 @@ left 60 r95 bank 6
   height 71 at end curve 80
 section Join
 straight 135
+  brand Ilumeen board left at Join+94 out 4
   width 32 from start to 40
   checkpoint at 40
 section Rim                         # over the way out of the pit, on a bridge
 right 60 r110 bank 7
+  brand Drumlok wall left at Rim+158
   width 22 from start to end
 straight 170
   height 76 at 40 curve 80
@@ -80,6 +84,7 @@ straight 300
   checkpoint at 240
 section Crusher                     # through the shredder hall
 straight 150
+  brand Drumlok board right at Crusher-82 out 10
   width 18 from start to 30
   height 39 at start curve 60
   machine crusher from 30 to 130
@@ -87,6 +92,7 @@ straight 150
   wall 2.4 from 4 to 30
 section Slip                        # a sharp turn over the water, then a climb and a long drop off the terrace
 right 100 r62 bank 9 brake
+  brand Drumlok board left at Slip+168 out 5
   height 52 at start curve 80
   width 22 from start to end
   cliff left from start-20 to end+30 out 7 floor 25
@@ -100,10 +106,13 @@ straight 200
   checkpoint at 60
 section Tank                        # half of a cut-open tank: flat out, up the wall
 right 62 r120 bowl 112
+  brand Varrow board left at Tank-112 out 10
   height 54 at end curve 80
   checkpoint at end
 section Flats                       # the slag flats: very wide, straight, room for something larger later
 straight 420
+  brand Ilumeen board right at Weave-182 out 6
+  brand Drumlok arch at Weave-102
   width 38 from 60 to 150
   width 38 from 150 to end-50
   yard from 150 to end wide 45
@@ -126,6 +135,7 @@ left 60 r65 bank 7
   checkpoint at end
 section Dock                        # over the flooded dock
 straight 160
+  brand Drumlok board right at Dock+24 out 14
   width 24 from start to 50
   pad at 80
   cliff from 40 to end out 16 floor 24
@@ -153,11 +163,14 @@ straight ?
   checkpoint at 60
 section Drop                        # the last bowl, dropping all the way
 right ? r100 bowl 108
+  brand Varrow board left at Drop-142 out 6
   height 74 at start curve 70
   height 60 at end curve 90
   checkpoint at 40%
 section Home
 straight ?
+  brand Drumlok arch at Home.end-108
+  brand Drumlok board left at Home.end-68 out 6
   width 36 from 100 to 160
   width 26 from 230 to 300
   machine excavator left at 215 out 16
@@ -173,6 +186,7 @@ straight ?
   height 60 at 215 curve 90
   machine furnace from 95 to 215
   wall 1.1 from 95 to 215
+  brand Drumlok wall left at 130
   height 60 at end-20 curve 60
 left 44 r130
   height 67 at end curve 110

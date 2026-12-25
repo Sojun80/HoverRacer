@@ -6,7 +6,13 @@ checkpoints 4
 banking raised        # the outside edge is lifted, as on the first tracks
 
 straight 125
+  brand Varrow wall right at 24
+  brand Drumlok wall left at 74
 left 180 r75 bank 18 ease 40
 straight 250
+  brand Ilumeen arch at 125
+  brand Drumlok wall right at 45
+  brand Varrow wall left at 150
 left 180 r75 bank 18 ease 40
 straight 125
+  brand Ilumeen wall right at 40

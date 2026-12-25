@@ -34,6 +34,7 @@ bend (`ease 25` m in and out), `brake` marks a braking corner. `tunnel` puts a r
 | `checkpoint at 50%` | leave all of them out to have them spread evenly |
 | `tunnel from 10 to Hook.end` | a roof over any stretch (`high 9`) |
 | `scenery pines left out 12 every 14` | `pines`, `rocks`, `poles`, `arch`. Both sides unless you say one |
+| `brand Drumlok board left at 40 out 6` | a sign of an engine maker, `Varrow`, `Ilumeen` or `Drumlok`. `board` on posts, `arch` over the road, `wall` for a row of low boards on the wall, `flags`. It takes the style of the map. Boards and arches are solid: keep them off the inside of a turn, off the other route and clear of turn arrows |
 | `giant left at 50%-24 out 13 radius 3.4` | only with `look forest`: a lone redwood in a corner cut, `out` metres past the road's edge |
 | `mark log from 40 to 94` | only with `look forest`: where a large thing built in C# stands. `log`, `pond`, `mill`, `creek` (from, to), `ford1`, `ford2` (at) |
 

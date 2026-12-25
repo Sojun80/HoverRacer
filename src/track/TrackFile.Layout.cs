@@ -249,7 +249,7 @@ namespace HoverRacer
             var checkpoints = new List<int> { 0 };
             foreach ((Entry e, int step) in road.Extras)
             {
-                float right = e.Word is "scenery" or "giant" or "yard" or "cliff" or "cut" or "machine" ? 0.0f : Option(e, "right", 0.0f) - Option(e, "left", 0.0f);
+                float right = e.Word is "scenery" or "giant" or "yard" or "cliff" or "cut" or "machine" or "brand" ? 0.0f : Option(e, "right", 0.0f) - Option(e, "left", 0.0f);
                 (float from, float to) = Range(e, step);
                 if (e.Has("at") || (!e.Has("from") && !e.Has("here") && e.Word is "width" or "height" or "pad" or "checkpoint")) from = to = At(e, step);
                 path.Details.Add((Sample(from), Sample(to + (e.Word == "width" ? Option(e, "over", e.Has("from") ? 0.0f : WidthEase) : 0.0f)), e.Line, e.Word, e.Text));
@@ -276,6 +276,12 @@ namespace HoverRacer
                         break;
                     case "yard" or "cliff" or "cut" or "bridge" or "machine":
                         Yard(e, road, path, Sample(from), Sample(to));
+                        break;
+                    case "brand":
+                        BrandMark maker = BrandMark.Find(e.Rest.Count > 0 ? e.Rest[0] : "");
+                        string sign = e.Rest.Count > 1 ? e.Rest[1].ToLowerInvariant() : "board";
+                        if (maker == null || !BrandSigns.Kinds.Contains(sign)) { Error(e.Line, $"say who and what, such as: brand Drumlok board left at 40 out 8. There is: {string.Join(", ", BrandMark.All.Select(b => b.Name))}, and: {string.Join(", ", BrandSigns.Kinds)}."); break; }
+                        path.Brands.Add(new BrandPlace { Brand = maker, Kind = sign, At = Sample(At(e, step)), Side = e.Has("left") ? -1 : 1, Out = Option(e, "out", sign == "wall" ? 0.0f : 7.0f, 0.0f, 60.0f) });
                         break;
                     case "scenery":
                         string what = e.Rest.Count > 0 ? e.Rest[0].ToLowerInvariant() : "";

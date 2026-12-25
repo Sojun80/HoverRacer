@@ -419,6 +419,16 @@ change lasts until you close the game; to keep a number, put it in
 hover can't hold its height in the oval's banked turns or on the figure
 8's jump landing, so the keys stop there.
 
+## Engine makers along the tracks
+
+Varrow, Ilumeen and Drumlok, who make the engines, have signs on every track: boards, arches over the road, rows of low
+boards on the walls, and flags. They're neon on Midnight Skyway and small painted wood on Redbark Hollow. Rustfall Waste City
+is Drumlok's home: its name is on the big machines there. A car's maker shows its logo in the car menu.
+
+The logos are drawn in code, in `src/brand/BrandMark.cs`. On tracks made from a text file a sign is a `brand` line; for the
+others the list is in `src/brand/BrandPlaces.cs`. The posts of boards and arches are solid. `tools/test/Brands.cs.txt`
+checks that no sign stands in something, on a road, or out of a driver's sight, and finds free places for new ones.
+
 ## Tracks
 
 - **Test space (`):** pillars and two red turn poles for practising.

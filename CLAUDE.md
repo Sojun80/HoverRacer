@@ -42,6 +42,7 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
 - `src/track/TrackDefinitions*.cs`: track layouts as straights and arcs. `TrackPath.cs` builds the path,
   `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow), `scrap/` (Rustfall Waste City).
   `TurnSigns.cs`: arrows that show how hard a turn is, for any track file with `signs`.
+- `src/brand/`: the engine makers' logos and their signs along the tracks. After moving one, run the `BRANDS` test scene.
 - `src/race/`: laps, grid, places, countdown. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).
 - `src/ui/`: menus and HUD. `src/ghost/`: best laps and ghosts. `src/audio/`: sound. `src/detail/`: the DETAIL steps.
 - `src/viewer/`: the map viewer. Sojun picks an area there and pastes its text into the chat, ending in "Suggestion:". The text names

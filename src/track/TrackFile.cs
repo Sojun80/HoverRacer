@@ -118,6 +118,7 @@ namespace HoverRacer
             ["scenery"] = "from to left* right* out every here*",
             ["yard"] = "from to left* right* here* wide", ["cliff"] = "from to left* right* here* floor out",
             ["cut"] = "from to left* right* width hump", ["bridge"] = "from to here*", ["machine"] = "at from to left* right* here* out",
+            ["brand"] = "at left* right* out",
         };
 
         /// <summary>Reads a whole track. `name` is what to call the file in messages.</summary>
@@ -173,7 +174,7 @@ namespace HoverRacer
                 else e.Rest.Add(words[k]);
             }
 
-            int most = e.Word is "track" ? 99 : (e.Word is "wall" ? 2 : (e.Word is "giant" or "pad" or "checkpoint" or "water" or "sand" or "ice" or "yard" or "cliff" or "cut" or "bridge" or "signs" ? 0 : 1));
+            int most = e.Word is "track" ? 99 : (e.Word is "wall" or "brand" ? 2 : (e.Word is "giant" or "pad" or "checkpoint" or "water" or "sand" or "ice" or "yard" or "cliff" or "cut" or "bridge" or "signs" ? 0 : 1));
             if (e.Rest.Count > most)
             {
                 Error(number, $"\"{e.Rest[most]}\" doesn't belong here. After \"{e.Word}\" you can use: {(takes == "" ? "one value" : takes.Replace("*", "").Replace(" ", ", "))}.");

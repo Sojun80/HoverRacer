@@ -8,6 +8,7 @@ height 40 curve 60
 
 section Mill                        # the sawmill straight
 straight 150
+  brand Ilumeen board left at 118 out 5
   mark mill from Home+60 to end-30  # the yard: ForestProps.Sawmill
   width 24 from start to end
 section Sweep                       # into the trees
@@ -18,6 +19,7 @@ right 60 r150 bank 6 ease 35
   giant right at 50%+30 out 16 radius 3.0
   checkpoint at end
 straight 120
+  brand Varrow board right at Sweep.end-30 out 4
   width 18 from start to end
 section Weave1                      # four linked slides, all uphill
 left 75 r70 bank 8 ease 17
@@ -53,6 +55,7 @@ right 95 r120 bank 6 ease 30
   checkpoint at end
 section View
 straight 120
+  brand Drumlok board right at end out 4
   width 30 from start to end
   checkpoint at end-20
 section Fork                        # the High Walk leaves here
@@ -88,6 +91,7 @@ right 120 r60 bank 8 ease 22
   giant right at 50% out 16 radius 3.4
 section Rise
 straight ?
+  brand Varrow board right at 150 out 4
   width 29 from start to end-35
   height 49 at end-84 curve 80
 section Join                        # the High Walk comes back
@@ -101,6 +105,7 @@ left 140 r36 bank 9 ease 26 brake
   giant left at 50% out 13 radius 3.0
   checkpoint at end
 straight 120
+  brand Ilumeen board left at 56 out 4
   width 17 from start to 50
   width 24 from end-40 to end
 section Hairpin2
@@ -111,6 +116,7 @@ right 165 r38 bank 9 ease 26 brake
   checkpoint at end
 section RunUp
 straight 170
+  brand Drumlok board right at 66 out 4
   width 18 from start to 60
 section Gully                       # the jump: the forest cuts a gully under it
 jump 36 bare flight 170 speed 130 runup Hairpin2.end+6
@@ -121,6 +127,7 @@ jump 36 bare flight 170 speed 130 runup Hairpin2.end+6
   height 94 at end curve 0
 section Down                        # the long drop back to the mill
 straight 194
+  brand Ilumeen board right at 100 out 4
   width 28 from Gully.end-2 to Gully.end+60
   width 21 from Gully.end+60 to end
   checkpoint at Gully.end+60
@@ -132,11 +139,13 @@ straight ?
   width 27 from end-50 to end
 section Pond                        # one long slide round the mill pond
 right 125 r48 bank 10 ease 32
+  brand Drumlok board left at Pond-56 out 4
   mark pond here                    # the water, jetty and reeds: ForestScenery
   height 40 at start curve 60
   checkpoint at end
 section Home
 straight 236
+  brand Varrow board right at 118 out 4
   width 26 from start to end+10
   height 40 at end-40 curve 60
 

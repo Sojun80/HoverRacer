@@ -153,6 +153,7 @@ namespace HoverRacer
             AddPatches(root, path, surfaces);
             BoostPads.Build(root, path);
             TrackProps.Build(root, path);
+            BrandSigns.Build(root, path);
             root.AddChild(surfaces);
             return root;
         }

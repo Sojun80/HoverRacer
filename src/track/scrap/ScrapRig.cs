@@ -22,6 +22,15 @@ namespace HoverRacer
 
         public void Lamp(Vector3 middle, Vector3 size, Color color) { SnowScenery.AddBox(Glow, At * CoastKit.Box(middle, size), color); }
 
+        /// <summary>The maker's name on a dark plate, on a flat side that faces `face`. The letters shine a little, to be read at dusk.</summary>
+        public void Name(Vector3 middle, Vector3 face, float wide, float high)
+        {
+            Vector3 right = Vector3.Up.Cross(face);
+            BrandMark maker = BrandMark.Drumlok;
+            SnowScenery.AddBox(Steel, At * new Transform3D(new Basis(right * wide, Vector3.Up * high, face * 0.12f), middle), maker.Ground);
+            maker.Paint(Glow, At * (middle + face * 0.12f), At.Basis * right, At.Basis * Vector3.Up, Mathf.Min(high * 0.72f, wide * 0.9f / maker.Wide), false, maker.Ink * 0.85f);
+        }
+
         public void Beam(Vector3 a, Vector3 b, float thick, Color color) { ScrapScenery.Beam(Steel, At * a, At * b, thick, color); }
 
         /// <summary>A lattice of four long beams with cross pieces between them, as in a crane's boom.</summary>
