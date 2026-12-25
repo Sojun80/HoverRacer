@@ -138,14 +138,14 @@ namespace HoverRacer
         }
 
         /// <summary>This car as the other PCs should be told about it.</summary>
-        public CarState State(byte car, LapTimer laps, bool untouchable)
+        public CarState State(byte car, LapTimer laps, bool ghost)
         {
             byte flags = 0;
             if (IsDrifting) flags |= CarState.FlagDrift;
             if (IsDriftBoosting) flags |= _boostFiredLevel == 2 ? CarState.FlagBoost2 : CarState.FlagBoost1;
             if (Energy.Boosting) flags |= CarState.FlagEnergy;
             if (IsPadBoosting) flags |= CarState.FlagPad;
-            if (untouchable) flags |= CarState.FlagUntouchable;
+            if (ghost) flags |= CarState.FlagGhost;
             if (laps.OnAlternateRoute) flags |= CarState.FlagBranch;
             return new CarState
             {

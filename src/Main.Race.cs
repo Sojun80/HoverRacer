@@ -75,8 +75,9 @@ namespace HoverRacer
             _race.PlayerPutBack += why =>
             {
                 _audio.PutBack(why.StartsWith("Splash"));
-                _hud.ShowNotice(why);
+                _hud.ShowNotice(why + "\nGhost until you're up to speed");
             };
+            _race.PlayerSolid += () => _hud.ShowNotice("Solid again");
             _race.Knocked += (a, b, speed, at) =>
             {
                 if (a == _race.Player || b == _race.Player) _audio.Knock(speed);
@@ -147,6 +148,7 @@ namespace HoverRacer
             _race.QueueFree();
             _race = null;
             CarPaint.Apply(_craft, 0);
+            _craft.SeeThrough(false, default);
             _craft.Visible = true;
             _craft.Controls = new PlayerControls();
             _craft.SetStartTransform(_track.SpawnTransform(-6));

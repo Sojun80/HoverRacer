@@ -86,7 +86,9 @@ The host's craft.cfg handling numbers count for everyone in the race.
 Ports: UDP 24800 for the race, 24801 for finding it.
 
 In a race: your place is bottom right with everyone's order above it. R or
-Back puts you back on the road if you're stuck. Cars bump, but can't spin
+Back puts you back on the road if you're stuck. You come back stopped, as a
+see-through ghost that nobody can hit until you're up to speed (computer
+racers too). Cars bump, but can't spin
 or flip each other. Esc or Start opens a menu; in a network race everyone
 else keeps going. Next race, the winner starts at the back. Races don't
 change your time trial records or ghosts.

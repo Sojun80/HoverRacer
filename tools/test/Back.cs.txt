@@ -1,0 +1,44 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// What being put back on the road costs. One car drives a clean lap, then laps with a put-back every gap= metres, and
+// each stretch is compared with the clean lap: godot --headless --path . res://BACK.tscn --fixed-fps 120 --
+//   mode=4 alt=0|1 (route) kind=r (asks on the road) | off (thrown off the road first, asks a second later) laps=4 gap=900 after=700 car=car_1
+// GAINED lines are put-backs that were quicker than driving on, or came back further round than the car had got by itself.
+public partial class Back : Node
+{
+    readonly Dictionary<string,string> A=new(); string S(string k,string d)=>A.TryGetValue(k,out var v)?v:d; float F(string k,float d)=>A.TryGetValue(k,out var v)?float.Parse(v,System.Globalization.CultureInfo.InvariantCulture):d;
+    Main _m; Race _r; Racer _c; ComputerDriver _d; double[] _base; float[] _speed; int _lapWas=1; double _t0; int _from=-1; double _at; float _far,_farAt; int _stage; double _asked; bool _done,_wasGhost; float _next=300; int _side=1; string _where="";
+    readonly List<double> _cost=new(),_ghost=new(),_solidAt=new(); int _gained,_n; readonly List<string> _log=new(); double _shoved;
+    static void Set(object o,string n,object v)=>o.GetType().GetField(n,BindingFlags.NonPublic|BindingFlags.Instance).SetValue(o,v);
+    static object Get(object o,string n)=>o.GetType().GetField(n,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(o);
+    public override void _Ready(){
+        foreach(var a in OS.GetCmdlineUserArgs()){var k=a.Split('=');A[k[0]]=k.Length>1?k[1]:"1";}
+        AiField.Seed=1;_m=new Main{Name="Main"};AddChild(_m);((MainMenu)typeof(Main).GetField("_menu",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
+        _r=_m.StartRace(new RaceSetup((int)F("mode",4),50,new List<Entrant>{new("Pike",Driver.Computer,1,S("car","car_1"))}){Level=AiLevel.Hard,CatchUp=false});
+        _c=_r.Racers[0];_d=(ComputerDriver)_c.Craft.Controls;
+        Set(_d,"<Skill>k__BackingField",AiSkill.For(AiLevel.Hard) with{Slips=0,Boost=0,Reaction=0});Set(_d,"_nextSlip",1e9);Set(_d,"_form",1f);
+        if(F("alt",0)>0)Set(_d,"_main",Get(_d,"_alternate"));Set(_d,"_alternate",null);Set(_d,"_line",Get(_d,"_main"));
+        _base=new double[_d.Line.Count];Array.Fill(_base,-1);_speed=new float[_base.Length];ProcessPhysicsPriority=10; }
+    int _round=1,_last,_tr; float Along(){int n=_d.Line.Count,i=_d.Sample;if(_last>n*3/4&&i<n/4)_round++;else if(_last<n/4&&i>n*3/4)_round--;_last=i;return (_round-1)*(float)n+i;} // samples of the line driven
+    double Clean(int from,int to){int n=_d.Line.Count;double lap=_base[n-1]-_base[0]+0.02;double At(int i){int q=i/n;int k=i%n;return q*lap+_base[k]-_base[0];}return At(to)-At(from);}
+    public override void _PhysicsProcess(double dt){ if(_done||!_r.Started)return;
+        int n=_d.Line.Count,i=_d.Sample,lap=_c.Laps.Lap;double t=_r.Clock;Along();
+        if(lap!=_lapWas){_lapWas=lap;}
+        if(_round==2&&_base[i]<0){_base[i]=t;_speed[i]=_c.Craft.SpeedKmh;} // a flying lap
+        if(_round==3&&_stage==0&&_base[n-1]>=0){for(int k=n-2;k>=0;k--)if(_base[k]<0)_base[k]=_base[k+1];GD.Print($"clean lap {_base[n-1]-_base[0]:0.00}");_stage=1;_next=F("first",0)>0?(_round-1)*n+F("first",0):Along()+100;if(F("v",0)>0)GD.Print("clean speeds every 50 m from there: "+string.Join(" ",Enumerable.Range(0,n/25).Select(q=>$"{q*25}:{_speed[q*25]:0}")));}
+        if(_stage==0){if(t>400){GD.Print("no clean lap");End();}return;}
+        if(F("trace",0)>0&&_stage>0&&i%10==0&&i!=_tr&&i>F("trace",0)-10&&i<F("trace",0)+380){_tr=i;GD.Print($"trace at {i}: line {_d.Line.Speed[i]*3.6f:0} clean {_speed[i]:0} now {_c.Craft.SpeedKmh:0} across {(_c.Craft.GlobalPosition-_d.Line.Centre[i]).Dot(_d.Line.Right[i]):0.0} momentum {_c.Craft.MomentumBonus*3.6f:0} lost so far {(_from>=0?t-_shoved-Clean(_from,(int)Along()):0):0.00} t {_c.Craft.Controls.Throttle:0.0} b {_c.Craft.Controls.Brake:0.0} drift {_c.Craft.IsDrifting}");}
+        if(_c.Ghost!=_wasGhost){if(_wasGhost){_ghost.Add(t-_at);_solidAt.Add(_c.Craft.SpeedKmh);}_wasGhost=_c.Ghost;}
+        if(_stage==1&&Along()>=_next&&_c.Craft.GroundedRays>0){_from=(int)Along();_shoved=t;_where=(_c.Laps.OnAlternateRoute?"a"+_c.Laps.BranchIndex:"m"+_c.Laps.Index)+$" at {_c.Craft.SpeedKmh:0} km/h";_far=_c.Laps.Distance;
+            if(S("kind","r")=="off"){_side=-_side;_c.Craft.Shove(_c.Craft.GlobalBasis.X*_side*F("push",35)+Vector3.Up*F("up",6));_stage=2;}else{_c.Laps.AskPutBack();_stage=3;}_asked=t;return;}
+        if(_stage==2){_far=Mathf.Max(_far,_c.Laps.Distance);if(_c.Ghost)Landed(t);else if(t-_shoved>F("wait",1)){_c.Laps.AskPutBack();}return;}
+        if(_stage==3){if(_c.Ghost)Landed(t);return;}
+        if(_stage==4&&t-_at>.05&&Along()>=_from+F("after",700)/2){int to=(int)Along();double cost=t-_shoved-Clean(_from,to);_cost.Add(cost);_n++;bool gain=cost<=0||_farAt>1;if(gain)_gained++;
+            _log.Add($"{(gain?"GAINED":"cost  ")} {cost:0.00}s {_where}, came back {-_farAt:0} m behind the furthest it got ({_c.Laps.LastEvent}, {_c.Laps.OffReason})");_stage=1;_next=_from+F("gap",900)/2; }
+        else if(_stage==4&&t-_at>60){_log.Add($"STUCK {_where}");_stage=1;_next=Along()+200;_gained++;}
+        if(lap>2+F("laps",4))End(); }
+    void Landed(double t){ _at=t;_stage=5;CallDeferred(nameof(After)); }
+    async void After(){ for(int k=0;k<3;k++)await ToSignal(GetTree(),"physics_frame");_farAt=_c.Laps.Distance-_far;_stage=4; }
+    void End(){ _done=true;if(_n>0){_cost.Sort();foreach(var l in _log.OrderBy(q=>q.StartsWith("GAINED")||q.StartsWith("STUCK")?0:1).Take((int)F("log",6)))GD.Print("  "+l);
+        GD.Print($"RESULT {_r.Track.Name} {(F("alt",0)>0?"alternate":"main")} kind={S("kind","r")} {_c.Craft.Profile.Name}: {_n} put-backs, cost {_cost[0]:0.0} to {_cost[^1]:0.0} s, middle {_cost[_n/2]:0.0}; ghost {_ghost.Min():0.0} to {_ghost.Max():0.0} s, solid at {_solidAt.Min():0} to {_solidAt.Max():0} km/h; gained {_gained}");}
+        GameAudio.QuitGame(GetTree()); }
+}

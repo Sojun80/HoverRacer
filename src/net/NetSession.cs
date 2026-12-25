@@ -481,7 +481,7 @@ namespace HoverRacer
             byte[] packet = NetPacket.Make(NetMessage.Cars, w =>
             {
                 w.Write(_raceNumber); w.Write(time); w.Write((byte)mine.Count);
-                foreach (Racer r in mine) r.Craft.State((byte)r.Index, r.Laps, r.Untouchable > 0.0).Write(w);
+                foreach (Racer r in mine) r.Craft.State((byte)r.Index, r.Laps, r.Ghost).Write(w);
             });
             SendAll(packet, false);
         }

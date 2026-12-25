@@ -1,5 +1,6 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
 // Races on one PC: godot --headless --path . res://RC.tscn --fixed-fps 120 -- mode=1 cars=8 laps=4 player=1 secs=300 rematch=0 trial=0 swerve=0 mix=1 (mix: Swift, Kingfisher and Condor in turn)
+// back=4 puts a car with others close behind it back on the road every 4 s, and prints how each comeback went.
 // Prints the places, any put-backs, how hard cars were knocked and whether two ever stayed stuck together.
 public partial class RC : Node
 {
@@ -18,7 +19,20 @@ public partial class RC : Node
         Hook();
     }
     readonly Dictionary<Racer, double> _slowFor = new(); double _worst; string _worstAt = "";
-    void Hook() { _r.Knocked += (a, b, v, at) => { _knocks++; _hardest = Mathf.Max(_hardest, v); }; _r.CarFinished += c => GD.Print($"FINISH {c.Name} place {c.Place} {Main.FormatTime(c.FinishTime)} best {Main.FormatTime(c.BestLap)}"); }
+    void Hook() { _r.Knocked += (a, b, v, at) => { _knocks++; if (a.Ghost || b.Ghost) _ghostKnocks++; if (_solidAt.TryGetValue(a, out var sa) && _r.Clock - sa < 1.5 || _solidAt.TryGetValue(b, out var sb) && _r.Clock - sb < 1.5) { _soonKnocks++; GD.Print($"  knock {v:0.0} m/s at {_r.Clock:0.0}, soon after a comeback"); } _hardest = Mathf.Max(_hardest, v); }; _r.CarFinished += c => GD.Print($"FINISH {c.Name} place {c.Place} {Main.FormatTime(c.FinishTime)} best {Main.FormatTime(c.BestLap)}"); }
+    // Put-backs in traffic. A knock while a ghost must never happen, and one just after turning solid shouldn't.
+    double _nextBack = 6, _ghostSum; int _ghosts, _ghostKnocks, _soonKnocks; readonly Dictionary<Racer, (double at, float gap, int place, float before)> _out = new(); readonly Dictionary<Racer, double> _solidAt = new();
+    void Backs(double d)
+    {
+        foreach (var (c, o) in _out.ToList()) if (!c.Ghost && _r.Clock > o.at + 0.1)
+        {
+            float near = _r.Racers.Where(q => q != c && q.Solid).Select(q => q.Craft.GlobalPosition.DistanceTo(c.Craft.GlobalPosition)).DefaultIfEmpty(999).Min();
+            GD.Print($"  comeback {c.Name} ghost {_r.Clock - o.at:0.0} s, solid at {c.Craft.SpeedKmh:0} km/h with the nearest car {near:0.0} m off, place {o.place} to {c.Place}"); _ghosts++; _ghostSum += _r.Clock - o.at; _solidAt[c] = _r.Clock; _out.Remove(c);
+        }
+        if (_r.Clock < _nextBack) return;
+        var pick = _r.Racers.Where(c => !c.Ghost && !c.Finished && c.Craft.GroundedRays > 0 && _r.Racers.Count(q => q != c && c.Distance - q.Distance is > 5 and < 90) > 1).OrderBy(c => _solidAt.GetValueOrDefault(c)).FirstOrDefault();
+        if (pick == null) return; _nextBack = _r.Clock + F("back", 4); _out[pick] = (_r.Clock, 0, pick.Place, pick.Distance); pick.Laps.AskPutBack();
+    }
     public override void _PhysicsProcess(double d)
     {
         if (_done) return; _t += d;
@@ -35,12 +49,14 @@ public partial class RC : Node
             var a = _r.Racers[i]; var b = _r.Racers[j]; string k = a.Name + b.Name; if (!a.Solid || !b.Solid) { _touch[k] = 0; continue; }
             bool on = a.Craft.GlobalPosition.DistanceTo(b.Craft.GlobalPosition) < 2.6f; _touch[k] = on ? _touch.GetValueOrDefault(k) + d : 0; if (_touch[k] > _longest) { _longest = _touch[k]; _longestWho = $"{k} at {_r.Clock:0.0}s"; }
         }
+        if (F("back", 0) > 0) Backs(d);
         string order = string.Join(" ", _r.Standings.Select(c => c.Name)); if (order != _order) { _changes++; _order = order; }
         if (_r.Started && Mathf.Abs(_r.Clock % 15) < 0.005) GD.Print($"{_r.Clock:0}s: " + string.Join("  ", _r.Standings.Select(c => $"{c.Place}.{c.Name} L{c.Lap} {c.Distance:0}m +{_r.Behind(c):0.0}")));
         if (_r.Standings.All(c => c.Finished) || _t > F("secs", 300))
         {
             if (_overAt < 0) { _overAt = _t; return; } if (_t < _overAt + 1) return;
             GD.Print($"RESULT order {_order} | place changes {_changes} knocks {_knocks} hardest {_hardest:0.0} m/s, longest overlap {_longest:0.00}s {_longestWho}, put back {_backs}, highest over road {_highest:0.0} m, over {_r.Over}, longest standstill {_worst:0.0}s {_worstAt}");
+            if (F("back", 0) > 0) GD.Print($"RESULT comebacks {_ghosts}, {_ghostSum / Math.Max(1, _ghosts):0.0} s as a ghost on average, knocks as a ghost {_ghostKnocks}, within 1.5 s after {_soonKnocks}");
             if (_again++ < F("rematch", 0)) { _m.Rematch(); _overAt = -1; _t = 0; _was.Clear(); _knocks = _backs = 0; return; }
             if (F("trial", 0) > 0) { _m.StartMode(_r.Setup.Mode); GD.Print($"back in time trial: race {_m.CurrentRace == null}, summary '{_m.PauseSummary}', player in {_m.PlayersCar.Name}, accel {_m.GetNode<HoverCraft>("HoverCraft").Tuning.Acceleration:0}"); }
             _done = true; GameAudio.QuitGame(GetTree());

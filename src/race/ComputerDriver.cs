@@ -273,7 +273,7 @@ namespace HoverRacer
             float reach = Mathf.Clamp(speed * 2.2f, 25.0f, 130.0f);
             foreach (AiField.Seen other in _field.Cars)
             {
-                if (other.Racer == _me || other.Racer.Left || other.Position.DistanceSquaredTo(pos) > reach * reach) continue;
+                if (other.Racer == _me || other.Racer.Left || other.Racer.Ghost || other.Position.DistanceSquaredTo(pos) > reach * reach) continue;
                 float along = (other.Position - pos).Dot(line.Along[i]);
                 if (along < -22.0f) continue;
                 int j = line.Near(other.Position, i + (int)(along * 0.5f), 12, 12);
@@ -364,7 +364,7 @@ namespace HoverRacer
             bool wary = line.Alternate;
             foreach (AiField.Seen other in _field.Cars)
             {
-                if (wary || line.Alternate || !other.Racer.Laps.OnAlternateRoute) continue;
+                if (wary || line.Alternate || other.Racer.Ghost || !other.Racer.Laps.OnAlternateRoute) continue;
                 wary = other.Racer.Laps.Index - line.JoinAt > -60;
             }
 
