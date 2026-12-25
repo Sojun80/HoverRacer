@@ -31,10 +31,10 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
 ## Where things are
 
 - `tuning/craft.cfg`: every handling number, with a comment above each. The game reloads it when it's saved.
-  The Kingfisher's numbers are first; `[light.*]` (Swift), `[kestrel.*]`, `[osprey.*]` and `[heavy.*]` (Condor) change only what differs.
+  The Kingfisher's numbers are first; `[light.*]` (Swift), `[kestrel.*]`, `[osprey.*]`, `[heavy.*]` (Condor), `[lyrebird.*]` and `[magpie*.*]` change only what differs.
   Read by `src/vehicle/*Tuning.cs`. Feel is tuned here, not with constants in code. `tools/tuning-page/`
   makes `tuning.html`, a page for editing it; new settings show up there by themselves.
-- `src/vehicle/HoverCraft.cs` (and its partial files): the car's physics. `CarProfile.cs`, `CarHulls.cs`, `RaptorHulls.cs`: the cars.
+- `src/vehicle/HoverCraft.cs` (and its partial files): the car's physics. `CarProfile.cs`, `CarHulls.cs`, `RaptorHulls.cs`, `FlightHulls*.cs`: the cars.
 - `src/input/CarControls.cs`: who drives a car. Car code reads `craft.Controls`, never `Input`.
 - `src/track/TrackDefinitions*.cs`: track layouts as straights and arcs. `TrackPath.cs` builds the path,
   `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow).

@@ -1,7 +1,7 @@
 # Hover Racer
 
 A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Six tracks (Oval, Figure 8,
-Riviera Keys, Midnight Skyway, Icefall Pass and Redbark Hollow), five cars, time trials with ghosts, races against AI
+Riviera Keys, Midnight Skyway, Icefall Pass and Redbark Hollow), eleven cars, time trials with ghosts, races against AI
 drivers, and network races for up to eight PCs.
 
 Working on it with Claude Code? It reads [CLAUDE.md](CLAUDE.md) by itself. How the work is shared is in
@@ -106,11 +106,19 @@ keyboard or controller. It's remembered. Each car has its own best times and gho
 - **Condor:** heavy, with big engines. Slow to get going and it turns wide, then it has the highest
   top speed and the biggest slide boosts. It carries on better over sand and rough ground, keeps
   most of its extra speed after a wall, and knocks lighter cars aside.
+- **Magpie O:** a turbine raised over a flat deck. Quick off the line, with a short, strong energy boost: save it for an exit.
+- **Magpie U:** a wide, flat engine slung underneath. It brakes late and swaps slides fast, but earns little from a long one.
+- **Magpie X2:** two big turbines. Heavy: slow to turn, good over sand and rough ground, and it keeps most of its extra
+  speed after a wall.
+- **Lyrebird:** two rings round a slim body. It holds a clean line at speed and its energy boost lasts longest, but
+  its slide boosts are small.
+- **Magpie:** the sidecar, one engine beside a small cabin. Light and lively to steer, and a wall hit costs most of its extra speed.
+- **Magpie Offset:** the sidecar with a small booster on the other side. Smooth slides, and the second boost comes early.
 
-`tuning/craft.cfg` holds the Kingfisher's handling. The other four start from the same numbers and
+`tuning/craft.cfg` holds the Kingfisher's handling. The other ten start from the same numbers and
 change what's in their own sections at the end, such as `[light.drive]` and `[osprey.boost]`.
 
-To add a car: a line in `src/vehicle/CarProfile.cs`, a body in `src/vehicle/CarHulls.cs` (built from
+To add a car: a line in `src/vehicle/CarProfile.cs`, a body in `src/vehicle/CarHulls.cs`, `RaptorHulls.cs` or `FlightHulls*.cs` (built from
 the pieces in `HullKit.cs`), an engine in `src/audio/EngineVoice.cs`, and its sections in craft.cfg.
 Every car on the track has its own `HoverCraft.Profile`; `CarProfile.Current` is only what's picked
 in the menu. In a race, `Entrant.Car` says which car each racer drives.
@@ -520,6 +528,7 @@ and are saved between runs.
 - **Engine:** pitch follows speed and jumps a little with the throttle. It keeps
   climbing past 270 km/h as momentum builds. On the start line the throttle revs it.
   Each car has its own: the Swift and the Kestrel a light electric one (Glide), the Osprey and the Condor a low one (Deep).
+  The Magpie and the Lyrebird have Glide too, the Magpie X2 Deep, and the other Magpies one of the Kingfisher's.
   The Kingfisher has two versions, Less hiss and Even less hiss: press E or D-pad right
   while driving, or use the ENGINE row on the pause screen. Your choice is saved.
 - **Slides:** a puff as the slide kicks in, then tearing air that gets louder the
