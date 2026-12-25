@@ -16,6 +16,7 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
+| The energy boost works weakly off the road, to get a slow or stuck car going | `cc/offroad-boost` | Sojun to try it and merge |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10. Solid redwoods, the loading screen and Exit Game (pull request 6), and the Icefall Pass ski resort (pull request 7) in build 11.
 

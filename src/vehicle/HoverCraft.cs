@@ -161,6 +161,9 @@ namespace HoverRacer
         public float WaterShare { get; private set; }
         public float SandShare { get; private set; }
 
+        /// <summary>At least half the pads are off the road: the energy boost only gives its weak off-road push.</summary>
+        public bool IsOffRoad => OffRoadShare >= 0.5f;
+
         /// <summary>The surface under the craft, for the HUD: "", "OFF ROAD", "WATER" or "SAND".</summary>
         public string SurfaceName => OffRoadShare > 0.5f ? "OFF ROAD" : (WaterShare > 0.5f ? "WATER" : (SandShare > 0.5f ? "SAND" : (IceShare > 0.5f ? "ICE" : "")));
 
@@ -443,7 +446,7 @@ namespace HoverRacer
 
             _padTimer = Mathf.Max(0.0f, _padTimer - dt);
 
-            bool canBoost = !Held && OffRoadShare < 0.5f && Controls.Brake < 0.3f;
+            bool canBoost = !Held && (!IsOffRoad || t.Energy.OffRoadPush > 0.0f) && Controls.Brake < 0.3f;
             Energy.Step(t.Energy, Controls.Boost, canBoost, grounded > 0, SpeedKmh >= FillSpeedKmh, dt);
 
             if (grounded == 0)
@@ -509,10 +512,11 @@ namespace HoverRacer
             // or a pad's runs for a short time, the energy boost while its button is held;
             // they add up. The push fades out as the craft nears the cap.
             float boostDv = 0.0f;
+            bool energyPush = Energy.Boosting && !IsOffRoad; // off the road it works differently, below
             // Boost overspeed is added on top of momentum, so the two add up rather than multiply.
-            float boostPush = (IsDriftBoosting ? _boostPush : 0.0f) + (Energy.Boosting ? t.Energy.Push : 0.0f) + (IsPadBoosting ? t.Pads.Push : 0.0f);
-            float boostCap = topSpeed + (IsDriftBoosting ? BaseTopSpeed * t.BoostOverspeed : 0.0f) + (Energy.Boosting ? t.Energy.ExtraTopSpeed : 0.0f) + (IsPadBoosting ? t.Pads.ExtraTopSpeed : 0.0f);
-            if (boostPush > 0.0f && forwardSpeed > (Energy.Boosting ? -1.0f : 0.0f) && planarNow < boostCap)
+            float boostPush = (IsDriftBoosting ? _boostPush : 0.0f) + (energyPush ? t.Energy.Push : 0.0f) + (IsPadBoosting ? t.Pads.Push : 0.0f);
+            float boostCap = topSpeed + (IsDriftBoosting ? BaseTopSpeed * t.BoostOverspeed : 0.0f) + (energyPush ? t.Energy.ExtraTopSpeed : 0.0f) + (IsPadBoosting ? t.Pads.ExtraTopSpeed : 0.0f);
+            if (boostPush > 0.0f && forwardSpeed > (energyPush ? -1.0f : 0.0f) && planarNow < boostCap)
             {
                 float fade = Mathf.Clamp((boostCap - planarNow) / (boostCap * 0.05f), 0.0f, 1.0f);
                 // Off the road the boost has nothing to push against, so a drift boost
@@ -520,12 +524,22 @@ namespace HoverRacer
                 boostDv = boostPush * fade * (1.0f - OffRoadShare) * dt;
                 dv += boostDv;
             }
-            else if (!IsBoosting && planarNow > topSpeed && forwardSpeed > 0.0f)
+            else if (!IsDriftBoosting && !energyPush && !IsPadBoosting && planarNow > topSpeed && forwardSpeed > 0.0f)
             {
                 // Once the boost ends, speed above top speed fades away; on a slow
                 // surface, at that surface's slowdown rate instead.
                 float rate = surface.top < 0.999f ? Mathf.Max(surface.slowdown, 0.05f) : t.BoostOverspeedDrag;
                 dv -= (planarNow - topSpeed) * rate * dt;
+            }
+
+            // Off the road the energy boost is a weak push that helps a slow or stuck craft
+            // get going. Like the engine's, it fades to nothing at the surface's top speed, and
+            // the slow-down above still works, so it can't carry a cut across the grass.
+            if (Energy.Boosting && IsOffRoad && forwardSpeed > -1.0f && planarNow < topSpeed)
+            {
+                float offRoadDv = t.Energy.Push * t.Energy.OffRoadPush * (1.0f - planarNow / topSpeed) * dt;
+                boostDv += offRoadDv;
+                dv += offRoadDv;
             }
 
             if (brake > 0.0f)

@@ -3,7 +3,7 @@ using Godot; using HoverRacer; using System; using System.Reflection;
 public partial class Nrg : Node3D
 {
     Main _m; HoverCraft _c; double _t; int _step; double _mark; float _a, _b; int _bad;
-    public override void _Ready() { ProcessMode = ProcessModeEnum.Always; ProcessPhysicsPriority = -10; _m = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); GetTree().Paused = false; _m.SetMode(0); _c = _m.GetNode<HoverCraft>("HoverCraft"); }
+    public override void _Ready() { ProcessMode = ProcessModeEnum.Always; ProcessPhysicsPriority = -10; _m = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); GetTree().Paused = false; _m.SetCar(CarProfile.First); _m.SetMode(0); _c = _m.GetNode<HoverCraft>("HoverCraft"); }
     void Say(bool ok, string s) { if (!ok) _bad++; GD.Print($"{(ok ? "ok  " : "FAIL")} {s}"); }
     void Next() { _step++; _mark = _t; }
     static void Hold(string a, bool on) { if (on) Input.ActionPress(a); else Input.ActionRelease(a); }

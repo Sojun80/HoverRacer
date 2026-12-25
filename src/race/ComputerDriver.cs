@@ -150,7 +150,8 @@ namespace HoverRacer
 
             if (line.Run[i]) _drift = false; // no sliding up the wall of an ice run
             else Slide(craft, line, i, speed);
-            Boost = Skill.Boost > 0.0f && !coolDown && Throttle > 0.95f && !_drift && !settled && WantsBoost(line, i, speed);
+            Boost = Skill.Boost > 0.0f && !coolDown && Throttle > 0.95f && !_drift && !settled
+                && (craft.IsOffRoad ? speed < OffRoadBoostSpeed && Mathf.Abs(angle) < 0.6f : WantsBoost(line, i, speed));
             BackUp(craft, speed, angle, dt);
         }
 
@@ -420,6 +421,9 @@ namespace HoverRacer
         {
             return charge > needed * share && charge < needed;
         }
+
+        // Off the road boost only helps a slow car, so above this speed (m/s) it would be energy wasted.
+        private const float OffRoadBoostSpeed = 20.0f;
 
         /// <summary>Spend boost where it counts: straight road for the next second and a half, and nobody in the way.</summary>
         private bool WantsBoost(RacingLine line, int i, float speed)
