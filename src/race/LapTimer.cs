@@ -15,6 +15,7 @@ namespace HoverRacer
         // from where it started trying, or turning round, puts the car back. Catches a car rocking
         // in a pocket, which never sits still long enough to count as jammed.
         private const double HeldTime = 4.0;
+        private const double HeldTimeOffRoad = 3.0; // beside the road, where nothing is gained by waiting
         private const float HeldRadius = 6.0f;
         private const float HeldTurn = 2.6f; // radians, about 150 degrees: turning round, not wiggling in a pocket
 
@@ -40,6 +41,7 @@ namespace HoverRacer
         private double _held;             // time spent trying to drive without getting anywhere
         private Vector3 _heldFrom;        // where that started
         private Vector3 _heldNose;        // and which way the car faced
+        private readonly OffRoadHelp _help = new OffRoadHelp();
         private bool _onBranch;           // on the alternate route
         private int _branchIndex;
         private bool _lastCheckpointOnBranch;
@@ -83,6 +85,7 @@ namespace HoverRacer
             _started = false;
             _jammed = 0;
             _held = 0;
+            _help.Restart();
             _onBranch = false;
             _lastCheckpointOnBranch = false;
             _branchThisLap = false;
@@ -305,10 +308,12 @@ namespace HoverRacer
             // far from both routes counts as off.
             bool offGround = !Path.OffRoad && !craft.OnTrack && craft.GroundedRays > 0;
             float far = Path.OffRoad ? road.HalfWidth(at) + OffRoadLimit : Mathf.Max(road.HalfWidth(at) * 2.0f, 22.0f) * 1.6f;
-            bool off = offGround || dist > far || pos.Y < -10.0f || below || flipped || stuck;
+            // Or over the fence in front of the trees, which then keeps the car from driving back.
+            bool overFence = Path.OutOfPlay != null && (!_onBranch || dist > road.HalfWidth(at) + 6.0f) && Path.OutOfPlay(pos);
+            bool off = offGround || dist > far || pos.Y < -10.0f || below || flipped || stuck || overFence;
             if (off)
             {
-                OffReason = offGround ? "off the road" : (dist > far ? $"far ({dist:0} m)" : (below ? "below the road" : (flipped ? "flipped" : (stuck ? "stuck in the air" : "fell"))));
+                OffReason = overFence ? "over the fence" : offGround ? "off the road" : (dist > far ? $"far ({dist:0} m)" : (below ? "below the road" : (flipped ? "flipped" : (stuck ? "stuck in the air" : "fell"))));
             }
             _offTrack = off ? _offTrack + delta : 0.0;
             // Into the sea, on a track that has one: no point waiting. The road itself may run under it.
@@ -346,6 +351,16 @@ namespace HoverRacer
                 OffReason = "under the ground";
             }
 
+            // Off the road for a while, trying to drive and not getting anywhere: lost among the trees.
+            bool trying = _started && (craft.Controls.Throttle > 0.3f || craft.Controls.Brake > 0.3f);
+            int moved = Path.Wrap(_index - previous + Path.Count / 2) - Path.Count / 2;
+            bool lost = Path.OutOfPlay != null && _help.Lost(dist - road.HalfWidth(at), moved, trying ? delta : 0.0, delta);
+            if (lost)
+            {
+                _offTrack = OffTrackTime + 1.0;
+                OffReason = "lost";
+            }
+
             // Nose against a wall with the throttle held and not moving: help out too.
             bool jammed = _started && craft.LinearVelocity.Length() < 1.0f && craft.Controls.Throttle > 0.5f;
             _jammed = jammed ? _jammed + delta : 0.0;
@@ -354,7 +369,6 @@ namespace HoverRacer
             // car turning round, which counts as getting somewhere.
             Vector3 heldNose = -craft.GlobalTransform.Basis.Z;
             heldNose.Y = 0.0f;
-            bool trying = _started && (craft.Controls.Throttle > 0.3f || craft.Controls.Brake > 0.3f);
             if (!trying || _held <= 0.0 || pos.DistanceTo(_heldFrom) > HeldRadius || (heldNose.LengthSquared() > 0.01f && _heldNose.LengthSquared() > 0.01f && heldNose.AngleTo(_heldNose) > HeldTurn))
             {
                 _held = trying ? delta : 0.0;
@@ -370,7 +384,8 @@ namespace HoverRacer
                 _offTrack = OffTrackTime + 1.0;
             }
 
-            if (_offTrack > OffTrackTime || _jammed > JammedTime || _held > HeldTime || _putBackAsked)
+            bool held = _held > (Path.OutOfPlay != null && dist > road.HalfWidth(at) + 1.0f ? HeldTimeOffRoad : HeldTime) && !_help.ComingBack;
+            if (_offTrack > OffTrackTime || _jammed > JammedTime || held || _putBackAsked)
             {
                 _putBackAsked = false;
                 _jammed = 0;
@@ -378,7 +393,7 @@ namespace HoverRacer
                 _offTrack = 0;
                 _wrongTime = 0;
                 WrongWay = false;
-                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : "Back on the track"))));
+                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? "Lost in the trees: back on the track" : "Back on the track"))))));
                 if (Path.OffRoad && !missed)
                 {
                     // Back on the road a little before where you left it, facing the right way.

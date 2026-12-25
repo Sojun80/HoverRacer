@@ -187,6 +187,11 @@ to change:
 - **The camera stays out of the trees:** back up against one and it moves in closer over the car (`CameraTrunks.cs`).
 - **Falling off the High Walk** puts you back up on it. `walk.FallPutsBack = false` in `AddHighWalk`
   lets a car drive on from the forest floor instead.
+- **Off the road you're helped back** when you can't get back by yourself (`LapTimer.cs`, `OffRoadHelp.cs`): 1 second
+  after jumping the fence in front of the trees, 3 seconds of driving against something, or 5 seconds of driving about
+  without getting on round the lap or nearer the road. Cutting a corner or driving along beside the road never counts, nor does a parked car.
+- **Slanted fences** lead a car beside the road back onto it before the hollow log and where the High Walk comes down to
+  the creek road (`AddFunnels` in `ForestScenery.cs`). Without them a car there ran into a corner with no way on.
 
 ## Tuning while it runs
 

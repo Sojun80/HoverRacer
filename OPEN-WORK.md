@@ -8,6 +8,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | What | Branch | Waits for |
 | --- | --- | --- |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
+| Redbark Hollow out of bounds: getting lost cars back into play | `cloud/forest-bounds` | The merge for the next build |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.
@@ -36,11 +37,10 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
 5. **Split the crowded files,** one per pull request, with no change in behavior (robot lap times stay identical).
    `src/net/NetSession.cs` and `src/ui/MainMenu.cs` are free now. Do track files only when a track is being worked
    on anyway, and `HoverCraft.cs` after the cloud branches above are merged.
-6. **A car can drop through the ground at a lone giant** on Redbark Hollow. Clip the third one in `AddGiants` (the first
-   bend of the weave) on its left at 150 km/h: the car tips over and falls through beside the trunk. The
-   `cut` runs of `tools/test/Trunks.cs.txt` show it. It was already so in build 6.
-   Since build 8 a car that ends up under the land is put back at once (LapTimer), so it no longer drives about
-   under the forest, but the gap beside the trunk itself is not fixed. Not rechecked with the `cut` runs (they need a window).
+6. **Round solid shapes on the other maps.** On Redbark Hollow a hit on a trunk made with Godot's `CylinderShape3D` threw
+   cars through the ground, because the physics engine put the hit at the cylinder's far end. Its trunks are flat faces now
+   (`ForestProps.Pillar`). The spruces on Icefall Pass (`SnowProps.cs`) and the lighthouse on Riviera Keys (`CoastOffRoad.cs`)
+   still use cylinders. Not checked whether cars fall through there.
 7. **A rare crash inside .NET.** A run of the game now and then stops with "internal error in the .NET Runtime"
    (exit code 0xc000001d) in the Windows event log. Once it named `GodotObject.Finalize`. Seen in several test runs on
    December 24, one of them while the frame rate test switched DETAIL to HIGH; the next 10 runs of that test were clean.

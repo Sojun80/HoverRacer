@@ -174,6 +174,8 @@ drop back to the sawmill and one long slide round the mill pond.
   You can cut the corners over the forest floor, which slows you down.
   Mind the lone giant trees standing in the cuts: they are solid.
   The camera moves in closer rather than going inside one (build 7).
+  Jump the fence and you're put back on the road after a second. Stuck
+  against something for 3 seconds, or lost for 5, and you're put back too.
 On every track, holding the throttle against a wall for 2 seconds
 without moving puts you back at the last checkpoint.
 Leave the road for a second and you're put back at the last checkpoint

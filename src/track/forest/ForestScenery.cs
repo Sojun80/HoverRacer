@@ -13,7 +13,9 @@ namespace HoverRacer
         private const float BarrierSolid = 1.3f, BarrierHeight = 2.4f;
         private const int Stretch = 60;      // samples of road per mesh
         private const int ForkKeep = 20;     // samples of barrier kept where the routes part or meet
+        private const int MeetKeep = 7;      // the same on the creek road where they meet: a slanted fence leads in to it (AddFunnels)
         private const int LogLead = 14;      // samples of barrier leading into the log
+        private const int LogLeadRight = 6;  // fewer on the right, to keep the cut across the bend before it open
         private const float LogInner = 10.2f, LogOuter = 11.4f, LogUp = 4.6f, LogWall = 9.0f;
 
         internal static readonly Color Timber = new Color(0.46f, 0.31f, 0.20f), Dark = new Color(0.27f, 0.17f, 0.11f), Pale = new Color(0.66f, 0.50f, 0.34f);
@@ -37,6 +39,7 @@ namespace HoverRacer
             StandardMaterial3D paint = CoastKit.Paint(), lit = CoastKit.Glow();
             var fences = land.Edges();
             AddFences(forest, fences.Fences, land, paint);
+            path.OutOfPlay = new ForestFenceLine(land, fences.Fences, fences.Small).Behind;
             foreach (TrackPath road in roads)
             {
                 for (int from = 0; from < road.Segments; from += Stretch)
@@ -51,6 +54,7 @@ namespace HoverRacer
             }
 
             AddSkirts(forest, roads);
+            AddFunnels(forest, path, land, paint);
             AddLog(forest, path, land, paint, surfaces);
             AddWater(forest, path, roads, land, surfaces);
             AddGully(forest, path, land, paint);
@@ -83,11 +87,11 @@ namespace HoverRacer
                     List<float> walls = side < 0 ? path.LeftWalls : path.RightWalls;
                     if (walls[i] < 0.0f) continue; // the other route joins here
                     bool keep = Braking(path, i, side) != null;
-                    keep |= path == main && i >= main.Woods.LogFrom - LogLead && i <= main.Woods.LogFrom + 1;
+                    keep |= path == main && i >= main.Woods.LogFrom - (side < 0 ? LogLead : LogLeadRight) && i <= main.Woods.LogFrom + 1;
                     if (main.Branch != null)
                     {
                         int split = path == main ? main.SplitMain : main.SplitBranch, meet = path == main ? main.MeetMain : main.MeetBranch;
-                        keep |= side == (path == main ? 1 : -1) && ((i >= split && i < split + ForkKeep) || (i > meet - ForkKeep && i <= meet));
+                        keep |= side == (path == main ? 1 : -1) && ((i >= split && i < split + ForkKeep) || (i > meet - (path == main ? MeetKeep : ForkKeep) && i <= meet));
                     }
 
                     walls[i] = keep ? BarrierHeight : 0.0f;
@@ -205,6 +209,54 @@ namespace HoverRacer
         }
 
         /// <summary>
+        /// Slanted fences where a car beside the road would run into a corner with no way on: either side of the
+        /// hollow log, and where the High Walk comes down to the creek road. They lead it back onto the road instead.
+        /// </summary>
+        private static void AddFunnels(Node3D forest, TrackPath path, ForestTerrain land, Material paint)
+        {
+            var faces = new List<Vector3>();
+            SurfaceTool st = CoastKit.Begin();
+            ForestMarks w = path.Woods;
+            Vector2 Edge(TrackPath road, int i, int side, float past)
+            {
+                Vector3 p = CoastKit.Beside(road, i, side * (road.HalfWidth(i) + past), 0.0f);
+                return new Vector2(p.X, p.Z);
+            }
+
+            void Funnel(Vector2 from, Vector2 to)
+            {
+                int pieces = Mathf.Max(1, Mathf.RoundToInt(from.DistanceTo(to) / 3.0f));
+                for (int n = 0; n < pieces; n++) FencePiece(st, faces, land, from.Lerp(to, n / (float)pieces), from.Lerp(to, (n + 1.0f) / pieces), n, BarrierHeight);
+            }
+
+            if (w.LogTo > w.LogFrom)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    // Back from the start of the barrier, at a slant, to the fence in front of the trees.
+                    int start = w.LogFrom - (side < 0 ? LogLead : LogLeadRight);
+                    Vector2 to = Edge(path, start, side, 0.1f), along = new Vector2(path.Tangents[start].X, path.Tangents[start].Z).Normalized();
+                    Vector2 back = -along.Rotated(Mathf.DegToRad(side < 0 ? 38.0f : -45.0f));
+                    float reach = 6.0f;
+                    while (reach < 60.0f && to + back * reach is var p && land.IntoForest(p.X, p.Y) < 0.5f) reach += 0.5f;
+                    Funnel(to + back * reach, to);
+                }
+            }
+
+            if (path.Branch != null)
+            {
+                // From where the High Walk's sides are boarded down to the ground.
+                TrackPath walk = path.Branch;
+                int boarded = w.WalkTo;
+                while (boarded > w.WalkFrom && Edge(walk, boarded - 1, -1, 0.0f) is var p && CoastKit.Beside(walk, boarded - 1, -walk.HalfWidth(boarded - 1), 0.0f).Y - land.Height(p.X, p.Y) < 4.5f) boarded--;
+                Funnel(Edge(walk, boarded, -1, 0.0f), Edge(path, path.MeetMain - MeetKeep + 1, 1, 0.1f));
+            }
+
+            CoastKit.Show(forest, "Funnels", st, paint);
+            SnowScenery.AddBody(forest, "FunnelBody", faces, TrackBuilder.WallLayer, null, 0.05f);
+        }
+
+        /// <summary>
         /// The one fence, along the edge of the clearing in front of the trees and the sawmill.
         /// Its top is always above both the ground and the road it stands beside.
         /// </summary>
@@ -219,7 +271,7 @@ namespace HoverRacer
                     for (int i = from; i < Mathf.Min(from + 24, loop.Count); i++)
                     {
                         Vector2 a = loop[i], b = loop[(i + 1) % loop.Count];
-                        if (land.Height(a.X, a.Y) < land.RoadHeight(a.X, a.Y) - 9.0f || land.Height(b.X, b.Y) < land.RoadHeight(b.X, b.Y) - 9.0f) continue; // down in the gully
+                        if (!Fenced(land, a, b)) continue;
                         FencePiece(st, faces, land, a, b, i);
                     }
 
@@ -230,9 +282,15 @@ namespace HoverRacer
             SnowScenery.AddBody(forest, "FenceBody", faces, TrackBuilder.WallLayer, null, 0.05f);
         }
 
-        internal static void FencePiece(SurfaceTool st, List<Vector3> faces, ForestTerrain land, Vector2 a, Vector2 b, int n)
+        /// <summary>False down in the gully, where the line of the fence has no fence on it.</summary>
+        internal static bool Fenced(ForestTerrain land, Vector2 a, Vector2 b)
         {
-            float Top(Vector2 p) { float g = land.Height(p.X, p.Y); return Mathf.Clamp(land.RoadHeight(p.X, p.Y) + 1.4f, g + 2.3f, g + 6.5f); }
+            return land.Height(a.X, a.Y) >= land.RoadHeight(a.X, a.Y) - 9.0f && land.Height(b.X, b.Y) >= land.RoadHeight(b.X, b.Y) - 9.0f;
+        }
+
+        internal static void FencePiece(SurfaceTool st, List<Vector3> faces, ForestTerrain land, Vector2 a, Vector2 b, int n, float overRoad = 1.4f)
+        {
+            float Top(Vector2 p) { float g = land.Height(p.X, p.Y); return Mathf.Clamp(land.RoadHeight(p.X, p.Y) + overRoad + 1.2f, g + 3.5f, g + 7.7f); }
             float ga = land.Height(a.X, a.Y), gb = land.Height(b.X, b.Y), ta = Top(a), tb = Top(b);
             Vector3 A(float y) => new Vector3(a.X, y, a.Y);
             Vector3 B(float y) => new Vector3(b.X, y, b.Y);
@@ -269,7 +327,7 @@ namespace HoverRacer
                     {
                         // One sample on past where the other route takes over, so the two banks overlap.
                         bool ours = Wall(path, k, side) >= 0.0f || (k > 0 && Wall(path, k - 1, side) >= 0.0f) || (k < path.Count - 1 && Wall(path, k + 1, side) >= 0.0f);
-                        if (ours && !ForestTerrain.OnDeck(main, path, k)) rows[k] = VergeRow(roads, path, k, side, land);
+                        if (ours && !ForestTerrain.OnDeck(main, path, k)) rows[k] = VergeRow(roads, path, k, side, land, EndOfDeck(main, path, k));
                     }
 
                     for (int from = 0; from < path.Segments; from += Stretch)
@@ -302,10 +360,21 @@ namespace HoverRacer
             SnowScenery.AddBody(forest, "VergeBody", faces, TrackBuilder.RoadLayer, TrackBuilder.OffRoadGroup, 0.15f);
         }
 
-        private static Vector3[] VergeRow(TrackPath[] roads, TrackPath path, int k, int side, ForestTerrain land)
+        /// <summary>
+        /// How much of a bank there is: it grows out of the ground over the first few samples past an end of the High Walk's deck.
+        /// With its full width from the start, its open end let cars in under it, and under the road.
+        /// </summary>
+        private static float EndOfDeck(TrackPath main, TrackPath path, int k)
+        {
+            if (path == main || main.Branch == null) return 1.0f;
+            int past = k > main.Woods.WalkTo ? k - main.Woods.WalkTo : main.Woods.WalkFrom - k;
+            return Mathf.Clamp(past / 9.0f, 0.08f, 1.0f);
+        }
+
+        private static Vector3[] VergeRow(TrackPath[] roads, TrackPath path, int k, int side, ForestTerrain land, float share = 1.0f)
         {
             Vector3 right = CoastKit.Flat(path.Rights[k]) * side, start = path.Points[k] + path.Rights[k] * side * path.HalfWidth(k) - path.Ups[k] * 0.05f;
-            float reach = RoomFor(roads, path, k, start, right, VergeReach), foot = land.Height(start + right * reach) + 0.12f;
+            float reach = RoomFor(roads, path, k, start, right, VergeReach * share), foot = land.Height(start + right * reach) + 0.12f;
             var row = new Vector3[Across + 1];
             row[0] = start;
             for (int n = 1; n <= Across; n++)
@@ -576,7 +645,7 @@ namespace HoverRacer
             ForestMarks w = path.Woods;
             Color dark = Shape.Of(Dark, 1.0f), wood = Shape.Of(Timber, 1.0f);
             var faces = new List<Vector3>();
-            var posts = new StaticBody3D { Name = "Stilts", CollisionLayer = TrackBuilder.WallLayer, CollisionMask = 0, PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.05f, Bounce = 0.0f } };
+            var posts = new List<Vector3>();
             for (int from = w.WalkFrom; from < w.WalkTo; from += Stretch)
             {
                 var st = new Shape();
@@ -618,14 +687,14 @@ namespace HoverRacer
                             st.Bar(feet[s].Lerp(top, 0.45f), other, 0.3f, dark);
                         }
 
-                        if (land.FromRoad(feet[s].X, feet[s].Z) < 60.0f) posts.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.55f, Height = 8.0f }, Position = feet[s] + Vector3.Up * 3.0f });
+                        if (land.FromRoad(feet[s].X, feet[s].Z) < 60.0f) ForestProps.Pillar(posts, feet[s], 0.55f, -1.0f, 7.0f);
                     }
                 }
 
                 forest.AddChild(new MeshInstance3D { Name = "Deck", Mesh = st.Done(), MaterialOverride = paint });
             }
 
-            forest.AddChild(posts);
+            SnowScenery.AddBody(forest, "Stilts", posts, TrackBuilder.WallLayer, null, 0.05f);
             SnowScenery.AddBody(forest, "DeckSides", faces, TrackBuilder.WallLayer, null, 0.05f);
         }
 

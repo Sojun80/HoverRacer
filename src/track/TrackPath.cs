@@ -74,6 +74,8 @@ namespace HoverRacer
         /// as long as every checkpoint is passed.
         /// </summary>
         public bool OffRoad;
+        /// <summary>Set while the scenery is built: true where a car can't be left to find its own way back, like behind a fence. Null: nowhere.</summary>
+        public System.Func<Vector3, bool> OutOfPlay;
         // On an off-road track, the help barriers it keeps (early tracks keep both;
         // harder ones can drop them): the outside of braking corners, and the lead-in
         // to each tunnel mouth.
