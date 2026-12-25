@@ -22,7 +22,7 @@ namespace HoverRacer
         private readonly RandomNumberGenerator _random = new RandomNumberGenerator { Seed = 5 };
         private readonly StaticBody3D _solid;
         private readonly CameraTrunks _trunks = new CameraTrunks { Name = "CameraTrunks" };
-        private readonly CameraTrunks.Outline _giant = Outline(GiantRadius, 75.0f, GiantRadius * Foot), _tree = Outline(TreeRadius, 55.0f, TreeSolid), _maple = Outline(0.28f, 15.0f, 1.0f);
+        private readonly CameraTrunks.Outline _giant = ForestTrees.Outline(GiantRadius, 75.0f, GiantRadius * Foot), _tree = ForestTrees.Outline(TreeRadius, 55.0f, TreeSolid), _maple = ForestTrees.Outline(0.28f, 15.0f, 1.0f);
         private readonly Dictionary<(int, int), List<(Vector2 at, float room)>> _taken = new Dictionary<(int, int), List<(Vector2, float)>>();
 
         public ForestProps(Node3D parent, TrackPath path, ForestTerrain land, List<List<Vector2>> bare)
@@ -40,9 +40,15 @@ namespace HoverRacer
             ShaderMaterial needles = ForestScenery.LeafMaterial(new Color(0.045f, 0.105f, 0.022f), false), light = ForestScenery.LeafMaterial(new Color(0.06f, 0.125f, 0.022f), false);
             ShaderMaterial maple = ForestScenery.LeafMaterial(new Color(0.42f, 0.25f, 0.025f), false), fern = ForestScenery.LeafMaterial(new Color(0.075f, 0.17f, 0.025f), true);
             surfaces.Follow(bark);
-            for (int k = 0; k < 2; k++) _crowd.Tree("Giant" + k, new[] { (Trunk(GiantRadius, 75.0f, GiantRadius * Foot, k * 3 + 1, 22), (Material)bark), (Crown(230, 13.0f, 34.0f, 76.0f, k + 4, 3.3f), needles) }, FarTree(GiantRadius, 75.0f, 11.5f, 32.0f, new Color(0.034f, 0.075f, 0.018f), k), far);
-            _crowd.Tree("Tree", new[] { (Trunk(TreeRadius, 55.0f, TreeSolid, 2, 12), (Material)bark), (Crown(110, 6.5f, 20.0f, 56.0f, 7, 2.2f), light) }, FarTree(1.1f, 55.0f, 6.0f, 18.0f, new Color(0.045f, 0.09f, 0.018f), 3), far);
-            _crowd.Tree("Maple", new[] { (Trunk(0.28f, 15.0f, 1.0f, 5, 6), (Material)bark), (Crown(100, 5.5f, 5.0f, 15.0f, 9, 1.05f), maple) }, FarTree(0.28f, 15.0f, 4.6f, 4.0f, new Color(0.30f, 0.18f, 0.02f), 5), far);
+            void Tree(string name, float radius, float tall, float solid, float reach, float low, int seed, int round, int boughs, int sprays, float spray, int stubs, Material leaves, Color green)
+            {
+                List<ForestTrees.Bough> branches = ForestTrees.Boughs(boughs, radius, tall, reach, low, seed);
+                _crowd.Tree(name, new[] { (ForestTrees.Trunk(radius, tall, solid, seed, round, branches, stubs), (Material)bark), (ForestTrees.Crown(branches, sprays, spray, seed), leaves) }, ForestTrees.Far(radius, tall, solid, reach, low, green, seed), far);
+            }
+
+            for (int k = 0; k < 2; k++) Tree("Giant" + k, GiantRadius, 75.0f, GiantRadius * Foot, 12.5f, 31.0f, k * 3 + 1, 44, 66, 5, 2.9f, 7, needles, new Color(0.034f, 0.075f, 0.018f));
+            Tree("Tree", TreeRadius, 55.0f, TreeSolid, 6.8f, 17.0f, 2, 14, 44, 4, 1.9f, 4, light, new Color(0.045f, 0.09f, 0.018f));
+            Tree("Maple", 0.28f, 15.0f, 1.0f, 5.4f, 4.2f, 5, 7, 26, 5, 0.95f, 0, maple, new Color(0.30f, 0.18f, 0.02f));
             _crowd.Small("Fern", Fern(), fern, 0.125f, 2.0f, 190.0f, true);
             _crowd.Small("Beam", Beam(), ForestScenery.BeamMaterial(), 0.125f, 0.625f, 420.0f, false);
             LoneGiants();
@@ -175,127 +181,6 @@ namespace HoverRacer
                 float side = (_random.Randf() < 0.5f ? -1.0f : 1.0f) * (_path.HalfWidth(i) + _random.RandfRange(-4.0f, 13.0f));
                 _crowd.Add("Beam", new Transform3D(Basis.Identity.Scaled(new Vector3(_random.RandfRange(3.0f, 8.0f), 1.0f, 1.0f)), CoastKit.Beside(_path, i, side, -1.0f)), Colors.White);
             }
-        }
-
-        private static float[] Heights(float tall) => new[] { -3.0f, 0.0f, 1.0f, 2.5f, 5.0f, 9.0f, 18.0f, tall * 0.55f, tall };
-        private static float Round(float radius, float tall, float y) => radius * (1.0f - 0.72f * y / tall) * (1.0f + 0.95f * Mathf.Exp(-y / (radius * 0.75f)));
-        private static float Fluting(float y) => 0.13f * (0.35f + Mathf.Exp(-y / 9.0f));
-
-        /// <summary>Draws the widest roots in, so none reaches past the part a car bumps into.</summary>
-        private static float Within(float solid, float r)
-        {
-            float from = solid * 0.7f, room = solid - from;
-            return r <= from ? r : from + room * (1.0f - Mathf.Exp(-(r - from) / room));
-        }
-
-        /// <summary>How far a trunk's bark reaches at most, for the camera to keep out of.</summary>
-        private static CameraTrunks.Outline Outline(float radius, float tall, float solid)
-        {
-            float[] heights = Heights(tall);
-            return new CameraTrunks.Outline(heights, System.Array.ConvertAll(heights, h => Within(solid, Round(radius, tall, Mathf.Max(h, 0.0f)) * (1.0f + 1.6f * Fluting(Mathf.Max(h, 0.0f))))));
-        }
-
-        /// <summary>A fluted trunk that flares out at its foot, with the bark's own coordinates.</summary>
-        private static Mesh Trunk(float radius, float tall, float solid, int seed, int round)
-        {
-            float[] heights = Heights(tall);
-            Vector3 P(int j, int k)
-            {
-                float y = Mathf.Max(heights[j], 0.0f), t = Mathf.Tau * (k % round) / round;
-                float r = Within(solid, Round(radius, tall, y) * (1.0f + Fluting(y) * (Mathf.Sin(t * 7.0f + seed) + 0.6f * Mathf.Sin(t * 11.0f + seed * 2.1f))));
-                return new Vector3(Mathf.Cos(t) * r, heights[j], Mathf.Sin(t) * r);
-            }
-
-            var st = CoastKit.Begin();
-            for (int j = 0; j < heights.Length - 1; j++)
-            {
-                for (int k = 0; k < round; k++)
-                {
-                    foreach (var (a, b) in new[] { (0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1) })
-                    {
-                        Vector3 n = (P(j + a, k + b + 1) - P(j + a, k + b + round - 1)).Cross(P(Mathf.Min(j + a + 1, heights.Length - 1), k + b) - P(Mathf.Max(j + a - 1, 0), k + b)).Normalized();
-                        Vector3 p = P(j + a, k + b);
-                        st.SetNormal(n.Dot(new Vector3(p.X, 0.0f, p.Z)) < 0.0f ? -n : n);
-                        st.SetUV(new Vector2((k + b) / (float)round * Mathf.Round(radius * 5.0f + 1.0f), heights[j + a]));
-                        st.SetColor(Colors.White);
-                        st.AddVertex(p);
-                    }
-                }
-            }
-
-            st.GenerateTangents();
-            return st.Commit();
-        }
-
-        /// <summary>Sprays of needles round the upper part of a trunk, each a flat card.</summary>
-        private static Mesh Crown(int count, float reach, float low, float high, int seed, float size)
-        {
-            var random = new RandomNumberGenerator { Seed = (ulong)seed };
-            var st = CoastKit.Begin();
-            for (int i = 0; i < count; i++)
-            {
-                float f = random.Randf(), t = random.Randf() * Mathf.Tau, d = reach * (1.0f - 0.75f * f) * Mathf.Sqrt(random.Randf()), s = size * random.RandfRange(0.7f, 1.3f);
-                var c = new Vector3(Mathf.Cos(t) * d, Mathf.Lerp(low, high, f) - d * 0.35f, Mathf.Sin(t) * d);
-                Vector3 o = new Vector3(Mathf.Cos(t), -0.35f, Mathf.Sin(t)).Normalized(), x = o.Cross(Vector3.Up).Normalized().Rotated(o, random.RandfRange(-0.6f, 0.6f)) * 0.7f;
-                Vector3 normal = (Vector3.Up * 1.2f + new Vector3(Mathf.Cos(t), 0.0f, Mathf.Sin(t))).Normalized();
-                float shade = random.RandfRange(0.75f, 1.1f);
-                foreach (var (u, v) in new[] { (0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1) })
-                {
-                    st.SetNormal(normal);
-                    st.SetUV(new Vector2(u, v));
-                    st.SetColor(new Color(shade, shade, shade));
-                    st.AddVertex(c + o * s * (v * 2 - 1) + x * s * (u * 2 - 1));
-                }
-            }
-
-            return st.Commit();
-        }
-
-        /// <summary>The simple version: a plain trunk and drooping tiers of needles. Slightly slimmer, so its shadow stays off the full one.</summary>
-        private static Mesh FarTree(float radius, float tall, float reach, float low, Color green, int seed)
-        {
-            var random = new RandomNumberGenerator { Seed = (ulong)seed + 30 };
-            var st = CoastKit.Begin();
-            var bark = new Color(0.16f, 0.06f, 0.028f, 0.0f);
-            const int round = 6, tiers = 7;
-            (float y, float r)[] rings = { (-3.0f, 1.6f), (1.0f, 1.45f), (6.0f, 0.95f), (tall * 0.5f, 0.6f), (tall * 0.96f, 0.2f) };
-            for (int j = 0; j < rings.Length - 1; j++)
-            {
-                for (int k = 0; k < round; k++)
-                {
-                    foreach (var (a, b) in new[] { (0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1) })
-                    {
-                        float t = Mathf.Tau * (k + b) / round;
-                        var n = new Vector3(Mathf.Cos(t), 0.0f, Mathf.Sin(t));
-                        st.SetNormal(n);
-                        st.SetColor(bark);
-                        st.AddVertex(n * radius * rings[j + a].r * 0.92f + Vector3.Up * rings[j + a].y);
-                    }
-                }
-            }
-
-            for (int tier = 0; tier < tiers; tier++)
-            {
-                float f = tier / (float)tiers, y = Mathf.Lerp(low, tall, f), step = (tall - low) / tiers, r = reach * (1.0f - 0.75f * f);
-                Vector3 Rim(int k)
-                {
-                    float t = Mathf.Tau * k / 9.0f + tier;
-                    return new Vector3(Mathf.Cos(t) * r, y - r * 0.35f, Mathf.Sin(t) * r) * new Vector3(k % 2 == 0 ? 1.0f : 0.55f, 1.0f, k % 2 == 0 ? 1.0f : 0.55f);
-                }
-
-                for (int k = 0; k < 9; k++)
-                {
-                    float shade = random.RandfRange(0.7f, 1.2f);
-                    foreach (Vector3 p in new[] { new Vector3(0.0f, y + step * 1.25f, 0.0f), Rim(k), Rim(k == 8 ? 0 : k + 1) })
-                    {
-                        st.SetNormal((Vector3.Up * 1.2f + new Vector3(p.X, 0.0f, p.Z).Normalized()).Normalized());
-                        st.SetColor(new Color(green.R * shade, green.G * shade, green.B * shade, 1.0f));
-                        st.AddVertex(p);
-                    }
-                }
-            }
-
-            return st.Commit();
         }
 
         private static Mesh Fern()

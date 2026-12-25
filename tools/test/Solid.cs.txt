@@ -1,0 +1,37 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Is anything drawn from one side only built inside out? Such a shape looks hollow, and its far side seems to turn with
+// you as you pass. For every mesh on a map whose material hides back faces, counts the triangles that face against their own normals.
+//   godot --headless --path . res://SOLID.tscn -- mode=6
+public partial class Solid : Node
+{
+    public override void _Ready()
+    {
+        int mode = int.Parse(OS.GetCmdlineUserArgs().First(a => a.StartsWith("mode="))[5..]);
+        var m = new Main { Name = "Main" }; AddChild(m); m.SetMode(mode);
+        var world = (Node)typeof(Main).GetField("_world", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m);
+        var seen = new HashSet<(ulong, ulong)>(); int meshes = 0, bad = 0;
+        foreach (Node n in All(world))
+        {
+            if (n is not GeometryInstance3D g) continue;
+            Mesh mesh = n is MeshInstance3D a ? a.Mesh : n is MultiMeshInstance3D b ? b.Multimesh?.Mesh : null;
+            if (mesh is not ArrayMesh) continue;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                Material mat = g.MaterialOverride ?? mesh.SurfaceGetMaterial(s);
+                if (mat == null || !seen.Add((mesh.GetInstanceId(), (ulong)s))) continue;
+                if (mat is ShaderMaterial sm ? sm.Shader.Code.Contains("cull_disabled") : ((BaseMaterial3D)mat).CullMode == BaseMaterial3D.CullModeEnum.Disabled) continue;
+                var arrays = mesh.SurfaceGetArrays(s); if (arrays.Count == 0) { GD.Print("no arrays"); continue; }
+                Vector3[] v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), nn = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array(); int[] ix = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                int all = (ix.Length > 0 ? ix.Length : v.Length) / 3, against = 0;
+                for (int t = 0; t < all; t++)
+                {
+                    int i = ix.Length > 0 ? ix[t * 3] : t * 3, j = ix.Length > 0 ? ix[t * 3 + 1] : t * 3 + 1, k = ix.Length > 0 ? ix[t * 3 + 2] : t * 3 + 2;
+                    Vector3 front = (v[k] - v[i]).Cross(v[j] - v[i]); if (front.LengthSquared() > 1e-10f && front.Dot(nn[i] + nn[j] + nn[k]) < 0) against++;
+                }
+                meshes++; if (against * 50 > all) { bad++; if (bad < 12) GD.Print($"INSIDE OUT {g.Name}: {against} of {all} triangles"); }
+            }
+        }
+        GD.Print($"SOLID map {mode}: {meshes} one-sided meshes, {bad} inside out"); GetTree().Quit();
+    }
+    static IEnumerable<Node> All(Node n) { yield return n; foreach (Node c in n.GetChildren()) foreach (Node d in All(c)) yield return d; }
+}

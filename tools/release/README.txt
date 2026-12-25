@@ -53,7 +53,7 @@ CONTROLS
   Reload tuning ...... T (it also reloads on save)
   Pause menu ......... Esc, P, or Start
   Hide help .......... H
-  Quit ............... Main menu > Quit, or Alt+F4
+  Quit ............... Main menu or pause menu > Exit game, or Alt+F4
 
 HUD
 Mirror across the top (M turns it off). See-through gauges either side

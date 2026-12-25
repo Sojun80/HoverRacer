@@ -163,7 +163,7 @@ void fragment() {
         /// <summary>Water lying on the road.</summary>
         public static ShaderMaterial PuddleMaterial() { return WaterMaterial(0.4f, 1.0f); }
 
-        /// <summary>Redwood bark: long ridges, moss round the foot. UV is metres round and metres up.</summary>
+        /// <summary>Redwood bark: long strips, moss round the foot. UV is metres round (a whole number of tens) and metres up, and the mesh needs tangents.</summary>
         internal static ShaderMaterial BarkMaterial(bool twoSided = false)
         {
             return RoadSurface.Make(@"
@@ -171,14 +171,26 @@ shader_type spatial;
 " + (twoSided ? "render_mode cull_disabled;" : "") + RoadSurface.Common + @"
 varying float up;
 void vertex() { up = VERTEX.y; }
+// How high the bark stands: long ridges that wander, part and join again, with fibres in them. w is how much bark a pixel covers.
+float ridges(vec2 p, float w) {
+    float wander = texture(wear, p * vec2(0.1, 0.018)).r * 2.2 + texture(wear, p * vec2(0.2, 0.05) + 0.4).g * 0.6;
+    float a = abs(fract(p.x * 0.8 + wander) * 2.0 - 1.0), b = abs(fract(p.x * 1.3 - wander * 1.4 + 0.3) * 2.0 - 1.0);
+    float cut = smoothstep(0.0, 0.55, a) * (0.55 + 0.45 * smoothstep(0.0, 0.6, b));
+    return mix(cut, 0.62, smoothstep(0.25, 0.9, w)) * 0.8 + texture(grain, vec2(p.x * 0.7, p.y * 0.06)).r * 0.2;
+}
 void fragment() {
-    vec2 u = vec2(UV.x * 0.5, UV.y / 16.0);
-    vec4 a = texture(wear, u), b = texture(wear, u * vec2(2.7, 1.9) + 0.2), g = texture(grain, UV * vec2(0.5, 0.13));
-    vec3 c = mix(vec3(0.075, 0.026, 0.012), vec3(0.36, 0.135, 0.058), smoothstep(0.36, 0.66, a.r * 0.55 + b.r * 0.45)) * (0.6 + 0.8 * g.b) * COLOR.rgb;
-    ALBEDO = mix(c, vec3(0.06, 0.12, 0.018), smoothstep(5.0, 0.0, up) * smoothstep(0.42, 0.62, b.a) * 0.8);
+    float w = max(fwidth(UV.x), 0.0001), h = ridges(UV, w), patch = texture(wear, UV * vec2(0.1, 0.05) + 0.3).b, fibre = texture(grain, UV * vec2(1.3, 0.12)).b;
+    vec3 c = mix(vec3(0.042, 0.017, 0.010), mix(vec3(0.33, 0.112, 0.050), vec3(0.37, 0.165, 0.090), smoothstep(0.30, 0.75, patch)), smoothstep(0.12, 0.85, h)) * (0.7 + 0.6 * fibre) * COLOR.rgb;
+    float moss = smoothstep(4.0, 0.2, up) * smoothstep(0.30, 0.80, patch * 0.6 + fibre * 0.4) * (0.3 + 0.7 * h);
+    ALBEDO = mix(c, vec3(0.065, 0.125, 0.022) * (0.6 + 0.6 * fibre), moss * 0.75);
     ROUGHNESS = 0.95;
     SPECULAR = 0.1;
-    if (detail > 0.1) NORMAL = normalize(NORMAL + vec3((g.r - 0.5) * 0.9 + a.g * 0.2, 0.0, 0.0));
+    // Bumps that belong to the bark: worked out along it, so they stay put as you drive past.
+    if (detail > 0.1) {
+        const float e = 0.05;
+        vec2 slope = vec2(ridges(UV + vec2(e, 0.0), w) - h, ridges(UV + vec2(0.0, e * 4.0), w) - h);
+        NORMAL = normalize(NORMAL - (TANGENT * slope.x * 4.5 + BINORMAL * slope.y * 1.2) * smoothstep(0.1, 0.5, detail) * smoothstep(0.6, 0.1, w));
+    }
 }");
         }
 

@@ -156,6 +156,12 @@ namespace HoverRacer
             SetMode(mode);
         }
 
+        /// <summary>To a map with its number key: nothing happens on the one you're on.</summary>
+        private void GoTo(int mode)
+        {
+            if (mode != _mode) Load(mode, () => SetMode(mode));
+        }
+
         /// <summary>The best laps for the menu, in the car being driven.</summary>
         private void LoadBestLaps()
         {
@@ -292,6 +298,8 @@ namespace HoverRacer
 
         public override void _PhysicsProcess(double delta)
         {
+            if (IsLoading) return; // the countdown waits for the map
+
             if (_race != null)
             {
                 TickRace(delta);
@@ -362,6 +370,8 @@ namespace HoverRacer
 
         public override void _Process(double delta)
         {
+            if (IsLoading) return;
+
             if (_race != null)
             {
                 RaceKeys();
@@ -375,14 +385,14 @@ namespace HoverRacer
 
             // Number keys follow the menu's track list (1 oval, 2 figure 8, 3 Riviera Keys, 4 Midnight Skyway);
             // the key left of 1 is the test space. Tab goes through them in that order.
-            if (Input.IsActionJustPressed(InputSetup.TestSpace)) SetMode(0);
-            if (Input.IsActionJustPressed(InputSetup.Track1)) SetMode(1);
-            if (Input.IsActionJustPressed(InputSetup.Track2)) SetMode(2);
-            if (Input.IsActionJustPressed(InputSetup.Track3)) SetMode(4);
-            if (Input.IsActionJustPressed(InputSetup.Track4)) SetMode(3);
-            if (Input.IsActionJustPressed(InputSetup.Track5)) SetMode(5);
-            if (Input.IsActionJustPressed(InputSetup.Track6)) SetMode(6);
-            if (Input.IsActionJustPressed(InputSetup.NextTrack)) SetMode(NextMode[_mode]);
+            if (Input.IsActionJustPressed(InputSetup.TestSpace)) GoTo(0);
+            if (Input.IsActionJustPressed(InputSetup.Track1)) GoTo(1);
+            if (Input.IsActionJustPressed(InputSetup.Track2)) GoTo(2);
+            if (Input.IsActionJustPressed(InputSetup.Track3)) GoTo(4);
+            if (Input.IsActionJustPressed(InputSetup.Track4)) GoTo(3);
+            if (Input.IsActionJustPressed(InputSetup.Track5)) GoTo(5);
+            if (Input.IsActionJustPressed(InputSetup.Track6)) GoTo(6);
+            if (Input.IsActionJustPressed(InputSetup.NextTrack)) GoTo(NextMode[_mode]);
 
             // Top speed keys: = and - change it by 10 km/h, 0 goes back to craft.cfg.
             // Only for this session; put the number in max_speed to keep it.
@@ -567,6 +577,7 @@ namespace HoverRacer
 
         private void SetLight()
         {
+            _warm = -1; // new light or DETAIL: the graphics card has more to get ready before the next start
             bool night = _track is { NightCity: true }, coast = _track is { Coast: true }, snow = _track is { Snow: true }, forest = _track is { Forest: true };
             Godot.Environment own = night ? _nightEnvironment : (coast ? _coastEnvironment : (snow ? _snowEnvironment : (forest ? _forestEnvironment : _dayEnvironment)));
             _sun.LightEnergy = night ? 0.55f : (coast ? CoastScenery.SunEnergy : (snow ? SnowScenery.SunEnergy : (forest ? ForestScenery.SunEnergy : 1.2f)));

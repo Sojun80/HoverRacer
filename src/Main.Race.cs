@@ -14,8 +14,6 @@ namespace HoverRacer
         private Race _race;
         private double _sinceFinish;
         private bool _resultsShown;
-        private (RaceSetup Setup, float[] Tuning)? _toLoad; // a network race to load once "loading" is on screen
-        private int _loadIn;
 
         /// <summary>The race being run, or null in time trial and the test space.</summary>
         public Race CurrentRace => _race;
@@ -36,20 +34,18 @@ namespace HoverRacer
             Net = new NetSession { Name = "Net" };
             Net.NameTracks(TrackName);
             AddChild(Net);
-            Net.SetUpRace += (setup, tuning) =>
-            {
-                _toLoad = (setup, tuning);
-                _loadIn = 3; // frames, so the loading words are on screen first
-                _menu.Show(MainMenu.Screen.Loading);
-            };
+            Net.SetUpRace += (setup, tuning) => Load(setup.Mode,
+                () => StartRace(setup, false, car => TuningNumbers.With(TuningFor(car), car, tuning)),
+                () => Net.Loaded(_race));
             Net.BackToLobby += () =>
             {
+                CancelLoad();
                 EndRace();
                 _menu.Show(MainMenu.Screen.Lobby);
             };
             Net.Ended += why =>
             {
-                _toLoad = null;
+                CancelLoad();
                 EndRace();
                 _menu.NetEnded(why);
             };
@@ -58,21 +54,6 @@ namespace HoverRacer
                 _hud.ShowNotice(what);
                 _menu.NetNotice(what);
             };
-        }
-
-        /// <summary>Called every frame, paused or not: loads a network race once the loading words have been drawn.</summary>
-        public void LoadNetworkRace()
-        {
-            if (_toLoad == null || --_loadIn > 0)
-            {
-                return;
-            }
-
-            (RaceSetup setup, float[] tuning) = _toLoad.Value;
-            _toLoad = null;
-            StartRace(setup, false, car => TuningNumbers.With(TuningFor(car), car, tuning));
-            _menu.Show(MainMenu.Screen.Hidden);
-            Net.Loaded(_race);
         }
 
         /// <summary>

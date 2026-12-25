@@ -409,13 +409,14 @@ namespace HoverRacer
                             int i = Mathf.RoundToInt(Mathf.Lerp(w.LogFrom, w.LogTo, (ring + a) / (float)rings));
                             Vector3 n = path.Rights[i] * Mathf.Cos(t) + Vector3.Up * Mathf.Sin(t);
                             st.SetNormal(inside ? -n : n);
-                            st.SetUV(new Vector2((k + b) / (float)round * 14.0f, (ring + a) * 4.0f));
+                            st.SetUV(new Vector2((k + b) / (float)round * 20.0f, (ring + a) * 4.0f));
                             st.SetColor(new Color(shade, shade, shade));
                             st.AddVertex(On(ring + a, k + b, radius, true));
                         }
                     }
                 }
 
+                st.GenerateTangents();
                 CoastKit.Show(forest, "Log", st, bark, true);
             }
 
