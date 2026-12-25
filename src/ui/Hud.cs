@@ -52,14 +52,14 @@ namespace HoverRacer
             _gauges.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             AddChild(_gauges);
 
-            // Minimap at the middle of the left edge, the energy bar just under it.
+            // Minimap at the middle of the left edge.
             _map = new MiniMap { Name = "MiniMap", Craft = Craft, Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
             _map.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
             _map.OffsetLeft = 24.0f; _map.OffsetRight = 264.0f; _map.OffsetTop = -100.0f; _map.OffsetBottom = 140.0f;
             AddChild(_map);
-            _energy = new EnergyBar { Name = "Energy", Craft = Craft, MouseFilter = Control.MouseFilterEnum.Ignore };
-            _energy.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
-            _energy.OffsetLeft = 24.0f; _energy.OffsetRight = 264.0f; _energy.OffsetTop = 148.0f; _energy.OffsetBottom = 182.0f;
+            // The energy bar under the car, between the bottoms of the two gauges.
+            _energy = new EnergyBar { Name = "Energy", Craft = Craft, Gauges = _gauges, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _energy.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             AddChild(_energy);
 
             _countdown = new CountdownDisplay { Name = "Countdown", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -103,7 +103,8 @@ namespace HoverRacer
             _notice = AddLabel(Vector2.Zero, 32);
             _notice.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
             _notice.OffsetLeft = 0.0f; _notice.OffsetRight = 0.0f;
-            _notice.OffsetTop = -130.0f; _notice.OffsetBottom = -80.0f;
+            _notice.OffsetTop = -210.0f; _notice.OffsetBottom = -100.0f; // clear of the energy bar, two lines too
+            _notice.VerticalAlignment = VerticalAlignment.Bottom;
             _notice.HorizontalAlignment = HorizontalAlignment.Center;
 
             // The lap number, big, above the times.

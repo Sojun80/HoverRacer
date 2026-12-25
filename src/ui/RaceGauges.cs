@@ -18,8 +18,8 @@ namespace HoverRacer
     {
         private const float MaxKmh = 400.0f;
         private const float MaxPower = 1.3f;
-        private const float Span = 110.0f;       // degrees each arc covers
-        private const float LeftStart = 125.0f;  // bottom of the left arc (Godot angles: 90 = down, 180 = left)
+        public const float Span = 110.0f;        // degrees each arc covers
+        public const float LeftStart = 125.0f;   // bottom of the left arc (Godot angles: 90 = down, 180 = left)
         private const float RightStart = 55.0f;  // bottom of the right arc
 
         private static readonly Color Slow = new Color(0.25f, 0.6f, 1.0f);
@@ -49,6 +49,12 @@ namespace HoverRacer
         private float _power;
         private float _filling; // 0 to 1, fades the energy band in and out
         private readonly FullGlow _full = new FullGlow();
+
+        /// <summary>The look of a full energy bar, shared with the bar itself.</summary>
+        public FullGlow Full => _full;
+
+        /// <summary>How far out the bands inside the gauges are. The energy bar carries on round the same circle.</summary>
+        public float BandRadius => 303.0f * SizeScale;
 
         public override void _Process(double delta)
         {
@@ -154,11 +160,6 @@ namespace HoverRacer
                 OutlinedText(font, sp + new Vector2(-170.0f, 68.0f), "ENERGY +", 150.0f, 16, new Color(Energy, _filling), HorizontalAlignment.Right);
             }
 
-            if (_full.Lit > 0.0f)
-            {
-                OutlinedText(font, sp + new Vector2(-170.0f, 72.0f), "ENERGY FULL", 150.0f, 20, new Color(_full.At(0.9f).Lerp(Colors.White, 0.5f), _full.Lit), HorizontalAlignment.Right);
-            }
-
             // --- Power, right. Zones: cyan to 70%, green to 100%, orange past 100% (boost).
             float power = Mathf.Clamp(_power, 0.0f, MaxPower);
             (float from, float to, Color col)[] pzones = { (0.0f, 0.7f, PowerLow), (0.7f, 1.0f, PowerHigh), (1.0f, MaxPower, Boost) };
@@ -186,8 +187,8 @@ namespace HoverRacer
             // is spent. On the right it makes way for the drift charge.
             if (_full.Lit > 0.0f)
             {
-                DrawFull(c, r - w - 7.0f * SizeScale, false);
-                if (level == 0) DrawFull(c, r - w - 7.0f * SizeScale, true);
+                DrawFull(c, BandRadius, false);
+                if (level == 0) DrawFull(c, BandRadius, true);
             }
 
             Vector2 pp = c + DirR(0.36f) * (r + w + 26.0f);
@@ -200,7 +201,7 @@ namespace HoverRacer
 
         private void DrawFull(Vector2 c, float r, bool right)
         {
-            const int slices = 22;
+            const int slices = 48;
             void Arc(float from, float to, float width, Color color)
             {
                 if (right) ArcR(c, r, from, to, width * SizeScale, color);
@@ -209,12 +210,16 @@ namespace HoverRacer
 
             Arc(0.0f, 1.0f, 20.0f, new Color(0.0f, 0.0f, 0.04f, 0.5f * _full.Lit));
             Arc(0.0f, 1.0f, 12.0f + 8.0f * _full.Pulse, new Color(_full.At(0.5f), 0.35f * _full.Lit));
-            for (int k = 0; k < slices; k++)
+            var points = new Vector2[slices + 1];
+            var colors = new Color[slices + 1];
+            for (int k = 0; k <= slices; k++)
             {
-                float from = k / (float)slices, to = (k + 1.0f) / slices;
-                Color color = _full.At(0.5f * (from + to));
-                Arc(from, Mathf.Min(1.0f, to + 0.004f), 9.0f, new Color(color, _full.Lit));
+                float share = k / (float)slices;
+                points[k] = c + r * (right ? DirR(share) : DirL(share));
+                colors[k] = new Color(_full.At(share), _full.Lit);
             }
+
+            DrawPolylineColors(points, colors, 9.0f * SizeScale, true);
         }
 
         private static Vector2 DirL(float t)

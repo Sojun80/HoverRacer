@@ -7,6 +7,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 
 | What | Branch | Waits for |
 | --- | --- | --- |
+| The energy bar under the car, between the two gauges | `cloud/energy-bar-bottom` | The next build |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
