@@ -165,6 +165,9 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
 - The numbers are `ice_*` and `run_*` under `[surface]` and `run_tilt` under `[camera]`.
 - The code: `src/track/TrackTube.cs` (shape), `src/track/IceRun.cs` (what the car touches),
   `src/vehicle/HoverCraft.Ice.cs` (how the car drives on it), `src/track/snow/` (how it looks).
+- The ski resort is on the hill inside the lap: three groomed runs with skiers and chairlifts, a hotel over the
+  village, a ski jump, lodges, an ice rink and chalets. It's all in `SnowResort.cs`, placed by x and z on the map, so
+  check it again if the road moves. The hill itself is `RaiseSkiHill` in `SnowTerrain.cs`; it stays 45 m clear of any road.
 
 ## Redbark Hollow: the forest
 

@@ -92,6 +92,26 @@ void sky() {
             return material;
         }
 
+        /// <summary>A groomed ski run: fine ribs down the slope, a seam every pass of the machine, and the tracks skiers leave. UV is metres across and down.</summary>
+        internal static ShaderMaterial GroomedMaterial()
+        {
+            return RoadSurface.Make(@"
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
+" + RoadSurface.Common + @"
+void fragment() {
+    float w = fwidth(UV.x), ribs = 0.5 + 0.5 * sin(UV.x * 21.0) * (1.0 - smoothstep(0.05, 0.16, w));
+    float seam = lines(UV.x, w, 5.0, 0.28);
+    float bend = UV.x + 3.2 * sin(UV.y * 0.13) + 1.1 * sin(UV.y * 0.31 + 2.0), tracks = lines(bend, w, 6.1, 0.22) + lines(UV.x - 2.7 * sin(UV.y * 0.17 + 1.0), w, 7.3, 0.20);
+    float n = texture(wear, UV / vec2(17.0, 29.0)).r;
+    vec3 c = mix(vec3(0.70, 0.78, 0.88), vec3(0.90, 0.92, 0.95), ribs * 0.6 + n * 0.4);
+    c *= 1.0 - 0.14 * seam - 0.12 * clamp(tracks, 0.0, 1.0);
+    ALBEDO = c;
+    ROUGHNESS = 0.8;
+    SPECULAR = 0.25;
+}");
+        }
+
         /// <summary>Snow: soft drifts, blue in the shade, rock where it is too steep to lie, and the lake's bare ice (COLOR.r).</summary>
         private static ShaderMaterial LandMaterial()
         {

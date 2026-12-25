@@ -62,6 +62,7 @@ namespace HoverRacer
             Shape();
             RaiseIcefall();
             Carve();
+            RaiseSkiHill(); // needs the distances to the road
             Widen((road, i) => Kind(road, i) == Bed.Cave);
             Blunt();
             ShapeMouths();
@@ -81,6 +82,21 @@ namespace HoverRacer
         public Vector3 Normal(float x, float z)
         {
             return new Vector3(Height(x - 4, z) - Height(x + 4, z), 8.0f, Height(x, z - 4) - Height(x, z + 4)).Normalized();
+        }
+
+        /// <summary>The middle of the ski hill inside the lap, and how far its slopes reach.</summary>
+        public static readonly Vector2 SkiHill = new Vector2(308.0f, -228.0f);
+        public const float SkiHillReach = 230.0f;
+
+        /// <summary>A hill with a flat top for the ski resort. It fades out well before it gets near a road.</summary>
+        private void RaiseSkiHill()
+        {
+            for (int n = 0; n < _height.Length; n++)
+            {
+                float d = At(n).DistanceTo(SkiHill) / 128.0f;
+                if (d > 3.0f) continue;
+                _height[n] += Mathf.Min(74.0f * Mathf.Exp(-d * d), 62.0f) * Mathf.SmoothStep(45.0f, 130.0f, _far[n]);
+            }
         }
 
         private float Bilinear(float[] data, float x, float z)

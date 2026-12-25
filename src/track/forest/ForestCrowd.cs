@@ -11,7 +11,10 @@ namespace HoverRacer
     /// </summary>
     public partial class ForestCrowd : Node3D
     {
-        private const float Square = 80.0f, Overlap = 5.0f;
+        private const float Overlap = 5.0f;
+
+        /// <summary>Metres along the side of a square of ground. Wider ones suit trees that stand further apart.</summary>
+        public float Square = 80.0f;
 
         private class Kind
         {
@@ -27,10 +30,10 @@ namespace HoverRacer
         private readonly Dictionary<string, Kind> _kinds = new Dictionary<string, Kind>();
         private readonly List<(Kind kind, MultiMeshInstance3D node, int part)> _nodes = new List<(Kind, MultiMeshInstance3D, int)>(); // part 0 near, 1 far, 2 shadow
 
-        /// <summary>A kind of tree: its full version in one or more parts, and its simple one.</summary>
-        public void Tree(string name, (Mesh, Material)[] near, Mesh far, Material farMaterial)
+        /// <summary>A kind of tree: its full version in one or more parts, and its simple one, drawn out to `range` metres at the top level (0: always).</summary>
+        public void Tree(string name, (Mesh, Material)[] near, Mesh far, Material farMaterial, float range = 0.0f)
         {
-            _kinds[name] = new Kind { Name = name, Near = near, Far = far, FarMaterial = farMaterial, Tree = true };
+            _kinds[name] = new Kind { Name = name, Near = near, Far = far, FarMaterial = farMaterial, Range = range, Tree = true };
         }
 
         /// <summary>A small thing drawn from one DETAIL level up to another, out to `range` metres at the top level.</summary>
@@ -115,6 +118,7 @@ namespace HoverRacer
                 else if (part == 1)
                 {
                     node.VisibilityRangeBegin = Mathf.Max(full - Overlap, 0.0f);
+                    if (kind.Range > 0.0f) node.VisibilityRangeEnd = kind.Range * Mathf.Lerp(0.5f, 1.0f, level) + Square * 0.7f;
                 }
                 else
                 {
