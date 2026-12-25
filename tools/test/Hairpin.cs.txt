@@ -1,0 +1,49 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+/// The quickest way through a hairpin with no gas and a slide, against braking, sliding and spending what the brakes paid.
+///   godot --headless --path . res://HAIRPIN.tscn --fixed-fps 120 -- mode=5 car=car_1
+/// Every corner of 110 degrees or more: from 150 m before it to 200 m after it, always starting at the same speed with an empty bar. Each way is tried from many braking points; the quickest that stays on counts.
+public partial class Hairpin : Node
+{
+    sealed class Hand : CarControls
+    {
+        public TrackPath P; public TrackCorner C; public int I, From; public bool Braking, Boosting; public float Until, Side; bool _slow, _slid; public bool Off;
+        static Vector3 Flat(Vector3 q) { q.Y = 0; return q.Normalized(); }
+        public override void Update(HoverCraft c, double dt)
+        {
+            var pos = c.GlobalPosition; int best = I; float d = 1e9f; for (int k = -5; k <= 15; k++) { float q = P.Point(I + k).DistanceSquaredTo(pos); if (q < d) { d = q; best = I + k; } } I = best; int w = P.Wrap(I); if (Mathf.Abs((pos - P.Points[w]).Dot(P.Rights[w])) > P.HalfWidth(w) + 0.5f) Off = true;
+            float v = c.LinearVelocity.Length(); int at = P.Wrap(I + 5 + (int)(v * 0.16f)); bool inside = I >= C.From - 4 && I <= C.To - 4; float side = I < C.From - 10 ? -C.Direction * Side : I <= C.To ? C.Direction * Side : 0;
+            var to = P.Points[at] + P.Rights[at] * side - pos; var nose = -c.GlobalBasis.Z; var h = v > 5 ? (c.LinearVelocity / v).Lerp(nose, 0.5f) : nose; Steer = Mathf.Clamp(Mathf.Atan2(h.X * to.Z - h.Z * to.X, h.X * to.X + h.Z * to.Z) * 4, -1, 1);
+            if (I >= From && !_slow) { Throttle = 0; Brake = Braking ? 1 : 0; if (v <= Until || I > C.To - 8) _slow = true; } if (_slow || I < From) { Throttle = _slow && I < C.To - 10 && v > Until + 3 ? 0 : 1; Brake = 0; }
+            float need = Mathf.Abs(Flat(P.Point(I + 4) - P.Point(I - 1)).SignedAngleTo(Flat(P.Point(I + 11) - P.Point(I + 6)), Vector3.Up)) / 14f * v * v; Drift = v > 18 && (Drift ? need > 14 : need > 34 && Mathf.Abs(Steer) > 0.3f); if (Drift) _slid = true; inside = Drift || inside && I < C.To - 12; Boost = Boosting && _slid && !inside && c.Energy.Level > 0.001f;
+        }
+    }
+    static float Num(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+    public override async void _Ready()
+    {
+        const BindingFlags B = BindingFlags.NonPublic | BindingFlags.Instance; var a = OS.GetCmdlineUserArgs().Select(q => q.Split('=')).ToDictionary(q => q[0], q => q.Length > 1 ? q[1] : "1"); object Get(object o, string n) => o.GetType().GetField(n, B).GetValue(o);
+        var main = new Main { Name = "Main" }; AddChild(main); ((MainMenu)Get(main, "_menu")).Show(MainMenu.Screen.Hidden); main.SetCar(CarProfile.Find(a.GetValueOrDefault("car", "car_1"))); main.SetMode(int.Parse(a["mode"])); ((StartCountdown)Get(main, "_countdown")).Stop(); var c = main.GetNode<HoverCraft>("HoverCraft"); c.Held = false; var p = main.CurrentTrack; var laps = (LapTimer)Get(main, "_lapTimer");
+        main.SetPhysicsProcess(false); main.SetProcess(false); // so the lap timer puts nothing back
+        async System.Threading.Tasks.Task Tick() => await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        for (int i = 0; i < 10; i++) await Tick();
+        foreach (TrackCorner corner in p.Corners)
+        {
+            Vector3 t0 = p.Tangents[p.Wrap(corner.From)]; float bend = 0; for (int i = corner.From; i < corner.To; i++) bend += Mathf.RadToDeg(new Vector2(p.Tangents[p.Wrap(i)].X, p.Tangents[p.Wrap(i)].Z).AngleTo(new Vector2(p.Tangents[p.Wrap(i + 1)].X, p.Tangents[p.Wrap(i + 1)].Z))); if (Mathf.Abs(bend) < Num(a.GetValueOrDefault("least", "110"))) continue;
+            var line = $"HAIRPIN {p.Name} {corner.From * 2} m, {Mathf.Abs(bend):0} degrees:"; float first = 0; var offs = new Dictionary<string, int>();
+            foreach (var (name, brake, boost) in new[] { ("off the gas", false, true), ("braking, no boost", true, false), ("braking and boosting", true, true) })
+            {
+                (float t, string how, float paid, float left) top = (999, "never stayed on", 0, 0);
+                foreach (int before in brake ? new[] { 30, 20, 12, 6, 0, -8 } : new[] { 75, 50, 30, 15, 0, -10 }) foreach (float until in new[] { 40f, 46f, 52f, 58f, 64f }) foreach (float side in new[] { 3f })
+                {
+                    int s = p.Wrap(corner.From - 75); laps.Restart(s); c.RequestTeleport(new Transform3D(new Basis(p.Rights[s], p.Ups[s], -p.Tangents[s]).Orthonormalized(), p.Points[s] + p.Ups[s] * 1.3f)); for (int n = 0; n < 20 && (n < 3 || c.GlobalPosition.DistanceTo(p.Points[s]) > 4); n++) await Tick();
+                    typeof(EnergyTank).GetProperty("Level").SetValue(c.Energy, 0f); float had = c.Energy.Braked; c.LinearVelocity = -c.GlobalBasis.Z * Num(a.GetValueOrDefault("v", "270")) / 3.6f; var h = new Hand { P = p, C = corner, I = corner.From - 75, From = corner.From - before, Until = until, Braking = brake, Boosting = boost, Side = side }; c.Controls = h;
+                    float t = 0, level0 = 0; while (h.I < corner.To + 100 && t < 16 && !h.Off) { await Tick(); t += 1 / 120f; if (t > top.t) break; }
+                    if (h.Off) { string at = $"{(h.I - corner.From) * 2}"; offs[at] = offs.GetValueOrDefault(at) + 1; }
+                    if (!h.Off && h.I >= corner.To + 100 && t < top.t) top = (t, $"from {-before * 2} m down to {until * 3.6f:0} km/h", c.Energy.Braked - had, c.Energy.Level - level0);
+                }
+                if (first == 0) first = top.t; line += FormattableString.Invariant($"\n   {name}: {top.t:0.00} s ({top.t - first:+0.00;-0.00;0.00}), {top.how}, brakes paid {top.paid * 100:0}%, {top.left * 100:0}% left");
+            }
+            GD.Print(line + "\n   went off at (metres past the start of the turn): " + string.Join(", ", offs.OrderByDescending(o => o.Value).Take(5).Select(o => $"{o.Key} x{o.Value}")));
+        }
+        GetTree().Quit();
+    }
+}

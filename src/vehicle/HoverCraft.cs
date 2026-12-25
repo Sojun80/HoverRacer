@@ -56,6 +56,9 @@ namespace HoverRacer
         /// <summary>True while a drift boost is pushing.</summary>
         public bool IsDriftBoosting => _boostTimer > 0.0f;
 
+        /// <summary>The drift boost going now against the energy boost, 0 to 1, for how far the camera drops back.</summary>
+        public float DriftBoostShare => IsDriftBoosting ? Mathf.Clamp(_boostPush / Mathf.Max(Tuning.Energy.Push, 1.0f), 0.0f, 1.0f) : 0.0f;
+
         /// <summary>True while any boost is on: from a drift, from energy or from a pad.</summary>
         public bool IsBoosting => IsDriftBoosting || Energy.Boosting || IsPadBoosting;
 
@@ -448,6 +451,7 @@ namespace HoverRacer
 
             if (grounded == 0)
             {
+                Energy.Brake(t.Energy, 0.0f, 0.0f, dt);
                 _prevPlanarSpeed = -1.0f; // skip the crash check on the landing tick
                 SlipAngleDeg = 0.0f;
                 AirControl(t, up, angularVelocity, dt);
@@ -510,7 +514,7 @@ namespace HoverRacer
             // they add up. The push fades out as the craft nears the cap.
             float boostDv = 0.0f;
             // Boost overspeed is added on top of momentum, so the two add up rather than multiply.
-            float boostPush = (IsDriftBoosting ? _boostPush : 0.0f) + (Energy.Boosting ? t.Energy.Push : 0.0f) + (IsPadBoosting ? t.Pads.Push : 0.0f);
+            float boostPush = (IsDriftBoosting ? _boostPush : 0.0f) + (Energy.Boosting ? t.Energy.Push * Energy.Strength : 0.0f) + (IsPadBoosting ? t.Pads.Push : 0.0f);
             float boostCap = topSpeed + (IsDriftBoosting ? BaseTopSpeed * t.BoostOverspeed : 0.0f) + (Energy.Boosting ? t.Energy.ExtraTopSpeed : 0.0f) + (IsPadBoosting ? t.Pads.ExtraTopSpeed : 0.0f);
             if (boostPush > 0.0f && forwardSpeed > (Energy.Boosting ? -1.0f : 0.0f) && planarNow < boostCap)
             {
@@ -528,11 +532,14 @@ namespace HoverRacer
                 dv -= (planarNow - topSpeed) * rate * dt;
             }
 
+            float slowed = 0.0f; // by the brake, less what the throttle put back
             if (brake > 0.0f)
             {
                 if (forwardSpeed > 1.0f)
                 {
-                    dv -= Mathf.Min(t.BrakeDecel * brake * dt, forwardSpeed);
+                    float taken = Mathf.Min(t.BrakeDecel * brake * dt, forwardSpeed);
+                    dv -= taken;
+                    slowed = Mathf.Max(0.0f, taken - throttleGain);
                 }
                 else if (forwardSpeed > -t.ReverseMaxSpeed)
                 {
@@ -630,6 +637,10 @@ namespace HoverRacer
             }
 
             LinearVelocity = linearVelocity + fwd * dv + right * (newSideSpeed - sideSpeed);
+            bool pays = OffRoadShare < 0.5f && planarNow > t.Energy.BrakeFrom;
+            Vector3 was = linearVelocity - up * linearVelocity.Dot(up), now = LinearVelocity - up * LinearVelocity.Dot(up);
+            float turnedBy = planarNow > 5.0f && now.LengthSquared() > 25.0f ? Mathf.RadToDeg(was.SignedAngleTo(now, up)) : 0.0f;
+            Energy.Brake(t.Energy, pays ? slowed : 0.0f, turnedBy, dt);
 
             // Slip angle: how far the direction of travel is from the nose
             // (positive = sliding to the right of the nose).

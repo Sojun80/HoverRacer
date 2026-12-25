@@ -370,12 +370,16 @@ leaves you slow.
 - **Minimap (middle of the left edge):** the track with your car as an
   arrow and the start line in red. Not shown on the open floor.
   `[hud]` map_opacity.
+- **While boosting** the push is hardest in the first moment, the camera drops back and the view widens, and faint streaks run at the edges
+  of the screen. Drift boosts and road strips do a smaller version. Each has a number in `[camera]` or `[energy]` in craft.cfg; 0 turns it off.
 - **Energy bar:** flat, at the bottom of the middle, between the two gauges. The white line near its left end is the
   least that starts a boost.
   Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills by itself, faster at 90% of the car's
   full speed or more (the cyan mark inside the speed gauge; arrows run along the bar meanwhile). Slides give
   none. A full bar runs with colour, beats and says FULL, with the same colours either side of the car,
-  because energy that comes in then is wasted; it stays lit until you boost. The numbers are in `[energy]` in craft.cfg.
+  because energy that comes in then is wasted; it stays lit until you boost.
+  **Braking for a corner pays energy too:** what the brake takes off shows as a pale piece at the end of the bar, and goes in, lighting the bar
+  green, as the car turns. Up to 15% for one corner. On a straight, off the road or while boosting it pays nothing, and slides still pay none. The numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
   graphics card took to draw the last frame) beside it. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).

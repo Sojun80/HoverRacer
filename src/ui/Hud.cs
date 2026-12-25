@@ -41,6 +41,8 @@ namespace HoverRacer
 
         public override void _Ready()
         {
+            AddChild(new SpeedStreaks { Name = "SpeedStreaks", Craft = Craft }); // first, so everything else is drawn over it
+
             // Rear-view mirror across the top centre.
             _mirror = new RearMirror { Name = "RearMirror", Craft = Craft };
             _mirror.SetAnchorsPreset(Control.LayoutPreset.CenterTop);

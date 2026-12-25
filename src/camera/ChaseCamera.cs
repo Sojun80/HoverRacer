@@ -10,14 +10,22 @@ namespace HoverRacer
     public partial class ChaseCamera : Camera3D
     {
         private const float SnapDistance = 40.0f;
+        private const float WallMargin = 0.6f; // metres the camera stays off a wall when it drops back
 
         public HoverCraft Target { get; set; }
 
         private Vector3 _lastTargetPosition;
         private Vector3 _direction = Vector3.Forward;
         private bool _hasPosition;
-        private float _boostView; // 0 to 1, how far the view has widened for the energy boost
-        private float _padView;   // the same for a boost pad
+        private float _boostView, _boostEase; // 0 to 1, how much of the boost view is on, and the value it follows
+        private float _padView, _padEase;     // the same for a boost pad
+        private float _room = 1.0f;           // how much of the way further back is free of walls
+        private float _shake;                 // seconds left of the little shake as a boost starts
+        private bool _wasBoosting;
+        private const float ShakeTime = 0.3f;
+
+        /// <summary>0 to 1: how much of the boost view is on, for the streaks at the edges of the screen.</summary>
+        public float BoostView => Mathf.Max(_boostView, 0.5f * _padView);
         private Vector3 _place;           // where it would be with nothing in the way
         private float _reach = 1.0f;      // how much of the way back to there it is, less than 1 beside a tree
         private Vector3 _up = Vector3.Up; // leans with the craft on the wall of an ice run
@@ -38,11 +46,7 @@ namespace HoverRacer
             }
 
             CraftTuning t = Target.Tuning;
-            // The view widens fast as the energy boost or a pad comes on and settles back slower.
-            bool boosting = Target.Energy.Boosting;
-            _boostView = Mathf.Lerp(_boostView, boosting ? 1.0f : 0.0f, 1.0f - Mathf.Exp(-(boosting ? 7.0f : 3.0f) * (float)delta));
-            _padView = Mathf.Lerp(_padView, Target.IsPadBoosting ? 1.0f : 0.0f, 1.0f - Mathf.Exp(-(Target.IsPadBoosting ? 9.0f : 3.0f) * (float)delta));
-            Fov = Mathf.Min(t.CameraFov + t.Energy.FovKick * _boostView + t.Pads.FovKick * _padView, 130.0f);
+            WidenForBoost(t, (float)delta);
 
             Transform3D craft = Target.GetGlobalTransformInterpolated();
             Vector3 nose = Flatten(-craft.Basis.Z, Vector3.Forward);
@@ -80,21 +84,70 @@ namespace HoverRacer
 
             float blend = snap ? 1.0f : 1.0f - Mathf.Exp(-t.CameraFollowSharpness * (float)delta);
             _place = _place.Lerp(desired, blend);
-            GlobalTransform = new Transform3D(Basis.Identity, KeepOutOfTrees(craft.Origin, snap, (float)delta)).LookingAt(lookAt, _up);
+            Vector3 place = DropBack(craft.Origin, forward, t, snap, (float)delta);
+            GlobalTransform = new Transform3D(Basis.Identity, KeepOutOfTrees(craft.Origin, place, snap, (float)delta)).LookingAt(lookAt, _up);
+        }
+
+        /// <summary>
+        /// The view widens as a boost comes on, in about a quarter of a second, and settles back in about one.
+        /// Drift boosts and pads do less of it. Two steps after each other, so neither end is a jolt, and boosts that
+        /// follow each other closely run into one.
+        /// </summary>
+        private void WidenForBoost(CraftTuning t, float delta)
+        {
+            void Ease(ref float ease, ref float view, float to)
+            {
+                float rate = to > view ? 13.0f : 3.5f;
+                ease = Mathf.Lerp(ease, to, 1.0f - Mathf.Exp(-rate * delta));
+                view = Mathf.Lerp(view, ease, 1.0f - Mathf.Exp(-rate * delta));
+            }
+
+            bool boosting = Target.Energy.Boosting;
+            Ease(ref _boostEase, ref _boostView, boosting ? 1.0f : 0.6f * Target.DriftBoostShare);
+            Ease(ref _padEase, ref _padView, Target.IsPadBoosting ? 1.0f : 0.0f);
+            Fov = Mathf.Min(t.CameraFov + Mathf.Max(t.Energy.FovKick * _boostView, t.Pads.FovKick * _padView), 130.0f);
+            _shake = boosting && !_wasBoosting && _boostView < 0.3f ? ShakeTime : Mathf.Max(0.0f, _shake - delta);
+            _wasBoosting = boosting;
+        }
+
+        /// <summary>Its place, further back and a little lower while boosting, as far as there is room before a wall.</summary>
+        private Vector3 DropBack(Vector3 car, Vector3 forward, CraftTuning t, bool snap, float delta)
+        {
+            Vector3 extra = (-forward * t.CameraBoostBack - _up * t.CameraBoostDrop) * BoostView;
+            float room = 1.0f;
+            if (extra.LengthSquared() > 0.0025f)
+            {
+                Vector3 full = -forward * (t.CameraBoostBack + WallMargin) - _up * t.CameraBoostDrop;
+                var ray = PhysicsRayQueryParameters3D.Create(_place, _place + full, TrackBuilder.WallLayer | TrackBuilder.RoadLayer);
+                ray.HitBackFaces = true;
+                Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                if (hit.Count > 0) room = Mathf.Clamp((((Vector3)hit["position"]).DistanceTo(_place) - WallMargin) / full.Length(), 0.0f, 1.0f);
+            }
+
+            float most = Mathf.Min(1.0f, room / Mathf.Max(BoostView, 0.01f));
+            _room = snap || most < _room ? most : Mathf.Lerp(_room, most, 1.0f - Mathf.Exp(-3.0f * delta)); // in at once, out slowly
+            Vector3 at = _place + extra * _room;
+            if (_shake > 0.0f)
+            {
+                float left = _shake / ShakeTime, run = (ShakeTime - _shake) * Mathf.Tau;
+                at += (_up * Mathf.Sin(run * 11.0f) + forward.Cross(_up) * 0.6f * Mathf.Sin(run * 8.0f)) * (t.CameraBoostShake * left * left);
+            }
+
+            return at;
         }
 
         /// <summary>
         /// Where the camera goes: its place, or closer to the car when a trunk is in the way.
         /// In quickly, back out slowly, and never inside the bark.
         /// </summary>
-        private Vector3 KeepOutOfTrees(Vector3 car, bool snap, float delta)
+        private Vector3 KeepOutOfTrees(Vector3 car, Vector3 place, bool snap, float delta)
         {
             CameraTrunks trunks = CameraTrunks.Current;
-            float free = trunks?.FreeShare(car, _place) ?? 1.0f;
+            float free = trunks?.FreeShare(car, place) ?? 1.0f;
             _reach = snap ? free : Mathf.Lerp(_reach, free, 1.0f - Mathf.Exp(-(free < _reach ? 9.0f : 3.0f) * delta));
             if (free >= 1.0f && _reach > 0.999f) _reach = 1.0f;
-            if (_reach >= 1.0f) return _place;
-            Vector3 At(float share) => new Vector3(Mathf.Lerp(car.X, _place.X, share), _place.Y, Mathf.Lerp(car.Z, _place.Z, share));
+            if (_reach >= 1.0f) return place;
+            Vector3 At(float share) => new Vector3(Mathf.Lerp(car.X, place.X, share), place.Y, Mathf.Lerp(car.Z, place.Z, share));
             if (free < _reach && trunks.Inside(At(_reach))) _reach = free;
             return At(_reach);
         }
