@@ -24,8 +24,14 @@ namespace HoverRacer
         public static readonly CarProfile Heavy = new CarProfile("heavy", "Condor", "Heavy and hard to handle. Slow to get going and to turn, then the fastest of all.", CarHulls.Barrels,
             new EngineChoice("Deep", EngineVoice.Deep));
 
+        public static readonly CarProfile Kestrel = new CarProfile("kestrel", "Kestrel", "Quick exits. Release on orange and set up the next turn.", RaptorHulls.Kestrel,
+            new EngineChoice("Glide", EngineVoice.Glide));
+
+        public static readonly CarProfile Osprey = new CarProfile("osprey", "Osprey", "Holds speed in long slides. Commit early and wait for pink.", RaptorHulls.Osprey,
+            new EngineChoice("Deep", EngineVoice.Deep));
+
         /// <summary>Every car, in the order the menu goes through them.</summary>
-        public static readonly CarProfile[] All = { Light, First, Heavy };
+        public static readonly CarProfile[] All = { Light, Kestrel, First, Osprey, Heavy };
 
         /// <summary>
         /// The car picked in this PC's menu, kept between runs. Only for the menus and for setting up
