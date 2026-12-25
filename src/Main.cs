@@ -27,6 +27,8 @@ namespace HoverRacer
         };
 
         private static readonly string[] ModeNames = { "Test space", "Oval", "Figure 8", "Midnight Skyway", "Riviera Keys", "Icefall Pass", "Redbark Hollow" };
+        /// <summary>The oval, the figure 8 and the test space have only one way round.</summary>
+        public static bool HasAlternateRoute(int mode) => mode >= 3;
         private static readonly int[] NextMode = { 1, 2, 4, 5, 3, 6, 0 }; // Tab order: test space, then the tracks as the menu lists them
         private const float TrackLift = 0.3f; // tracks sit just above the floor
 

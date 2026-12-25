@@ -67,6 +67,7 @@ namespace HoverRacer
                     Laps = new LapTimer(track),
                     Place = spot + 1,
                 };
+                racer.Laps.RequireAlternate(setup.AlternateLaps, setup.Laps);
                 _racers.Add(racer);
                 racer.Craft.SetCar(entrant.Profile, tuningFor(entrant.Profile));
                 if (player)

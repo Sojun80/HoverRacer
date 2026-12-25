@@ -82,7 +82,8 @@ that makes a track faster has to be added to the layout in `GhostStore`.
 - Turns should give you something to do: slide, cut or brake. Not every turn, but more of them as a track gets
   harder. On Riviera Keys aim for about 60%.
 - Real height changes, a road that isn't very wide all the time, and scenery the road goes through and not only past.
-- Every big track has an alternate route.
+- Every big track has an alternate route. In a race everyone has to take it a set number of times (ALT LAPS), and a
+  lap that needed it and skipped it doesn't count.
 - Midnight Skyway: leave its layout and walls alone unless Sojun asks for a change there.
 - Gravity always points straight down today, so nothing can be driven upside down yet.
 

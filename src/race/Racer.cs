@@ -37,6 +37,17 @@ namespace HoverRacer
         public bool CatchUp { get; init; } = true;
         /// <summary>Time of day and fog.</summary>
         public LightChoice Light { get; init; }
+        /// <summary>How many of the laps have to go by the alternate route, on a track that has one. At most one less than the laps.</summary>
+        public int AlternateLaps { get; init; } = 1;
+
+        /// <summary>The most laps that a race can ask for by the alternate route: 0 where there is none, and in a race of one lap.</summary>
+        public static int MostAlternate(int mode, int laps) => Main.HasAlternateRoute(mode) ? laps - 1 : 0;
+        /// <summary>The number picked, kept within what this track and number of laps allow.</summary>
+        public static int FitAlternate(int mode, int laps, int picked)
+        {
+            int most = MostAlternate(mode, laps);
+            return Mathf.Clamp(picked, Mathf.Min(1, most), most);
+        }
     }
 
     /// <summary>One car in a race and how it is doing.</summary>

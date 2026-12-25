@@ -1,0 +1,35 @@
+using Godot; using HoverRacer; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// The alternate route rule in a race: godot --headless --path . res://ALT.tscn --fixed-fps 120 -- mode=6 laps=2 need=1 cars=8 refuse=1 secs=600
+// refuse=N: the player (driven by an AI) keeps to the main road until N laps weren't counted, then takes the route. 0 = it does as it's told.
+public partial class Alt : Node
+{
+    readonly Dictionary<string, float> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? v : d;
+    Main _m; Race _r; bool _done; readonly Dictionary<Racer, string> _was = new(); object _route; bool _near; double _tail;
+    static FieldInfo Fi(string n) => typeof(ComputerDriver).GetField(n, BindingFlags.NonPublic | BindingFlags.Instance);
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = float.Parse(k[1], System.Globalization.CultureInfo.InvariantCulture); }
+        ProcessPhysicsPriority = 10;
+        _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
+        _m.StartSoloRace((int)F("mode", 6), (int)F("laps", 2), (int)F("cars", 8), AiLevel.Medium, true, default, (int)F("need", 1)); _r = _m.CurrentRace;
+        GD.Print($"{_r.Track.Name}: fork {_r.Player.Laps.ToFork:0} m into the lap, on the {(_r.Player.Laps.ForkOnRight ? "right" : "left")}, {_r.LapCount} laps, {_r.Player.Laps.AlternateNeeded} by {_r.Track.Branch?.Name}");
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_done) return; var me = _r.Player;
+        if (!me.Finished && me.Craft.Controls is PlayerControls) { me.Craft.Controls = new ComputerDriver(_r, me); _route = Fi("_alternate").GetValue(me.Craft.Controls); }
+        if (me.Craft.Controls is ComputerDriver driver) { bool no = me.Laps.LapsNotCounted < F("refuse", 0); Fi("_alternate").SetValue(driver, no ? null : _route); if (no) Fi("_line").SetValue(driver, Fi("_main").GetValue(driver)); }
+        foreach (var c in _r.Racers)
+        {
+            string now = $"lap {c.Laps.Lap} alternate {c.Laps.AlternateDone}/{c.Laps.AlternateNeeded}{(c.Laps.MustTakeAlternate ? " MUST" : "")}{(c.Laps.MissedAlternate ? " MISSED" : "")} not counted {c.Laps.LapsNotCounted}{(c.Finished ? " FINISHED " + Main.FormatTime(c.FinishTime) : "")}";
+            if (_was.GetValueOrDefault(c) != now && (!c.Finished || !(_was.GetValueOrDefault(c) ?? "").Contains("FINISHED"))) { _was[c] = now; GD.Print($"{_r.Clock:0.0}s {c.Name,-6} place {c.Place} at {c.Distance:0} m: {now}"); }
+        }
+        bool near = me.Laps.MustTakeAlternate && me.Laps.ToFork > 0 && me.Laps.ToFork < Mathf.Max(250, me.Craft.LinearVelocity.Length() * 6);
+        if (near && !_near) GD.Print($"{_r.Clock:0.0}s told to steer for it {me.Laps.ToFork:0} m before, at {me.Craft.SpeedKmh:0} km/h"); _near = near;
+        if (_r.Racers.All(c => c.Finished) || _r.Clock > F("secs", 600))
+        {
+            if ((_tail += d) < 1) return; _done = true;
+            GD.Print($"RESULT {_r.Racers.Count(c => c.Finished)} of {_r.Racers.Count} finished, all with enough alternate laps: {_r.Racers.Where(c => c.Finished).All(c => c.Laps.AlternateLaps >= c.Laps.AlternateNeeded)}. " + string.Join("  ", _r.Standings.Select(c => $"{c.Place}.{c.Name} {c.Laps.AlternateLaps}"))); GameAudio.QuitGame(GetTree());
+        }
+    }
+}

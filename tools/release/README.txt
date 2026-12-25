@@ -68,6 +68,9 @@ RACES (Dec 24)
 RACE on the title screen: you against up to seven AI racers. Pick the
 track, laps (4 to start with), how many cars, EASY, MEDIUM or HARD, and
 catch-up, which keeps the AI racers near you. You start at the back.
+ALT LAPS is how many laps have to go by the track's alternate route. ALT 0/1
+at the top right counts them. The game tells you when a lap has to be one, and
+if you skip it then, the lap doesn't count and you drive it again.
 
 NETWORK RACE: up to eight people, each on their own PC. Step by step,
 with the Windows firewall question: see RACE-ONLINE.txt.

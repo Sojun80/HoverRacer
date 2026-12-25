@@ -94,6 +94,11 @@ namespace HoverRacer
             _places.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             AddChild(_places);
 
+            // The alternate route a race asks for: hidden when it asks for none.
+            _alternate = new AlternatePrompt { Name = "Alternate", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _alternate.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            AddChild(_alternate);
+
             // A short message low in the middle, big enough to read while driving.
             _notice = AddLabel(Vector2.Zero, 32);
             _notice.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
@@ -118,6 +123,7 @@ namespace HoverRacer
         public void SetRace(Race race)
         {
             _places.SetRace(race);
+            _alternate.SetRace(race);
             _map.Race = race;
             if (race != null && !_inRace)
             {
@@ -139,6 +145,7 @@ namespace HoverRacer
         }
 
         private RacePlaces _places;
+        private AlternatePrompt _alternate;
         private bool _inRace, _helpWasOn;
 
         /// <summary>The track, route, distance along the lap, x y z and heading, in the bottom left.</summary>

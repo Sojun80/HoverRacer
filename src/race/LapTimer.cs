@@ -7,7 +7,7 @@ namespace HoverRacer
     /// safe reset to the last checkpoint if you leave the road. Deliberately
     /// simple for now (no splits or medals yet).
     /// </summary>
-    public class LapTimer
+    public partial class LapTimer
     {
         private const double OffTrackTime = 1.0;
         private const double JammedTime = 2.0;
@@ -61,7 +61,7 @@ namespace HoverRacer
         /// <summary>Why the craft last counted as off the track (for testing).</summary>
         public string OffReason { get; private set; } = "";
 
-        /// <summary>Laps finished by way of the alternate route. Race rules can require a number of these later.</summary>
+        /// <summary>Laps finished by way of the alternate route. A race can require a number of these: see LapTimer.Alternate.cs.</summary>
         public int AlternateLaps { get; private set; }
         /// <summary>Best lap by each route, or -1.</summary>
         public double BestMainTime { get; private set; } = -1;
@@ -88,7 +88,7 @@ namespace HoverRacer
             _help.Restart();
             _onBranch = false;
             _lastCheckpointOnBranch = false;
-            _branchThisLap = false;
+            ClearAlternate();
             _safeIndex = 0;
             _safeOnBranch = false;
             _wrongTime = 0;
@@ -105,18 +105,28 @@ namespace HoverRacer
         {
             get
             {
-                int n = Path.Count, last = Path.Checkpoints[_lastCheckpoint];
-                int leg = Path.Wrap(Path.Checkpoints[_nextCheckpoint] - last);
-                if (leg == 0) leg = n; // a track with only a start line
-                int done = Path.Wrap(_index - last);
-                if (done > leg)
-                {
-                    done = done - leg < n - done ? leg : done - n; // past it without driving through, or backing up
-                }
-
+                int round = RoundTo(out bool atGate);
+                // A lap that skipped the alternate route it needs goes no further than the fork, so that can't gain a place either.
+                if (Missed(round)) (round, atGate) = (Path.SplitMain, true);
                 // Plus how far it is past that sample, so two cars side by side don't swap places every 2 m.
-                return ((Lap - 1) * n + last + done) * TrackPath.Step + (done < leg ? _past : 0.0f);
+                return ((Lap - 1) * Path.Count + round) * TrackPath.Step + (atGate ? 0.0f : _past);
             }
+        }
+
+        /// <summary>Samples raced this lap, no further than the next checkpoint. Below 0 before the start line.</summary>
+        private int RoundTo(out bool atGate)
+        {
+            int n = Path.Count, last = Path.Checkpoints[_lastCheckpoint];
+            int leg = Path.Wrap(Path.Checkpoints[_nextCheckpoint] - last);
+            if (leg == 0) leg = n; // a track with only a start line
+            int done = Path.Wrap(_index - last);
+            if (done > leg)
+            {
+                done = done - leg < n - done ? leg : done - n; // past it without driving through, or backing up
+            }
+
+            atGate = done >= leg;
+            return last + done;
         }
 
         /// <summary>The nearest sample of the main road (its place level with the car on the alternate route).</summary>
@@ -199,11 +209,7 @@ namespace HoverRacer
                 road = Path.Branch;
                 at = _branchIndex = Nearest(road, _branchIndex, pos);
                 _index = Path.BranchToMain(_branchIndex);
-                if (_branchIndex > road.Count / 2)
-                {
-                    _branchThisLap = true;
-                }
-
+                OnBranchAt(_branchIndex);
                 if (_branchIndex >= road.Count - 2)
                 {
                     _onBranch = false; // back on the main road
@@ -259,7 +265,15 @@ namespace HoverRacer
             {
                 _lastCheckpoint = _nextCheckpoint;
                 _lastCheckpointOnBranch = _onBranch;
-                if (_nextCheckpoint == 0)
+                if (_nextCheckpoint == 0 && MustTakeAlternate)
+                {
+                    // The alternate route was needed this lap and skipped: the same lap again.
+                    LapsNotCounted++;
+                    LastEvent = "Lap not counted";
+                    _branchEntered = false;
+                    CurrentLapTime = 0;
+                }
+                else if (_nextCheckpoint == 0)
                 {
                     LastLapTime = CurrentLapTime;
                     if (BestLapTime < 0 || LastLapTime < BestLapTime)
@@ -282,7 +296,7 @@ namespace HoverRacer
                         BestMainTime = BestMainTime < 0 ? LastLapTime : System.Math.Min(BestMainTime, LastLapTime);
                     }
 
-                    _branchThisLap = false;
+                    _branchThisLap = _branchEntered = false;
                     Lap++;
                     CurrentLapTime = 0;
                 }

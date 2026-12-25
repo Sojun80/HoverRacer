@@ -26,7 +26,7 @@ namespace HoverRacer
         private readonly List<Choice> _choices = new List<Choice>();
 
         // A race on this PC alone.
-        private int _soloMode = 4, _soloLaps = RaceSetup.DefaultLaps, _soloCars = RaceSetup.MaxCars;
+        private int _soloMode = 4, _soloLaps = RaceSetup.DefaultLaps, _soloAlternate = 1, _soloCars = RaceSetup.MaxCars;
         private AiLevel _level = AiLevel.Medium;
         private bool _catchUp = true;
         private static readonly string[] Levels = { "EASY", "MEDIUM", "HARD" };
@@ -63,7 +63,10 @@ namespace HoverRacer
             AddGap(solo, 16);
             AddChoice(solo, () => $"TRACK   <  {Main.TrackName(_soloMode).ToUpper()}  >", d => _soloMode = StepTrack(_soloMode, d));
             AddLightRows(solo);
-            AddChoice(solo, () => $"LAPS   <  {_soloLaps}  >", d => _soloLaps = Round(_soloLaps + d, 1, 9));
+            HBoxContainer soloLaps = AddPair(solo);
+            AddChoice(soloLaps, () => $"LAPS   <  {_soloLaps}  >", d => _soloLaps = Round(_soloLaps + d, 1, 9));
+            AddChoice(soloLaps, () => AlternateText(_soloMode, _soloLaps, _soloAlternate), d => _soloAlternate = StepAlternate(_soloMode, _soloLaps, _soloAlternate, d));
+            JoinPair(soloLaps);
             AddChoice(solo, () => $"CARS   <  {_soloCars}  >", d => _soloCars = Round(_soloCars + d, 2, RaceSetup.MaxCars));
             AddChoice(solo, () => $"AI RACERS   <  {Levels[(int)_level]}  >", d => _level = (AiLevel)Round((int)_level + d, 0, 2));
             AddChoice(solo, () => CatchUpText(_catchUp), _ => _catchUp = !_catchUp);
@@ -73,7 +76,7 @@ namespace HoverRacer
             {
                 GameSettings.SaveNumber("race", "track", _soloMode);
                 SaveLevel();
-                Game.Load(_soloMode, () => Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp, LightChoice.Load()));
+                Game.Load(_soloMode, () => Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp, LightChoice.Load(), RaceSetup.FitAlternate(_soloMode, _soloLaps, _soloAlternate)));
             });
             AddButton(solo, "BACK", "", () => Show(Screen.Title));
 
@@ -114,14 +117,14 @@ namespace HoverRacer
             _lobbyRace = AddHeading(lobby, "", 22, Dim);
             RaceOptions Options() => Game.Net.Options;
             _hostRows.Add(AddChoice(lobby, () => $"TRACK   <  {Main.TrackName(Options().Mode).ToUpper()}  >", d => { Options().Mode = StepTrack(Options().Mode, d); Game.Net.OptionsChanged(); }));
-            HBoxContainer light = AddPair(lobby), size = AddPair(lobby);
+            HBoxContainer light = AddPair(lobby), laps = AddPair(lobby), rivals = AddPair(lobby);
             _hostRows.Add(AddChoice(light, () => TimeText(Options().Light), d => { Options().Light = Options().Light.StepTime(d); Game.Net.OptionsChanged(); }));
             _hostRows.Add(AddChoice(light, () => FogText(Options().Light), d => { Options().Light = Options().Light.StepFog(d); Game.Net.OptionsChanged(); }));
-            _hostRows.Add(AddChoice(size, () => $"LAPS   <  {Options().Laps}  >", d => { Options().Laps = Round(Options().Laps + d, 1, 9); Game.Net.OptionsChanged(); }));
-            _hostRows.Add(AddChoice(size, () => $"AI RACERS   <  {(Options().Computers == 0 ? "NONE" : Options().Computers.ToString())}  >", d => { Options().Computers = Round(Options().Computers + d, 0, RaceSetup.MaxCars - 1); Game.Net.OptionsChanged(); }));
-            JoinPair(light);
-            JoinPair(size);
-            _aiRows.Add(AddChoice(lobby, () => $"AI LEVEL   <  {Levels[(int)Options().Level]}  >", d => { Options().Level = _level = (AiLevel)Round((int)Options().Level + d, 0, 2); SaveLevel(); Game.Net.OptionsChanged(); }));
+            _hostRows.Add(AddChoice(laps, () => $"LAPS   <  {Options().Laps}  >", d => { Options().Laps = Round(Options().Laps + d, 1, 9); Game.Net.OptionsChanged(); }));
+            _hostRows.Add(AddChoice(laps, () => AlternateText(Options().Mode, Options().Laps, Options().AlternateLaps), d => { Options().AlternateLaps = StepAlternate(Options().Mode, Options().Laps, Options().AlternateLaps, d); Game.Net.OptionsChanged(); }));
+            _hostRows.Add(AddChoice(rivals, () => $"AI RACERS   <  {(Options().Computers == 0 ? "NONE" : Options().Computers.ToString())}  >", d => { Options().Computers = Round(Options().Computers + d, 0, RaceSetup.MaxCars - 1); Game.Net.OptionsChanged(); }));
+            _aiRows.Add(AddChoice(rivals, () => $"AI LEVEL   <  {Levels[(int)Options().Level]}  >", d => { Options().Level = _level = (AiLevel)Round((int)Options().Level + d, 0, 2); SaveLevel(); Game.Net.OptionsChanged(); }));
+            foreach (HBoxContainer pair in new[] { light, laps, rivals }) JoinPair(pair);
             _aiRows.Add(AddChoice(lobby, () => CatchUpText(Options().CatchUp), _ => { Options().CatchUp = _catchUp = !Options().CatchUp; SaveLevel(); Game.Net.OptionsChanged(); }));
             AddChoice(lobby, () => $"YOUR COLOR   <  {CarPaint.Names[Game.Net.Players.FirstOrDefault(p => p.Id == Game.Net.MyId)?.Paint ?? _myPaint]}  >", d =>
             {
@@ -254,6 +257,15 @@ namespace HoverRacer
             right.FocusNeighborTop = right.GetPathTo(left);
         }
 
+        /// <summary>How many laps have to go by the alternate route. The number picked is remembered, and shown cut to fit the laps.</summary>
+        private static string AlternateText(int mode, int laps, int picked) => $"ALT LAPS   <  {(RaceSetup.MostAlternate(mode, laps) == 0 ? "NONE" : RaceSetup.FitAlternate(mode, laps, picked).ToString())}  >";
+
+        private static int StepAlternate(int mode, int laps, int picked, int direction)
+        {
+            int most = RaceSetup.MostAlternate(mode, laps);
+            return most == 0 ? picked : Round(RaceSetup.FitAlternate(mode, laps, picked) + direction, 1, most);
+        }
+
         private static string TimeText(LightChoice light) => $"TIME   <  {light.TimeName}  >";
         private static string FogText(LightChoice light) => $"FOG   <  {light.FogName}  >";
 
@@ -311,7 +323,7 @@ namespace HoverRacer
                     + $"\n{Allow}";
                 _lobbyPlayers.Text = string.Join("\n", net.Players.Select((p, i) => $"{i + 1}   {p.Name}{(p.Id == net.MyId ? "   (you)" : "")}   ·   {CarPaint.Names[p.Paint].ToLower()} {CarProfile.Find(p.Car)?.Name}"));
                 _lobbyRace.Visible = !host;
-                _lobbyRace.Text = $"{Main.TrackName(net.Options.Mode)}   ·   {net.Options.Laps} lap{(net.Options.Laps == 1 ? "" : "s")}   ·   {Computers(net)}{(net.Options.Light.InWords == "" ? "" : $"   ·   {net.Options.Light.InWords}")}";
+                _lobbyRace.Text = $"{Main.TrackName(net.Options.Mode)}   ·   {net.Options.Laps} lap{(net.Options.Laps == 1 ? "" : "s")}{AlternateInWords(net.Options)}   ·   {Computers(net)}{(net.Options.Light.InWords == "" ? "" : $"   ·   {net.Options.Light.InWords}")}";
                 foreach (Button row in _hostRows) row.Visible = host;
                 foreach (Button row in _aiRows) row.Visible = host && net.Options.Computers > 0;
                 _startRace.Visible = host;
@@ -331,6 +343,12 @@ namespace HoverRacer
             {
                 ShowResults();
             }
+        }
+
+        private static string AlternateInWords(RaceOptions options)
+        {
+            int n = RaceSetup.FitAlternate(options.Mode, options.Laps, options.AlternateLaps);
+            return n == 0 ? "" : $", {n} by the alternate route";
         }
 
         private static string Computers(NetSession net)

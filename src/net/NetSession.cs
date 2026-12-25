@@ -305,7 +305,7 @@ namespace HoverRacer
         {
             SendAll(NetPacket.Make(NetMessage.Lobby, w =>
             {
-                w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); w.Write((byte)Options.Computers); w.Write((byte)Options.Level); w.Write(Options.CatchUp); WriteLight(w); w.Write(Now != Phase.Lobby);
+                w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); w.Write((byte)Options.AlternateLaps); w.Write((byte)Options.Computers); w.Write((byte)Options.Level); w.Write(Options.CatchUp); WriteLight(w); w.Write(Now != Phase.Lobby);
                 w.Write((byte)_players.Count);
                 foreach (NetPlayer p in _players)
                 {
@@ -351,7 +351,7 @@ namespace HoverRacer
             foreach (NetPlayer p in _players) p.Ready = false;
             SendAll(NetPacket.Make(NetMessage.SetUp, w =>
             {
-                w.Write(_raceNumber); w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); WriteLight(w); w.Write((byte)seats.Length);
+                w.Write(_raceNumber); w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); w.Write((byte)Options.AlternateLaps); WriteLight(w); w.Write((byte)seats.Length);
                 foreach (NetSeat s in seats)
                 {
                     w.Write((byte)s.Owner); w.Write(s.Computer); w.Write(s.Name); w.Write((byte)s.Paint); w.Write(s.Car);
@@ -379,7 +379,7 @@ namespace HoverRacer
             RaceGoingOn = false;
             Now = Phase.Loading;
             var grid = seats.Select(s => new Entrant(s.Name, s.Owner != MyId ? Driver.Remote : (s.Computer ? Driver.Computer : Driver.Player), s.Paint, s.Car, RemoteComputer: s.Computer && s.Owner != MyId)).ToList();
-            SetUpRace?.Invoke(new RaceSetup(mode, laps, grid) { Level = Options.Level, CatchUp = Options.CatchUp, Light = Options.Light }, _tuning);
+            SetUpRace?.Invoke(new RaceSetup(mode, laps, grid) { Level = Options.Level, CatchUp = Options.CatchUp, Light = Options.Light, AlternateLaps = RaceSetup.FitAlternate(mode, laps, Options.AlternateLaps) }, _tuning);
         }
 
         /// <summary>This PC has the race loaded and its cars on the grid.</summary>
@@ -845,6 +845,7 @@ namespace HoverRacer
         {
             Options.Mode = r.ReadByte();
             Options.Laps = r.ReadByte();
+            Options.AlternateLaps = r.ReadByte();
             Options.Computers = r.ReadByte();
             Options.Level = (AiLevel)Math.Min((int)r.ReadByte(), (int)AiLevel.Hard);
             Options.CatchUp = r.ReadBoolean();
@@ -866,7 +867,7 @@ namespace HoverRacer
         private void HearSetUp(BinaryReader r)
         {
             int number = r.ReadInt32();
-            int mode = r.ReadByte(), laps = r.ReadByte();
+            int mode = r.ReadByte(), laps = r.ReadByte(), alternate = r.ReadByte();
             LightChoice light = LightChoice.From(r.ReadByte(), r.ReadByte());
             int count = r.ReadByte();
             var seats = new NetSeat[count];
@@ -885,6 +886,7 @@ namespace HoverRacer
             _raceNumber = number;
             _tuning = tuning;
             Options.Light = light;
+            Options.AlternateLaps = alternate;
             Load(seats, mode, laps);
         }
 
