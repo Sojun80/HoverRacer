@@ -24,8 +24,6 @@ namespace HoverRacer
         public float Slips { get; init; } = 1.0f;
         /// <summary>Share of laps on which it takes a track's alternate route.</summary>
         public float Explorer { get; init; } = 0.3f;
-        /// <summary>The car it drives, by CarProfile Id.</summary>
-        public string Car { get; init; } = "car_1";
         /// <summary>Metres it likes to run to the right (+) or left (-) of the usual line.</summary>
         public float Side { get; init; }
     }
@@ -36,13 +34,41 @@ namespace HoverRacer
         public static readonly AiRacer[] Racers =
         {
             new AiRacer("Vesper", 5) { Form = 1.0f, Bold = 0.7f, Defend = 0.6f, Slips = 0.6f, Explorer = 0.25f, Side = 0.4f },
-            new AiRacer("Rook", 6) { Car = "heavy", Form = 0.65f, Bold = 0.8f, Defend = 1.0f, Slips = 1.0f, Explorer = 0.1f, Side = -0.6f },
-            new AiRacer("Juno", 4) { Car = "light", Form = 0.35f, Bold = 0.6f, Defend = 0.4f, Slips = 0.8f, Explorer = 0.5f, Side = 0.9f },
+            new AiRacer("Rook", 6) { Form = 0.65f, Bold = 0.8f, Defend = 1.0f, Slips = 1.0f, Explorer = 0.1f, Side = -0.6f },
+            new AiRacer("Juno", 4) { Form = 0.35f, Bold = 0.6f, Defend = 0.4f, Slips = 0.8f, Explorer = 0.5f, Side = 0.9f },
             new AiRacer("Pike", 2) { Form = 0.0f, Bold = 1.0f, Defend = 0.5f, Slips = 1.6f, Explorer = 0.35f, Side = -1.1f },
-            new AiRacer("Tansy", 3) { Car = "light", Form = -0.3f, Bold = 0.3f, Defend = 0.2f, Slips = 0.7f, Explorer = 0.7f, Side = 1.4f },
-            new AiRacer("Brick", 1) { Car = "heavy", Form = -0.65f, Bold = 0.5f, Defend = 0.9f, Slips = 1.2f, Explorer = 0.15f, Side = -0.2f },
+            new AiRacer("Tansy", 3) { Form = -0.3f, Bold = 0.3f, Defend = 0.2f, Slips = 0.7f, Explorer = 0.7f, Side = 1.4f },
+            new AiRacer("Brick", 1) { Form = -0.65f, Bold = 0.5f, Defend = 0.9f, Slips = 1.2f, Explorer = 0.15f, Side = -0.2f },
             new AiRacer("Dot", 7) { Form = -1.0f, Bold = 0.2f, Defend = 0.1f, Slips = 1.3f, Explorer = 0.45f, Side = 0.2f },
         };
+
+        /// <summary>
+        /// How much harder or easier an AI racer drives each car, so that who is quick and who is slow stays the same in any of them.
+        /// Measured against the Kingfisher with tools/test/Ai.cs.txt (solo, clean=1); measure a car again when its numbers in craft.cfg change a lot.
+        /// </summary>
+        public static readonly Dictionary<string, float> CarPace = new Dictionary<string, float>
+        {
+            ["light"] = 0.975f, ["kestrel"] = 0.985f, ["magpie_o"] = 0.995f, ["magpie_u"] = 0.995f, ["magpie"] = 0.995f, ["osprey"] = 1.005f,
+            ["heavy"] = 1.01f, ["lyrebird"] = 1.01f, ["magpie_x2"] = 1.01f, // the Kingfisher and the Magpie Offset need nothing
+        };
+
+        // The cars in the order they get their next turn: a race takes from the front and puts them at the back.
+        private static readonly List<string> Waiting = new List<string>();
+
+        /// <summary>
+        /// A different car for each AI racer, and none that a person drives. The ones that waited longest go first,
+        /// so all of them turn up within two races; who gets which is luck. In a network race the host picks for everyone.
+        /// </summary>
+        private static List<string> PickCars(int count, IEnumerable<string> theirs)
+        {
+            var random = AiField.Seed is int seed ? new System.Random(seed) : new System.Random();
+            if (Waiting.Count == 0) Waiting.AddRange(CarProfile.All.Select(c => c.Id).OrderBy(_ => random.Next()));
+            var cars = Waiting.Except(theirs).Take(count).ToList();
+            foreach (string car in cars) Waiting.Remove(car);
+            cars = cars.OrderBy(_ => random.Next()).ToList();
+            Waiting.AddRange(cars);
+            return cars;
+        }
 
         /// <summary>The racer with that name, or one of them by number for a car with some other name.</summary>
         public static AiRacer Find(string name, int index)
@@ -55,15 +81,16 @@ namespace HoverRacer
         /// in front, people at the back, so there is a pack to come through. An AI racer whose
         /// colour a person has already takes one that is free.
         /// </summary>
-        public static List<Entrant> FillGrid(IReadOnlyList<Entrant> people, int cars = RaceSetup.MaxCars)
+        public static List<Entrant> FillGrid(IReadOnlyList<Entrant> people, int size = RaceSetup.MaxCars)
         {
             var free = Enumerable.Range(0, CarPaint.Colors.Length).Except(people.Select(p => p.Paint)).ToList();
-            int count = System.Math.Clamp(cars - people.Count, 0, Racers.Length);
+            int count = System.Math.Clamp(size - people.Count, 0, Racers.Length);
             // With fewer spots than racers, leave some out evenly, so there is still a quick one and a slow one.
             var chosen = Enumerable.Range(0, count).Select(k => Racers[count == 1 ? Racers.Length / 2 : k * (Racers.Length - 1) / (count - 1)]).ToList();
             foreach (AiRacer r in chosen) free.Remove(r.Paint);
             var taken = new HashSet<int>(people.Select(p => p.Paint));
             var grid = new List<Entrant>();
+            List<string> cars = PickCars(chosen.Count, people.Select(p => p.Profile.Id));
             foreach (AiRacer r in chosen)
             {
                 int paint = r.Paint;
@@ -74,7 +101,7 @@ namespace HoverRacer
                     taken.Add(paint);
                 }
 
-                grid.Add(new Entrant(r.Name, Driver.Computer, paint, r.Car));
+                grid.Add(new Entrant(r.Name, Driver.Computer, paint, cars[grid.Count]));
             }
 
             grid.AddRange(people);

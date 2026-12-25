@@ -1,6 +1,6 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
 // A race for the AI drivers, with their numbers: godot --headless --path . res://AI.tscn --fixed-fps 120 --
-//   mode=4 level=easy|medium|hard laps=4 cars=8 people=1 (stand-in players, driven by the hard AI at pace= of its best, pace2= for the second) clumsy=4 (they go off that often) pace=0.97 seed=1 catchup=0|1 solo=2 (only that racer) car=car_1|light|kestrel|osprey|heavy secs=400 log=30 v=1
+//   mode=4 level=easy|medium|hard laps=4 cars=8 people=1 (stand-in players, driven by the hard AI at pace= of its best, pace2= for the second) clumsy=4 (they go off that often) pace=0.97 seed=1 catchup=0|1 solo=2 (only that racer) car=ID clean=1 (no mistakes, no good or bad days) form=0 table=ID:PACE,ID:PACE old=1 (the cars as they were to build 14) secs=400 log=30 v=1
 public partial class Ai : Node
 {
     readonly Dictionary<string,string> A=new(); string S(string k,string d)=>A.TryGetValue(k,out var v)?v:d; float F(string k,float d)=>A.TryGetValue(k,out var v)?float.Parse(v,System.Globalization.CultureInfo.InvariantCulture):d;
@@ -10,10 +10,15 @@ public partial class Ai : Node
         foreach(var a in OS.GetCmdlineUserArgs()){var k=a.Split('=');A[k[0]]=k.Length>1?k[1]:"1";}
         _v=F("v",0)>0;AiField.Seed=(int)F("seed",1);var level=Enum.Parse<AiLevel>(S("level","medium"),true);
         _m=new Main{Name="Main"};AddChild(_m);((MainMenu)typeof(Main).GetField("_menu",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
-        var people=new List<Entrant>();for(int i=0;i<(int)F("people",0);i++)people.Add(new Entrant("PLAYER"+(i+1),i==0?Driver.Player:Driver.Computer,i));
+        var people=new List<Entrant>();for(int i=0;i<(int)F("people",0);i++)people.Add(new Entrant("PLAYER"+(i+1),i==0?Driver.Player:Driver.Computer,i,S("mycar","car_1")));
+        if(A.ContainsKey("table"))foreach(var q in S("table","").Split(',')){var z=q.Split(':');AiRoster.CarPace[z[0]]=float.Parse(z[1],System.Globalization.CultureInfo.InvariantCulture);}
+        if(F("old",0)>0)AiRoster.CarPace.Clear();
+        if(F("picks",0)>0){var had=new HashSet<string>();for(int g=1;g<=6;g++){var them=new List<Entrant>{new("You",Driver.Player,0,CarProfile.All[g].Id),new("Other",Driver.Remote,1,CarProfile.All[g+1].Id)};var f=AiRoster.FillGrid(them,g<4?8:5);var ids=f.Select(e=>e.Car).ToList();had.UnionWith(ids);GD.Print($"PICKS race {g}: {string.Join(" ",f.Select(e=>e.Name+"="+e.Car))}, all different {ids.Distinct().Count()==ids.Count}, cars seen so far {had.Count}");}}
         List<Entrant> grid=A.ContainsKey("solo")?new(){new Entrant(AiRoster.Racers[(int)F("solo",0)].Name,Driver.Computer,1,S("car","car_1"))}:AiRoster.FillGrid(people,(int)F("cars",8));
+        if(F("old",0)>0)grid=grid.Select(e=>e.Driver==Driver.Player?e:e with{Car=e.Name is "Rook" or "Brick"?"heavy":e.Name is "Juno" or "Tansy"?"light":"car_1"}).ToList();
         _r=_m.StartRace(new RaceSetup((int)F("mode",4),(int)F("laps",4),grid){Level=level,CatchUp=F("catchup",1)>0});
         foreach(var r in _r.Racers){_cars.Add(new Car{R=r});
+            if(F("clean",0)>0){var q=(ComputerDriver)r.Craft.Controls;void C(string n,object v)=>typeof(ComputerDriver).GetField(n,BindingFlags.NonPublic|BindingFlags.Instance).SetValue(q,v);C("_nextSlip",1e9);C("_form",1+q.Skill.Spread*F("form",q.Who.Form));}
             if(r.Name.StartsWith("PLAYER")){var d=new ComputerDriver(_r,r);void P(string n,object v)=>typeof(ComputerDriver).GetField(n,BindingFlags.NonPublic|BindingFlags.Instance).SetValue(d,v);P("<Skill>k__BackingField",new AiSkill{Corner=1,Straight=1.2f,Slips=.35f,Reaction=.2f,Boost=1});P("_form",F(r.Name=="PLAYER2"?"pace2":"pace",0.97f));r.Craft.Controls=d;typeof(Racer).GetField("<Entrant>k__BackingField",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(r,r.Entrant with{Driver=Driver.Player});}}
         _r.Knocked+=(a,b,v,at)=>{_cars[a.Index].Bumps++;_cars[b.Index].Bumps++;if(_r.Clock<12)_early++;if(_v)_log.Add($"{_r.Clock:0.0} knock {a.Name} {b.Name} {v:0.0} m/s at {Where(_cars[a.Index])}/{Where(_cars[b.Index])} {a.Craft.SpeedKmh:0}/{b.Craft.SpeedKmh:0} km/h {State(_cars[a.Index])} | {State(_cars[b.Index])}");};
         ProcessPhysicsPriority=10;_sw.Start(); }

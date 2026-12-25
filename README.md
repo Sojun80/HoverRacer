@@ -148,7 +148,8 @@ everyone is home.
 
 ## AI racers
 Races can be filled up with AI racers: Vesper, Rook, Juno, Pike, Tansy, Brick and Dot, each with its own
-colour, car and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route).
+colour and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route). Each race gives them a new mix of cars, all different and none the same as yours, so all 11 turn up within two
+races (RACE AGAIN on one PC keeps the cars it had). Who is quick and who is slow stays the same whichever car they get.
 They use the same controls and the same cars as you, energy boost included, and get no extra speed.
 
 - **Easy:** gentle corners, no energy boost, waits for you.

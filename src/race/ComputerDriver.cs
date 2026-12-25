@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 namespace HoverRacer
 {
@@ -31,6 +32,7 @@ namespace HoverRacer
         private readonly Random _random;
         private readonly int _turnToThink;
         private readonly float _form;            // this driver's pace on this day, about 1
+        private readonly float _carPace;         // and what evens out the car it drives
         private readonly float _room;            // sideways metres it wants between cars
         private RacingLine _line;
         private int _i = -1;
@@ -60,6 +62,7 @@ namespace HoverRacer
             _random = _field.Dice();
             _turnToThink = me.Index;
             _form = 1.0f + skill.Spread * (racer.Form + 0.2f * (Roll() * 2.0f - 1.0f)); // good and bad days, but the best stay the best
+            _carPace = AiRoster.CarPace.GetValueOrDefault(me.Craft.Profile.Id, 1.0f);
             _room = Mathf.Lerp(4.0f, 3.1f, racer.Bold);
             _reaction = skill.Reaction * (0.25f + 0.75f * Roll());
             _nextSlip = 8.0 + NextSlip();
@@ -105,7 +108,7 @@ namespace HoverRacer
             }
 
             bool coolDown = _me.Finished;
-            float pace = _form * (1.0f + _field.CatchUpFor(_me, Who, Skill));
+            float pace = _form * _carPace * (1.0f + _field.CatchUpFor(_me, Who, Skill));
             _tick++;
             bool settled = line.Steady[i];
             Slip(line, i, speed, settled || coolDown);
