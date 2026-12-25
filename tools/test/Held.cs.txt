@@ -1,5 +1,5 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq;
-// The going-nowhere put-back: a car boxed in on Redbark Hollow's open ground, with the clock running, rocking (throttle then
+// The going-nowhere put-back: a car boxed in beside the road on Redbark Hollow (in front of the fence), with the clock running, rocking (throttle then
 // reverse), holding reverse and parked with nothing held, and one on the road turning round slowly on full lock.
 // Says when each one is put back. godot --headless --path . res://Held.tscn --fixed-fps 60
 public partial class Held : Node3D
@@ -29,7 +29,7 @@ public partial class Held : Node3D
             _made = true; var tune = new CraftTuning(); tune.Load("res://tuning/craft.cfg", out _, CarProfile.All[1].Id); int n = 0;
             foreach (var kind in new[] { "rocking", "reverse", "parked", "turning" })
             {
-                int i = 120 + 40 * n++; Vector3 at = _p.Points[i] + _p.Rights[i] * (kind == "turning" ? 0 : _p.HalfWidth(i) + 30);
+                int i = 120 + 40 * n++; Vector3 at = _p.Points[i] + _p.Rights[i] * (kind == "turning" ? 0 : _p.HalfWidth(i) + 11);
                 var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 40, at + Vector3.Down * 60, 1)); if (hit.Count > 0) at.Y = ((Vector3)hit["position"]).Y;
                 var box = new StaticBody3D { CollisionLayer = 2 | 1, Position = at }; AddChild(box);
                 if (kind != "turning") foreach (var (o, s) in new[] { (new Vector3(4, 2, 0), new Vector3(0.5f, 6, 12)), (new Vector3(-4, 2, 0), new Vector3(0.5f, 6, 12)), (new Vector3(0, 2, 6), new Vector3(8, 6, 0.5f)), (new Vector3(0, 2, -6), new Vector3(8, 6, 0.5f)) })

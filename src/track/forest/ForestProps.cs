@@ -20,7 +20,7 @@ namespace HoverRacer
         private readonly List<List<Vector2>> _bare; // patches with no fence round them, where nothing grows
         private readonly ForestCrowd _crowd = new ForestCrowd { Name = "Trees" };
         private readonly RandomNumberGenerator _random = new RandomNumberGenerator { Seed = 5 };
-        private readonly StaticBody3D _solid;
+        private readonly List<Vector3> _solid = new List<Vector3>();
         private readonly CameraTrunks _trunks = new CameraTrunks { Name = "CameraTrunks" };
         private readonly CameraTrunks.Outline _giant = ForestTrees.Outline(GiantRadius, 75.0f, GiantRadius * Foot), _tree = ForestTrees.Outline(TreeRadius, 55.0f, TreeSolid), _maple = ForestTrees.Outline(0.28f, 15.0f, 1.0f);
         private readonly Dictionary<(int, int), List<(Vector2 at, float room)>> _taken = new Dictionary<(int, int), List<(Vector2, float)>>();
@@ -31,7 +31,6 @@ namespace HoverRacer
             _path = path;
             _land = land;
             _bare = bare;
-            _solid = new StaticBody3D { Name = "Solid", CollisionLayer = TrackBuilder.WallLayer, CollisionMask = 0, PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.05f, Bounce = 0.0f } };
         }
 
         public void Place(DetailSet surfaces)
@@ -57,7 +56,7 @@ namespace HoverRacer
             Undergrowth();
             _crowd.Commit();
             _parent.AddChild(_crowd);
-            _parent.AddChild(_solid);
+            SnowScenery.AddBody(_parent, "Solid", _solid, TrackBuilder.WallLayer, null, 0.05f);
             _parent.AddChild(_trunks);
         }
 
@@ -98,19 +97,26 @@ namespace HoverRacer
             return false;
         }
 
-        private bool Bare(Vector2 p)
-        {
-            foreach (List<Vector2> patch in _bare)
-            {
-                if (p.DistanceTo(patch[0]) < 90.0f && Geometry2D.IsPointInPolygon(p, patch.ToArray())) return true;
-            }
-
-            return false;
-        }
+        private bool Bare(Vector2 p) { return ForestTerrain.InPatch(_bare, p.X, p.Y); }
 
         private Vector2 Anywhere() { return _land.Min + new Vector2(_random.Randf(), _random.Randf()) * (_land.Max - _land.Min); }
 
-        private void Pillar(Vector3 at, float radius) { _solid.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = radius, Height = 14.0f }, Position = at + Vector3.Up * 5.0f }); }
+        /// <summary>
+        /// The solid part of a trunk, as flat faces like the fence's. Not a CylinderShape3D: the physics engine
+        /// put a car's hit on one at the cylinder's far end, metres above or below the car, and that threw the car through the ground.
+        /// </summary>
+        internal static void Pillar(List<Vector3> faces, Vector3 at, float radius, float low = -3.0f, float high = 16.0f)
+        {
+            int round = radius < 1.0f ? 6 : 14;
+            for (int k = 0; k < round; k++)
+            {
+                Vector3 a = at + new Vector3(Mathf.Cos(Mathf.Tau * k / round), 0.0f, Mathf.Sin(Mathf.Tau * k / round)) * radius;
+                Vector3 b = at + new Vector3(Mathf.Cos(Mathf.Tau * (k + 1) / round), 0.0f, Mathf.Sin(Mathf.Tau * (k + 1) / round)) * radius;
+                Vector3 down = Vector3.Up * low, up = Vector3.Up * high;
+                SnowScenery.AddFace(faces, a + down, a + up, b + up, b + down);
+                faces.Add(a + up); faces.Add(b + up); faces.Add(at + up);
+            }
+        }
 
         // ---- Trees ----------------------------------------------------------------
 
@@ -128,7 +134,7 @@ namespace HoverRacer
                 var stands = new Transform3D(Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(Vector3.One * size), at);
                 _crowd.Add("Giant0", stands, Colors.White);
                 _trunks.Add(stands, _giant);
-                Pillar(at, giant.Radius * Foot);
+                Pillar(_solid, at, giant.Radius * Foot);
                 Take(new Vector2(at.X, at.Z), 12.0f);
                 if (!_path.Woods.FenceGiants) continue;
                 const int round = 14;
@@ -157,7 +163,7 @@ namespace HoverRacer
                 _crowd.Add(giant ? "Giant" + n % 2 : (small ? "Maple" : "Tree"), new Transform3D(turn, at), new Color(shade, shade, shade));
                 Take(p, giant ? 6.0f : (small ? 2.0f : 3.0f));
                 if (into < 25.0f) _trunks.Add(new Transform3D(turn, at), giant ? _giant : (small ? _maple : _tree));
-                if (!small && into < 25.0f) Pillar(at, giant ? GiantRadius * Foot * size : TreeSolid * size);
+                if (!small && into < 25.0f) Pillar(_solid, at, giant ? GiantRadius * Foot * size : TreeSolid * size);
             }
         }
 

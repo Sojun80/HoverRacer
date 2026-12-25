@@ -352,6 +352,18 @@ namespace HoverRacer
             return (fences, small);
         }
 
+        /// <summary>True inside one of the patches of forest too small for a fence.</summary>
+        public static bool InPatch(List<List<Vector2>> small, float x, float z)
+        {
+            var p = new Vector2(x, z);
+            foreach (List<Vector2> patch in small)
+            {
+                if (p.DistanceTo(patch[0]) < 90.0f && Geometry2D.IsPointInPolygon(p, patch.ToArray())) return true;
+            }
+
+            return false;
+        }
+
         /// <summary>Rounds a loop off and lays its points `step` metres apart, so there are no corners for a car to catch on.</summary>
         private static List<Vector2> Smooth(List<Vector2> loop, float step)
         {

@@ -1,0 +1,109 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq;
+// Redbark Hollow out of bounds: sends hundreds of cars off the road all round the lap, at many speeds and angles, with the game's own
+// put-backs on, and times how long each is out of play: from leaving the road until it is back on it, by itself or put back.
+// drive=back: after `slip` seconds the driver aims for the nearest road, and backs up and tries another way when something stops the car.
+// drive=wander: a player who has lost the road: throttle on, steering this way and that, never looking for it.
+// drive=follow: a player who sees where the road goes but not the trees: aims for the road well ahead, with no eye for a way round.
+// react= is how long the driver takes to see that it's stuck. raw=1 leaves the put-backs out, to find the places that hold a car for good.
+// speeds=, angles=, sides=, road=m|a, from=, to=, step=, car=, part=0/3 pick the starts; csv=FILE writes one line per car, tracks=FILE where they went.
+//   godot --headless --path . res://ASTRAY.tscn --fixed-fps 120 -- drive=back step=16 car=car_1 part=0/4
+public partial class Astray : Node3D
+{
+    class Lost : CarControls
+    {
+        public string Kind; public double Slip, T, React; public Func<Vector3, Vector3> Aim; public RandomNumberGenerator R = new();
+        double _backing, _since, _turn; Vector3 _mark; float _swing, _back;
+        public bool Trying => T > Slip;
+        public override void Update(HoverCraft c, double d)
+        {
+            T += d; Drift = Boost = false; Vector3 pos = c.GlobalPosition;
+            if (T <= Slip) { Throttle = 1; Brake = 0; Steer = 0; _mark = pos; _since = T; return; }
+            if (_backing > 0) { _backing -= d; Throttle = 0; Brake = 1; Steer = _back; if (_backing <= 0) { _mark = pos; _since = T; } return; }
+            if (pos.DistanceTo(_mark) > 4) { _mark = pos; _since = T; }
+            else if (T - _since > React) { _backing = R.RandfRange(0.8f, 1.5f); _back = R.Randf() < 0.5f ? -1 : 1; }
+            Throttle = 1; Brake = 0;
+            if (Kind == "wander") { _turn -= d; if (_turn <= 0) { _turn = R.RandfRange(0.6f, 2.2f); _swing = R.RandfRange(-0.7f, 0.7f); } Steer = _swing; return; }
+            Vector3 to = Aim(pos) - pos, nose = -c.GlobalTransform.Basis.Z; to.Y = nose.Y = 0;
+            float off = -nose.SignedAngleTo(to, Vector3.Up); Steer = Mathf.Clamp(off * 2.5f, -1, 1);
+            if (Mathf.Abs(off) > 1.2f && c.SpeedKmh > 70) { Throttle = 0; Brake = 0.6f; }
+        }
+    }
+    class Run { public HoverCraft C; public Lost D; public LapTimer Laps; public string How; public string Key; public double Out = -1, Until; public double Age, OnFor; public float Deep, Far; public int N; public List<Vector3> Went = new(); public bool Behind; public double BehindFor; public Vector3 Where; }
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    float[] L(string k, string d) => S(k, d).Split(',').Select(q => float.Parse(q, CultureInfo.InvariantCulture)).ToArray();
+    TrackPath _p; ForestTerrain _land; CarProfile _car; CraftTuning _tune; double _t; int _all, _never;
+    readonly Queue<(TrackPath r, int i, int side, float angle, float v)> _todo = new(); readonly List<Run> _runs = new();
+    readonly List<(double t, string end, string how, Vector3 where, float far, float deep, double behind, List<Vector3> went)> _done = new();
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        InputSetup.EnsureActions(); _p = TrackDefinitions.RedbarkHollow(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p)); _land = new ForestTerrain(_p, new[] { _p, _p.Branch });
+        _car = Array.Find(CarProfile.All, q => q.Id == S("car", CarProfile.All[1].Id)); _tune = new CraftTuning(); _tune.Load("res://tuning/craft.cfg", out _, _car.Id);
+        var part = S("part", "0/1").Split('/').Select(int.Parse).ToArray(); int n = 0; TrackPath r = S("road", "m") == "a" ? _p.Branch : _p;
+        for (int i = (int)F("from", 4); i <= Math.Min(r.Count - 2, (int)F("to", 1e6f)); i += (int)F("step", 16))
+            foreach (float s in L("sides", "-1,1")) foreach (float a in L("angles", "15,45,80")) foreach (float v in L("speeds", "110,190,270"))
+                if (n++ % part[1] == part[0] && !r.Gap[i]) _todo.Enqueue((r, i, (int)s, a, v));
+    }
+    (TrackPath r, int i, float past) Near(Vector3 q)
+    {
+        TrackPath road = _p; int at = 0; float best = 1e9f;
+        foreach (var r in new[] { _p, _p.Branch }) for (int k = 0; k < r.Count; k++)
+        {
+            Vector3 g = r.Points[k] - q; if (g.Y < -9) continue; // roads far below
+            float dd = new Vector2(g.X, g.Z).Length() - r.HalfWidth(k); if (r == _p.Branch && ForestTerrain.OnDeck(_p, r, k) && (Mathf.Abs(g.Y) > 3 || dd > 0.5f)) continue; // the deck counts only for a car on it
+            if (dd < best) { best = dd; road = r; at = k; }
+        }
+        return (road, at, best);
+    }
+    Vector3 Ahead((TrackPath r, int i, float past) n, int by) { int k = n.i + by; if (n.r != _p && k >= n.r.Count) return _p.Points[_p.Wrap(_p.BranchTo + k - n.r.Count)]; return n.r.Points[n.r.Wrap(k)]; }
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d; if (_t < 0.1) return; string kind = S("drive", "back"); float cap = F("wait", 40);
+        while (_runs.Count < (int)F("many", 90) && _todo.Count > 0)
+        {
+            var q = _todo.Dequeue(); Vector3 right = q.r.Rights[q.i], f = q.r.Tangents[q.i]; float a = Mathf.DegToRad(q.angle);
+            Vector3 v = (f * Mathf.Cos(a) + right * q.side * Mathf.Sin(a)).Normalized(), up = q.r.Ups[q.i];
+            var c = new HoverCraft(); AddChild(c); c.SetCar(_car, _tune);
+            c.GlobalTransform = new Transform3D(Basis.LookingAt(v, up), q.r.Points[q.i] + right * q.side * q.r.HalfWidth(q.i) * 0.5f + up * 1.3f); c.LinearVelocity = v * (q.v / 3.6f);
+            int main = q.r == _p ? q.i : _p.BranchToMain(q.i); var laps = new LapTimer(_p); laps.Restart(main); laps.StartClock(); int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= main) cp++;
+            foreach (var (n, val) in new (string, object)[] { ("_nextCheckpoint", cp % _p.Checkpoints.Length), ("_lastCheckpoint", cp - 1), ("_safeIndex", q.i), ("_safeOnBranch", q.r != _p), ("_onBranch", q.r != _p), ("_branchIndex", q.r != _p ? q.i : 0) })
+                typeof(LapTimer).GetField(n, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(laps, val);
+            int by = kind == "follow" ? 30 : 9; var drive = new Lost { Kind = kind, Slip = F("slip", 1.0f), React = F("react", 0.6f), Aim = pos => Ahead(Near(pos), by) }; drive.R.Seed = (ulong)(q.i * 977 + (int)q.angle * 31 + (int)q.v + q.side); c.Controls = drive; _all++;
+            _runs.Add(new Run { C = c, D = drive, Laps = laps, How = $"{(q.r == _p ? "m" : "a")}{q.i}{(q.side < 0 ? "L" : "R")} {q.angle:0} deg {q.v:0} km/h" });
+        }
+        for (int k = _runs.Count - 1; k >= 0; k--)
+        {
+            var r = _runs[k]; r.Age += d; Vector3 pos = r.C.GlobalPosition; Transform3D? back = A.ContainsKey("raw") ? null : r.Laps.Update(r.C, d); string end = null;
+            if (back.HasValue) end = "put back: " + r.Laps.LastEvent + " (" + r.Laps.OffReason + ")";
+            if (r.N++ % 6 == 0 || end != null)
+            {
+                var n = Near(pos); double dt = d * 6;
+                if (n.past > 1) { if (r.Out < 0) r.Out = r.Age; r.OnFor = 0; if (n.past > r.Far) { r.Far = n.past; r.Where = pos; } }
+                else if (r.C.GroundedRays >= 3) { r.OnFor += dt; if (r.Out >= 0 && r.OnFor > 0.4 && end == null) end = "drove back"; if (r.Out < 0 && r.Age > 6) end = "stayed on"; }
+                float into = _land.IntoForest(pos.X, pos.Z); if (into > 1.0f && pos.Y > _land.Height(pos) - 2) { r.BehindFor += dt; r.Deep = Mathf.Max(r.Deep, into); }
+                if (r.N % 30 == 1) r.Went.Add(pos);
+            }
+            double gone = r.Out < 0 ? 0 : r.Age - r.Out;
+            if (end == null && gone > cap) { end = "STILL OUT"; _never++; }
+            if (end == null && r.Age > 60) end = "stayed on";
+            if (end != null) { _done.Add((gone, end, r.How, pos, r.Far, r.Deep, r.BehindFor, r.Went)); r.C.QueueFree(); _runs.RemoveAt(k); }
+        }
+        if (_runs.Count == 0 && _todo.Count == 0) Report();
+    }
+    void Report()
+    {
+        string name = $"{S("drive", "back")} {_car.Id}"; var off = _done.Where(q => q.end != "stayed on").OrderBy(q => q.t).ToList(); double P(double f) => off.Count == 0 ? 0 : off[Math.Min(off.Count - 1, (int)(f * off.Count))].t;
+        GD.Print($"ASTRAY {name}{(A.ContainsKey("raw") ? " with no put-backs" : "")}: {_all} cars, {off.Count} left the road; out for {P(0.5):0.0} s (half), {P(0.9):0.0} s (9 in 10), {P(1):0.0} s (worst); over 6 s {off.Count(q => q.t > 6)}, over 10 s {off.Count(q => q.t > 10)}, over 20 s {off.Count(q => q.t > 20)}, still out after {F("wait", 40):0} s {off.Count(q => q.end == "STILL OUT")}; behind the fence {off.Count(q => q.behind > 0.5)}");
+        foreach (var g in off.GroupBy(q => q.end).OrderByDescending(g => g.Count())) GD.Print($"  {g.Count(),5}  {g.Key.Split(" (far")[0]}, typically {g.OrderBy(q => q.t).ElementAt(g.Count() / 2).t:0.0} s");
+        foreach (var q in off.AsEnumerable().Reverse().Take((int)F("show", 6))) GD.Print($"  {q.t:0.0} s, {q.end}, {q.far:0} m out{(q.behind > 0.5 ? $", behind the fence {q.behind:0.0} s" : "")} <- {q.how}, at x {q.where.X:0} y {q.where.Y:0} z {q.where.Z:0}");
+        if (A.ContainsKey("csv")) System.IO.File.WriteAllLines(A["csv"], off.Select(q => FormattableString.Invariant($"{q.how}|{q.t:0.00}|{q.end}|{q.far:0.0}|{q.deep:0.0}|{q.behind:0.0}|{q.where.X:0.0}|{q.where.Y:0.0}|{q.where.Z:0.0}|{string.Join(";", q.went.Select(v => FormattableString.Invariant($"{v.X:0.0},{v.Y:0.0},{v.Z:0.0}")))}")));
+        if (A.ContainsKey("map"))
+        {
+            using var w = new System.IO.StreamWriter(A["map"]); Vector2 lo = _land.Min, hi = _land.Max; w.WriteLine(FormattableString.Invariant($"{lo.X},{lo.Y},{hi.X},{hi.Y},4"));
+            for (float z = lo.Y; z < hi.Y; z += 4) w.WriteLine(string.Join(",", Enumerable.Range(0, (int)((hi.X - lo.X) / 4)).Select(n => FormattableString.Invariant($"{_land.Height(lo.X + n * 4, z):0.0}:{_land.IntoForest(lo.X + n * 4, z):0.0}"))));
+            foreach (var r in new[] { _p, _p.Branch }) w.WriteLine("ROAD " + string.Join(";", Enumerable.Range(0, r.Count).Select(i => FormattableString.Invariant($"{r.Points[i].X:0.0},{r.Points[i].Y:0.0},{r.Points[i].Z:0.0},{r.HalfWidth(i):0.0}"))));
+            foreach (var g in _p.Woods.Giants) { var v = ForestTerrain.GiantAt(_p, g); w.WriteLine(FormattableString.Invariant($"GIANT {v.X:0.0},{v.Z:0.0},{g.Radius:0.0}")); }
+        }
+        GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit(); _todo.Clear(); SetPhysicsProcess(false);
+    }
+}
