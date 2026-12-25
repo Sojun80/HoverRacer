@@ -141,6 +141,7 @@ namespace HoverRacer
 
             target = Mathf.Max(target, line.NeedSpeed[i]);
             cap = Mathf.Max(cap, line.NeedSpeed[i]);
+            if (line.FlatOut[i]) cap = Mathf.Max(cap, craft.BaseTopSpeed);
 
             Throttle = 1.0f;
             if (speed > target + 2.0f)

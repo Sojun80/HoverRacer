@@ -442,9 +442,9 @@ the arcade, the big jump, the esses, a hall to drive through and the last corner
 - **Main route:** past the open edge, off the last roof and down through a hotel,
   four linked slides over the plaza, a tight left and the food court hairpin, then
   four more slides out of it.
-- **Alternate route, the High Line (green, on the right):** it stays up on the roofs,
-  up to about 80 m above the main road, with four linked slides and a penthouse to drive
-  through. Then it falls through four more slides and turns down through a parking
+- **Alternate route, the High Line (green, on the right):** it starts through a
+  parking garage and stays up on the roofs, up to about 80 m above the main road, with four
+  linked slides and a penthouse to drive through. Then it falls through four more slides and turns down through a second
   garage. It is narrower, and about half a second quicker if you drive it clean.
   The top right shows your best lap by each route.
 - **The city:** buildings stand close along most of the slides and the start straight,
