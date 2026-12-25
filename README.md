@@ -119,7 +119,7 @@ keyboard or controller. It's remembered. Each car has its own best times and gho
 change what's in their own sections at the end, such as `[light.drive]` and `[osprey.boost]`.
 
 To add a car: a line in `src/vehicle/CarProfile.cs`, a body in `src/vehicle/CarHulls.cs`, `RaptorHulls.cs` or `FlightHulls*.cs` (built from
-the pieces in `HullKit.cs`), an engine in `src/audio/EngineVoice.cs`, and its sections in craft.cfg.
+the pieces in `HullKit.cs`), an engine from `src/audio/EngineBrand.cs`, and its sections in craft.cfg.
 Every car on the track has its own `HoverCraft.Profile`; `CarProfile.Current` is only what's picked
 in the menu. In a race, `Entrant.Car` says which car each racer drives.
 
@@ -562,8 +562,14 @@ and are saved between runs.
 
 - **Engine:** pitch follows speed and jumps a little with the throttle. It keeps
   climbing past 270 km/h as momentum builds. On the start line the throttle revs it.
-  Each car has its own: the Swift and the Kestrel a light electric one (Glide), the Osprey and the Condor a low one (Deep).
-  The Magpie and the Lyrebird have Glide too, the Magpie X2 Deep, and the other Magpies one of the Kingfisher's.
+  There are three makes of engine, each in small, medium and big. A bigger one is deeper, has more low end and takes longer to wind up:
+  - **Varrow**, a turbine with a whine and a roar: Magpie O (small), Kingfisher and Magpie Offset (medium), Magpie X2 (big).
+  - **Ilumeen**, a clean electric hum: Swift (small), Lyrebird (medium), Condor (big).
+  - **Drumlok**, a pulse engine that throbs faster as you speed up: Kestrel and Magpie U (small), Magpie (medium), Osprey (big).
+
+  Cars with the same make and size are set a little apart. The make and size show with the car in the menu. A new car needs one
+  line in `CarProfile.cs`, such as `EngineBrand.Drumlok.Of(EngineSize.Big)`; the makes are in `EngineBrand.cs`, and `tools/sound/engines.sh`
+  makes their loops, measures them and renders a clip of all cars.
   The Kingfisher has two versions, Less hiss and Even less hiss: press E or D-pad right
   while driving, or use the ENGINE row on the pause screen. Your choice is saved.
 - **Slides:** a puff as the slide kicks in, then tearing air that gets louder the

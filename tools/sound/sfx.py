@@ -52,24 +52,7 @@ thrust = lambda flutter, crackle, hiss: tame(roar, hiss, 1100) * (1 + flutter * 
 # tuned in". classic is that engine with the hiss, flutter and crackle turned down; classic_soft goes a step further.
 for name, a, flutter, crackle, hiss in (('classic', 0.07, 0.09, 0.04, -9), ('classic_soft', 0.03, 0.05, 0.015, -16)):
     as_loud(f'engine_{name}_turbine', turbine(a), turbine(0.16)); as_loud(f'engine_{name}_thrust', thrust(flutter, crackle, hiss), thrust(0.22, 0.16, 0))
-# ----- Two smooth engines kept for later cars. Each is four loops: body, drive (comes in with the
-# throttle), sing (comes in with speed) and air. The three tonal loops are built on one base note and the game
-# bends them together, so they stay in tune with each other at every speed. Smooth on purpose: harmonics stop well
-# below hiss, nothing flutters faster than a couple of times a second, and the noise in "air" is low and soft.
-def engine(name, f0, body, drive, sing, air):
-    def stack(part, seed):
-        """{harmonic: level}: each is a main tone and two quiet ones a hair away, for a slow swell"""
-        r = rng(seed); y = np.zeros(N); t = np.arange(N) / SR; c0 = round(f0 * N / SR)
-        for k, a in part.items():
-            for d, g in ((-1, .22), (0, 1.0), (1, .22)): y += a * g * np.sin(TAU * (c0 * k + d) * t * SR / N + r.random() * TAU)
-        return y
-    for i, (n, p) in enumerate((('body', body), ('drive', drive), ('sing', sing))): loop(f'engine_{name}_{n}', stack(p, 200 + i + int(f0)))
-    lo, hi = air; loop(f'engine_{name}_air', ring_noise(N, lambda f: band(f, lo, hi, 3), 210 + int(f0)))
-bump = lambda c, w, ks, f0: {k: float(np.exp(-((k * f0 - c) / w) ** 2) * k ** -.25) for k in ks}
-# 1. Glide: light and electric, a clean rising note with octaves and fifths on top.
-engine('glide', 55, {1: 1.0, 2: .85, 3: .30, 4: .42, 5: .10, 6: .14, 8: .07}, bump(330, 190, range(2, 13), 55) | {13: .05, 14: .06, 16: .05}, {4: 1.0, 6: .50, 8: .46, 12: .26, 16: .20, 20: .09, 24: .06}, (110, 520))
-# 2. Deep: lower and rounder, a warm hollow hum like a big electric motor.
-engine('deep', 42, {1: 1.0, 2: .55, 3: .75, 4: .20, 5: .36, 7: .16, 9: .07}, bump(240, 150, range(2, 13), 42) | {12: .10, 14: .08, 16: .06, 18: .04}, {3: 1.0, 5: .60, 7: .42, 9: .30, 11: .20, 13: .14, 15: .10, 19: .06, 23: .04}, (80, 380))
+# The other engines (the makes in src/audio/EngineBrand.cs) are made by tools/sound/engines.sh, which needs no Python.
 # Wind. The hiss on top is well down from the first version, because at speed it sounded like part of the engine.
 gust = ring_noise(4 * SR, lambda f: band(f, .2, 1.6), 9)
 w = ring_noise(4 * SR, lambda f: band(f, 240, 2600, 1) * f ** -0.6 * peak(f, 640, 1.5, 1.6), 10) * (1 + 0.22 * np.clip(gust, -2, 2))

@@ -14,7 +14,7 @@ namespace HoverRacer
         private readonly ColorRect[] _bars = new ColorRect[BarNames.Length];
         private const float BarWidth = 420.0f;
         private Node3D _turntable;
-        private Label _name, _about;
+        private Label _name, _about, _engine;
 
         public override void _Ready()
         {
@@ -62,6 +62,10 @@ namespace HoverRacer
                 _bars[i] = new ColorRect { Position = new Vector2(170, y + 9), Size = new Vector2(0, 10), MouseFilter = MouseFilterEnum.Ignore };
                 AddChild(_bars[i]);
             }
+
+            float last = 551.0f + _bars.Length * 34.0f;
+            Text("Engine", 20, new Color(1, 1, 1, 0.75f), 0, last);
+            _engine = Text("", 20, Colors.White, 170, last);
         }
 
         public void Show(CarProfile car, CraftTuning tuning)
@@ -77,6 +81,7 @@ namespace HoverRacer
             _turntable.AddChild(model);
             _name.Text = car.Name.ToUpper();
             _about.Text = car.About;
+            _engine.Text = car.Engine.Voice.Maker;
 
             float[] levels =
             {

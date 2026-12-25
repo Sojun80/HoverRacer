@@ -1,0 +1,169 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Linq; using System.Reflection; using Cx = System.Numerics.Complex;
+/// The engine sounds. All made here from maths and noise, no samples.
+///   godot --headless --path . res://ENGINES.tscn -- make=DIR      write the loops of the engines in EngineBrand.cs (the medium Varrow is the older engine_classic from tools/sound/sfx.py)
+///   ... -- measure           pitch, low end, throb, hiss and loudness of every car's engine, and the seams of the loops
+///   ... -- demo=FILE.wav     all cars one after the other, make by make from small to big; the order goes in FILE.txt
+///   ... -- cars              give the game each car in turn and check that it plays that car's engine
+public partial class Engines : Node
+{
+    const int SR = 44100, N = 3 * SR, Pad = 64; const double TAU = Math.PI * 2;
+    static string I(FormattableString s) => FormattableString.Invariant(s);
+    public override void _Ready()
+    {
+        var a = OS.GetCmdlineUserArgs().Select(q => q.Split('=', 2)).ToDictionary(q => q[0], q => q.Length > 1 ? q[1] : "");
+        if (a.ContainsKey("cars")) { Cars(); return; }
+        try { if (a.TryGetValue("make", out var dir)) Make(dir); if (a.ContainsKey("measure")) Measure(); if (a.TryGetValue("demo", out var file)) Demo(file); }
+        catch (Exception e) { GD.Print("Exception ", e); }
+        GetTree().Quit();
+    }
+
+    // ---- making the loops: every tone fits a whole number of times and the noise runs round, so there is no seam
+    static double Band(double f, double lo, double hi, int o = 2) => 1 / Math.Sqrt(1 + Math.Pow(lo / f, 2 * o)) / Math.Sqrt(1 + Math.Pow(f / hi, 2 * o));
+    static double Peak(double f, double c, double q, double g) => 1 + (g - 1) / (1 + Math.Pow(q * (f / c - c / f), 2));
+    static double Rms(double[] x) => Math.Sqrt(x.Average(v => v * v));
+    static double[] Of(Func<int, double> f) { var y = new double[N]; for (int i = 0; i < N; i++) y[i] = f(i); return y; }
+    static double[] Unit(double[] x) { double r = Rms(x); return Of(i => x[i] / r); }
+    static double Round(int i, int cycles, double phase = 0) => Math.Sin(TAU * ((double)((long)i * cycles % N) / N + phase));
+    /// FFT for lengths made of small primes, which 3 s at 44100 is.
+    static Cx[] Fft(Cx[] x, int sign)
+    {
+        int n = x.Length; if (n == 1) return x; int p = 2; while (n % p != 0) p++; int m = n / p; var part = new Cx[p][];
+        for (int r = 0; r < p; r++) { var s = new Cx[m]; for (int i = 0; i < m; i++) s[i] = x[i * p + r]; part[r] = Fft(s, sign); }
+        var y = new Cx[n]; for (int k = 0; k < n; k++) { Cx sum = part[0][k % m]; for (int r = 1; r < p; r++) sum += part[r][k % m] * Cx.FromPolarCoordinates(1, sign * TAU * ((long)k * r % n) / n); y[k] = sum; } return y;
+    }
+    static double[] Shape(double[] x, Func<double, double> g) { var s = Fft(x.Select(v => new Cx(v, 0)).ToArray(), -1); for (int k = 0; k < N; k++) s[k] *= k == 0 ? 0 : g(Math.Min(k, N - k) * (double)SR / N); var y = Fft(s, 1); return Of(i => y[i].Real / N); }
+    static double[] Noise(Func<double, double> g, int seed)
+    {
+        var r = new Random(seed); double G() => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(TAU * r.NextDouble());
+        var s = new Cx[N]; for (int k = 1; k < N / 2; k++) { var c = new Cx(G(), G()) * g(k * (double)SR / N); s[k] = c; s[N - k] = Cx.Conjugate(c); } var y = Fft(s, 1); return Unit(Of(i => y[i].Real));
+    }
+    /// Harmonics of f0, each a main tone with two quiet ones a hair away, for a slow swell. side is how loud those are.
+    static double[] Stack(double f0, IEnumerable<(double k, double a)> parts, int seed, double side = 0.22, int away = 1)
+    {
+        var y = new double[N]; var r = new Random(seed);
+        foreach (var (k, a) in parts) foreach (int d in new[] { -away, 0, away }) { int c = (int)Math.Round(f0 * k * N / SR) + d; double ph = r.NextDouble(), g = a * (d == 0 ? 1 : side); if (a < 1e-4 || c < 1) continue; for (int i = 0; i < N; i++) y[i] += g * Round(i, c, ph); }
+        return y;
+    }
+    static IEnumerable<(double, double)> Bump(double f0, double c, double w, int from, int to, Func<int, double> how) { for (int k = from; k <= to; k++) yield return (k, how(k) * Math.Exp(-Math.Pow((k * f0 - c) / w, 2)) * Math.Pow(k, -0.25)); }
+    static void Write(string dir, string name, double[] x, double level)
+    {
+        x = Unit(x); double g = Math.Pow(10, level / 20); var q = new short[N + 2 * Pad]; var r = new Random(1);
+        for (int i = 0; i < q.Length; i++) { double v = x[(i - Pad + N) % N] * g; if (Math.Abs(v) > 0.7) v = Math.Sign(v) * (0.7 + 0.28 * Math.Tanh((Math.Abs(v) - 0.7) / 0.28)); q[i] = (short)Math.Clamp(Math.Round(v * 32767 + r.NextDouble() - r.NextDouble()), -32768, 32767); }
+        WriteWav($"{dir}/engine_{name}.wav", q); GD.Print("made ", name);
+    }
+    static void WriteWav(string path, short[] q)
+    {
+        using var w = new BinaryWriter(File.Create(path)); w.Write("RIFF"u8); w.Write(36 + q.Length * 2); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(SR); w.Write(SR * 2); w.Write((short)2); w.Write((short)16); w.Write("data"u8); w.Write(q.Length * 2); foreach (short s in q) w.Write(s);
+    }
+    static double LevelOf(string name) => 20 * Math.Log10(Rms(Load(name)));
+
+    static void Make(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        foreach (var (word, s, low) in new[] { ("small", 1.26, 0.0), ("big", 0.74, 1.0) }) Turbine(dir, "varrow_" + word, s, low);
+        // base note, how far the tone reaches up, extra low end
+        foreach (var (word, f, up, low) in new[] { ("small", 64.0, 1.15, 0.0), ("medium", 50.0, 1.0, 0.25), ("big", 38.0, 0.78, 0.8) }) Electric(dir, "ilumeen_" + word, f, up, low);
+        foreach (var (word, f, up, low) in new[] { ("small", 66.0, 1.15, 0.0), ("medium", 52.0, 1.0, 0.3), ("big", 39.0, 0.78, 0.9) }) Pulse(dir, "drumlok_" + word, f, up, low);
+    }
+    /// The first car's turbine again, bigger or smaller: s moves the notes, low adds bottom end. The body's own ring moves less than the notes do.
+    static void Turbine(string dir, string name, double s, double low)
+    {
+        double b = Math.Pow(s, 0.6), f0 = 58 * s;
+        var hum = Stack(f0, Enumerable.Range(1, 120).Where(k => k * f0 < 5000).Select(k => ((double)k, Math.Pow(k, -0.9) * (1 + 1.6 * Math.Exp(-Math.Pow((k * f0 / b - 190) / 70, 2)) + Math.Exp(-Math.Pow((k * f0 / b - 520) / 150, 2))) * Math.Exp(-k * f0 / (900 * b)) * (k <= 2 ? 1 + 0.4 * low : 1))), 1, 0.6);
+        int throb = (int)Math.Round(42 * s); double top = hum.Max(Math.Abs); hum = Of(i => Math.Tanh(2.24 * hum[i] * (1 + 0.22 * Round(i, throb)) / (top * 1.15))); hum = Shape(hum, f => Band(f, 45 * s, 2600 * b)); Write(dir, name + "_hum", hum, LevelOf("engine_classic_hum"));
+        var tw = new double[N]; var r = new Random(2);
+        foreach (var (f, a) in new[] { (230.0, 1.0), (231.4, .8), (345.7, .5), (460, .55), (463, .4), (690, .3), (921, .28), (1150, .14), (1385, .12), (1842, .07), (2310, .04) })
+        { int c = (int)Math.Round(f * s * N / SR), w = r.Next(4, 9); double p0 = r.NextDouble(), p1 = r.NextDouble(), wob = 0.10 * f / 230; for (int i = 0; i < N; i++) tw[i] += a * Math.Pow(f / 230, -0.35 * low) * Math.Sin(TAU * ((double)((long)i * c % N) / N + wob * Round(i, w, p0) + p1)); }
+        var buzz = Unit(Stack(115 * s, Enumerable.Range(1, 60).Where(k => k * 115 * s < 7000).Select(k => ((double)k, (k % 7 == 0 ? .35 : .10) * Math.Pow(k, -0.45) * Math.Exp(-k * 115 * s / (2600 * b)))), 3, 0.6)); var air = Noise(f => Band(f, 900 * s, 5200 * b) * Math.Pow(f, -0.5), 4); double t = Rms(tw);
+        Write(dir, name + "_turbine", Of(i => tw[i] + 0.35 * t * buzz[i] + 0.05 * t * air[i]), LevelOf("engine_classic_turbine"));
+        double corner = 1100 * b, cut = Math.Pow(10, -10 / 20.0);
+        var roar = Noise(f => Band(f, 70 * s, 1500 * b, 1) * Peak(f, 210 * b, 1.2, 2.6) * Peak(f, 780 * b, 2.0, 1.8) * Math.Pow(f, -0.35 - 0.25 * low) * (1 + (cut - 1) * f * f / (corner * corner + f * f)), 5); var flut = Noise(f => Band(f, 4 * s, 30 * s), 6);
+        Write(dir, name + "_thrust", Of(i => roar[i] * (1 + 0.08 * Math.Clamp(flut[i], -2, 2))), LevelOf("engine_classic_thrust"));
+    }
+    static void Electric(string dir, string name, double f, double up, double low)
+    {
+        Write(dir, name + "_body", Stack(f, new[] { (1.0, 1.0 + 0.3 * low), (2, .85 + 0.35 * low), (3, .30 + 0.35 * low), (4, .42 * up + 0.12 * low), (5, .10 + 0.2 * low), (6, .14 * up), (8, .07 * up) }, 260), -18);
+        Write(dir, name + "_drive", Stack(f, Bump(f, 330 * up, 190 * up, 2, 14, k => k % 2 == 0 ? 1.15 : 0.7).Concat(new[] { (2.0, 0.8 * low), (16, .05 * up) }), 261), -18);
+        Write(dir, name + "_sing", Stack(f, new[] { (2.0, 0.6 * low), (4, 1.0), (6, .50), (8, .46 * up), (12, .26 * up * up), (16, .20 * up * up), (20, .09 * up * up), (24, .06 * up * up) }, 262), -18);
+        Write(dir, name + "_air", Noise(q => Band(q, 110 * f / 55, 520 * up, 3), 263), -18);
+    }
+    /// Hollow (mostly odd harmonics), and it swells and sinks once every ten turns of its note: wom, wom, wom. Rounded swells, so no rattle.
+    static void Pulse(string dir, string name, double f, double up, double low)
+    {
+        int beats = (int)Math.Round(f * N / SR / 11.0); double Swell(int i, double at) => 0.5 + 0.5 * Round(i, beats, at); Func<int, double> odd = k => k % 2 == 1 ? 1.0 : 0.22;
+        var body = Stack(f, new[] { (1.0, 1.0 + 0.4 * low), (2, .28 + 0.45 * low), (3, .62), (5, .30 * up), (7, .12 * up) }, 270, 0.12); Write(dir, name + "_body", Of(i => body[i] * (0.62 + 0.38 * Swell(i, 0.25))), -18);
+        var deep = Unit(Stack(f, Bump(f, 210 * up, 130 * up, 1, 9, odd), 271, 0.10)); var open = Unit(Stack(f, Bump(f, 560 * up, 260 * up, 4, 21, odd), 272, 0.10));
+        Write(dir, name + "_beat", Of(i => { double e = Swell(i, 0.25); return deep[i] * (0.16 + 0.84 * e) + 0.75 * open[i] * e * e * e; }), -18);
+        var ring = Stack(f, new[] { (5.0, 0.8), (7, 1.0), (10, .55), (14, .34 * up), (21, .14 * up * up) }, 273, 0.3); Write(dir, name + "_ring", Of(i => ring[i] * (0.55 + 0.45 * Swell(i, 0.75))), -18);
+    }
+
+    // ---- playing them outside the game, with the game's own levels and pitches
+    static readonly Dictionary<string, double[]> _have = new();
+    static short[] Raw(string name) { var b = GD.Load<AudioStreamWav>($"res://audio/sfx/{name}.wav").Data; var q = new short[b.Length / 2]; Buffer.BlockCopy(b, 0, q, 0, b.Length); return q; }
+    static double[] Load(string name) { if (_have.TryGetValue(name, out var x)) return x; var q = Raw(name); return _have[name] = q.Skip(Pad).Take(q.Length - 2 * Pad).Select(v => v / 32768.0).ToArray(); }
+    /// now(t) says: speed as a share of top speed, throttle, boost, and whether the car is held at the start.
+    static double[] Play(EngineVoice voice, double seconds, Func<double, (float f, float throttle, float boost, bool held)> now)
+    {
+        int n = (int)(seconds * SR); const int Step = 735; float dt = Step / (float)SR; var y = new double[n]; int L = voice.Layers.Length; var level = new float[L]; var before = new float[L]; var pitch = new float[L]; var at = new double[L]; float load = 0, boost = 0, rev = 0.1f;
+        for (int i = 0; i < n; i += Step)
+        {
+            var q = now(i / (double)SR); float Go(float a, float b, float time) => a + (b - a) * (1 - MathF.Exp(-dt / time));
+            load = Go(load, q.throttle, 0.07f); boost = q.boost > 0 ? 1 : Math.Max(0, boost - dt / 0.35f); float r = q.held ? 0.10f + 0.42f * q.throttle : 0.08f + 0.12f * q.throttle + 0.72f * q.f + 0.10f * boost; rev = Go(rev, r, (r > rev ? 0.12f : 0.22f) * voice.WindUp); var e = new EngineNow(rev, load, boost);
+            for (int l = 0; l < L; l++)
+            {
+                var layer = voice.Layers[l]; var x = Load(layer.Sound); float want = layer.Level(e), p = layer.Pitch(e); before[l] = level[l]; level[l] = i == 0 ? want : Go(level[l], want, want > level[l] ? layer.Attack : layer.Release); if (i == 0) { before[l] = want; pitch[l] = p; } float p0 = pitch[l]; pitch[l] = p;
+                for (int j = 0; j < Step && i + j < n; j++) { double u = j / (double)Step; int k = (int)at[l]; double w = at[l] - k; int m = x.Length; double a = x[(k + m - 1) % m], b = x[k], c = x[(k + 1) % m], d = x[(k + 2) % m]; y[i + j] += (before[l] + (level[l] - before[l]) * u) * (b + 0.5 * w * (c - a + w * (2 * a - 5 * b + 4 * c - d + w * (3 * (b - c) + d - a)))); at[l] += p0 + (p - p0) * u; if (at[l] >= m) at[l] -= m; }
+            }
+        }
+        return y;
+    }
+    static readonly (string name, float f, float throttle, float boost, bool held)[] States = { ("idle", 0, 0, 0, true), ("cruise", 0.6f, 0.7f, 0, false), ("top speed", 1.1f, 1, 0, false) };
+    /// Loudness the way broadcasters measure it (BS.1770): much closer to what an ear says than plain level.
+    static double Loud(double[] x) { double[] F(double[] v, double b0, double b1, double b2, double a1, double a2) { var o = new double[v.Length]; double z1 = 0, z2 = 0; for (int i = 0; i < v.Length; i++) { o[i] = b0 * v[i] + z1; z1 = b1 * v[i] - a1 * o[i] + z2; z2 = b2 * v[i] - a2 * o[i]; } return o; } var h = F(F(x, 1.5308412300, -2.6509799951, 1.1690790799, -1.6636551132, 0.7125954280), 1, -2, 1, -1.9891696736, 0.9891990357); return -0.691 + 20 * Math.Log10(Rms(h)); }
+    static double[] Steady(EngineVoice v, (string name, float f, float throttle, float boost, bool held) s) => Play(v, 6, _ => (s.f, s.throttle, s.boost, s.held)).Skip(3 * SR).ToArray();
+    static IEnumerable<CarProfile> InOrder() => CarProfile.All.OrderBy(c => Array.IndexOf(new[] { "Varrow", "Ilumeen", "Drumlok" }, c.Engines[0].Voice.Maker.Split(',')[0])).ThenBy(c => Array.IndexOf(new[] { "small", "medium", "big" }, c.Engines[0].Voice.Maker.Split(' ')[1])).ThenBy(c => c == CarProfile.First ? 0 : 1);
+    static void Measure()
+    {
+        foreach (var s in States)
+        {
+            GD.Print($"--- {s.name}: note = the first loop's lowest note, centre = where the sound's weight is, low = share under 120 Hz, throb = how much it swells 2 to 25 times a second, hiss = share over 3 kHz, tonal = share in the 40 strongest tones");
+            foreach (var car in InOrder()) foreach (var c in car.Engines)
+            {
+                var x = Steady(c.Voice, s); var sp = Fft(x.Select(v => new Cx(v, 0)).ToArray(), -1); var pow = Enumerable.Range(0, N / 2).Select(k => sp[k].Magnitude * sp[k].Magnitude).ToArray(); double all = pow.Sum(); double F(int k) => k * (double)SR / N;
+                double centre = Math.Exp(pow.Select((p, k) => k == 0 ? 0 : p * Math.Log(F(k))).Sum() / all), low = pow.Where((p, k) => F(k) < 120).Sum() / all, hiss = pow.Where((p, k) => F(k) > 3000).Sum() / all, tonal = pow.OrderByDescending(p => p).Take(40).Sum() / all;
+                const int W = 441; var env = Enumerable.Range(0, N / W).Select(b => Math.Sqrt(x.Skip(b * W).Take(W).Average(v => v * v))).ToArray(); double mean = env.Average(), best = 0, at = 0; double sum = 0; for (int k = 6; k <= 75; k++) { Cx z = 0; for (int b = 0; b < env.Length; b++) z += (env[b] - mean) * Cx.FromPolarCoordinates(1, -TAU * k * b / env.Length); double m = 2 * z.Magnitude / env.Length / mean; sum += m * m; if (m > best) { best = m; at = k / 3.0; } }
+                var e = new EngineNow(s.held ? 0.10f + 0.42f * s.throttle : 0.08f + 0.12f * s.throttle + 0.72f * s.f, s.throttle, s.boost); var first = Load(c.Voice.Layers[0].Sound); var fs = Fft(first.Select(v => new Cx(v, 0)).ToArray(), -1); double top = fs.Take(N / 20).Max(z => z.Magnitude); int low0 = Enumerable.Range(30, N / 20).First(k => fs[k].Magnitude > 0.25 * top); double note = F(low0) * c.Voice.Layers[0].Pitch(e);
+                GD.Print(I($"ENG {car.Name,-14} {c.Voice.Maker,-16} note {note,4:0} Hz  centre {centre,4:0} Hz  low {low * 100,3:0}%  throb {best * 100,3:0}% at {at,4:0.0}  hiss {hiss * 100,5:0.00}%  tonal {tonal * 100,3:0}%  loud {Loud(x),6:0.0}  peak {x.Max(Math.Abs):0.00}"));
+            }
+        }
+        foreach (string name in CarProfile.All.SelectMany(c => c.Engines).SelectMany(c => c.Voice.Layers).Select(l => l.Sound).Distinct())
+        {
+            var x = Load(name); double Bend(int i) => Math.Abs(x[(i + 1) % N] - 2 * x[i % N] + x[(i + N - 1) % N]); double usual = Enumerable.Range(1, N - 2).Max(Bend), seam = Math.Max(Bend(0), Bend(N - 1)); if (seam > usual) GD.Print("SEAM in ", name); 
+            if (x.Max(Math.Abs) > 0.985) GD.Print("CLIPS ", name);
+        }
+        GD.Print("seams looked at");
+    }
+    /// 1.2 s idle, 3 s pulling away, 1.4 s at top speed, 1.3 s boost, 0.8 s off the throttle.
+    static (float, float, float, bool) Ride(double t) => t < 1.2 ? (0, 0, 0, true) : t < 4.2 ? ((float)(1.05 * (1 - Math.Exp(-(t - 1.2) / 1.1))), 1, 0, false) : t < 5.6 ? (1.05f, 1, 0, false) : t < 6.9 ? (1.2f, 1, 1, false) : (1.1f - 0.25f * (float)(t - 6.9), 0, 0, false);
+    static void Demo(string file)
+    {
+        const double Long = 7.7, Gap = 0.45; var y = new List<double>(); var text = new List<string> { "Engine sounds, all 11 cars, make by make from small to big.", "Each: standing still, pulling away, top speed, boost, off the throttle. Engine only, no wind or music.", "" }; string make = "";
+        foreach (var car in InOrder())
+        {
+            var v = car.Engines[0].Voice; string m = v.Maker.Split(',')[0]; if (m != make) { if (make != "") y.AddRange(new double[(int)(0.6 * SR)]); text.Add((make == "" ? "" : "\n") + m); make = m; } double at = y.Count / (double)SR; text.Add(I($"{(int)at / 60}:{at % 60:00.0}  {car.Name} ({v.Maker.Split(' ')[1]})"));
+            var x = Play(v, Long, Ride); int f = SR / 20; for (int i = 0; i < f; i++) { x[i] *= i / (double)f; x[^(i + 1)] *= i / (double)(4 * f) < 1 ? i / (double)f : 1; } y.AddRange(x); y.AddRange(new double[(int)(Gap * SR)]);
+        }
+        double g = 0.8 / y.Max(Math.Abs); WriteWav(file, y.Select(v => (short)Math.Round(v * g * 32767)).ToArray()); File.WriteAllText(Path.ChangeExtension(file, ".txt"), string.Join("\n", text) + "\n"); GD.Print(string.Join("\n", text)); GD.Print(I($"{y.Count / (double)SR:0.0} s"));
+    }
+    async void Cars()
+    {
+        const BindingFlags B = BindingFlags.NonPublic | BindingFlags.Instance; var main = new Main { Name = "Main" }; AddChild(main); ((MainMenu)typeof(Main).GetField("_menu", B).GetValue(main)).Show(MainMenu.Screen.Hidden); main.SetMode(1); var audio = (GameAudio)typeof(Main).GetField("_audio", B).GetValue(main); var loops = (Array)typeof(GameAudio).GetField("_engine", B).GetValue(audio); var seen = new HashSet<string>();
+        foreach (var car in CarProfile.All)
+        {
+            main.SetCar(car); for (int i = 0; i < 40; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            var on = new List<string>(); foreach (object l in loops) { var p = (AudioStreamPlayer)l.GetType().GetField("Player").GetValue(l); if (p.Stream != null) on.Add($"{Path.GetFileNameWithoutExtension(p.Stream.ResourcePath)}{(p.Playing ? "" : " (silent)")}@{p.PitchScale.ToString("0.00", CultureInfo.InvariantCulture)}"); }
+            bool right = on.Select(o => o.Split('@')[0].Split(' ')[0]).SequenceEqual(car.Engine.Voice.Layers.Select(l => l.Sound)), alone = seen.Add(string.Join(",", on)); GD.Print($"CAR {car.Name}: {car.Engine.Voice.Maker} {(right ? "ok" : "WRONG")}{(alone ? "" : ", THE SAME AS ANOTHER")}: {string.Join(", ", on)}");
+        }
+        GetTree().Quit();
+    }
+}

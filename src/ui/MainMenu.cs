@@ -259,7 +259,7 @@ namespace HoverRacer
         private void ShowEngine()
         {
             CarProfile car = Game?.PlayersCar ?? CarProfile.Current;
-            _pauseEngine.Text = $"{car.Name.ToUpper()} ENGINE   " + (car.Engines.Length > 1 ? $"<  {car.Engine.Label}  >" : $"·   {car.Engine.Label}");
+            _pauseEngine.Text = $"{car.Name.ToUpper()} ENGINE   ·   {car.Engine.Voice.Maker}" + (car.Engines.Length > 1 ? $"   <  {car.Engine.Label}  >" : "");
         }
 
         private Button _pauseMarks;

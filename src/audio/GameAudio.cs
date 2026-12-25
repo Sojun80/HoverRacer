@@ -618,7 +618,7 @@ namespace HoverRacer
             _load = Mathf.Lerp(_load, throttle, 1.0f - Mathf.Exp(-dt / 0.07f));
             _boost = Craft.IsBoosting ? 1.0f : Mathf.Max(0.0f, _boost - dt / 0.35f);
             float rev = Craft.Held ? 0.10f + 0.42f * throttle : 0.08f + 0.12f * throttle + 0.72f * f + 0.10f * _boost + (grounded ? 0.0f : 0.06f * throttle);
-            _rev = Mathf.Lerp(_rev, rev, 1.0f - Mathf.Exp(-dt / (rev > _rev ? 0.12f : 0.22f)));
+            _rev = Mathf.Lerp(_rev, rev, 1.0f - Mathf.Exp(-dt / ((rev > _rev ? 0.12f : 0.22f) * _voice.WindUp)));
 
             var engine = new EngineNow(_rev, _load, _boost);
             for (int i = 0; i < _voice.Layers.Length; i++)

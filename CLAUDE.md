@@ -49,7 +49,8 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
 - `src/Main.cs`, `Main.Race.cs`: put it all together.
 - `tools/test/`: test scenes as `.cs.txt`, so they never ship. `tools/marks/show_mark.py` reads a mark, the zip the
   game saves when Sojun presses F9 at a spot where something was wrong.
-- `tools/sound/`: the Python that made every sound and song. No samples from anywhere else.
+- `tools/sound/`: the Python that made every sound and song, and `engines.sh` (C#, no Python) for the engines. No samples from anywhere else.
+  A car's engine is one line in `CarProfile.cs`: a make and a size from `src/audio/EngineBrand.cs`.
 
 Physics runs at 120 ticks a second. Walls are on their own collision layer, so the hover rays ignore them.
 Anything new a car does that others should see in a network race goes into `CarState`, and both PCs need the
