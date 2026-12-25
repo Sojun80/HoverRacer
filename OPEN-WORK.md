@@ -16,6 +16,8 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
+| New solid redwoods on Redbark Hollow, a loading screen before every countdown, EXIT GAME in the menus | `cc/solid-giants-loading` | Sojun to drive it and merge |
+| Icefall Pass: new spruces and a ski resort (`src/track/snow/`) | `cc/ski-resort` | Sojun to drive it and merge |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10.
 

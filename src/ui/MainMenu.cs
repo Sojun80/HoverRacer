@@ -37,6 +37,7 @@ namespace HoverRacer
         private Control _root;
         private VBoxContainer _title, _trackList, _pause;
         private Label _pauseTrack;
+        private ColorRect _loadingBack;
         private Screen _tracksBack = Screen.Title;
         private int _pauseFrames;
         private bool _openedOnce;
@@ -71,24 +72,29 @@ namespace HoverRacer
             shade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             _root.AddChild(shade);
 
-            // One-line rows and a higher start, so everything down to QUIT fits on the screen.
+            // Solid while a map loads, so nothing shows until it runs smoothly.
+            _loadingBack = new ColorRect { Color = new Color(0.02f, 0.02f, 0.05f), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+            _loadingBack.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            _root.AddChild(_loadingBack);
+
+            // One-line rows and a higher start, so everything fits on the screen.
             _title = MakeColumn();
-            _title.OffsetTop = 40.0f;
+            _title.OffsetTop = 24.0f;
             AddHeading(_title, "HOVER RACER", 64, Accent);
             AddHeading(_title, "beta", 22, Pink);
-            AddGap(_title, 14);
+            AddGap(_title, 8);
             AddButton(_title, "TIME TRIAL", "Best lap on a track of your choice", () => ShowTracks(Screen.Title));
             AddButton(_title, "RACE   ·   against AI racers", "", () => Show(Screen.Race));
             AddButton(_title, "NETWORK RACE   ·   against other PCs", "", () => Show(Screen.Network));
             _titleCar = AddButton(_title, "", "", () => StepCar(1));
             AddButton(_title, "HERO MODE   ·   coming later", "", null);
-            AddGap(_title, 18);
+            AddButton(_title, "EXIT GAME", "", ExitGame);
+            AddGap(_title, 10);
             AddHeading(_title, "DEVELOPER", 16, new Color(1, 1, 1, 0.55f));
             AddButton(_title, "TEST SPACE   ·   pillars and turn poles", "", () => StartMode(0));
-            AddGap(_title, 18);
+            AddGap(_title, 10);
             if (GraphicsQuality.SliderEnabled) _detailButtons.Add(AddButton(_title, "", "", () => StepDetail(1, true)));
             AddVolumeRows(_title);
-            AddButton(_title, "QUIT", "", () => GameAudio.QuitGame(GetTree()));
 
             _trackList = MakeColumn();
             _trackList.OffsetTop = 24.0f; // room for the light, car and ghost rows under the tracks
@@ -98,14 +104,15 @@ namespace HoverRacer
             AddGap(_trackList, 8);
 
             _pause = MakeColumn();
-            _pause.OffsetTop = 60.0f;
+            _pause.OffsetTop = 24.0f;
             AddHeading(_pause, "PAUSED", 52, Accent);
             _pauseTrack = AddHeading(_pause, "", 22, new Color(1, 1, 1, 0.8f));
-            AddGap(_pause, 24);
+            AddGap(_pause, 10);
             AddButton(_pause, "RESUME", "", Resume);
             AddButton(_pause, "RESTART   ·   back to the start line", "", () => { Game.RestartRun(); Resume(); });
             AddButton(_pause, "CHOOSE TRACK", "", () => ShowTracks(Screen.Pause));
             AddButton(_pause, "MAIN MENU", "", () => Show(Screen.Title));
+            AddButton(_pause, "EXIT GAME", "", ExitGame);
             AddGap(_pause, 18);
             _pauseEngine = AddButton(_pause, "", "", () => SwitchEngine(1));
             _pauseGhost = AddButton(_pause, "", "", SwitchGhost);
@@ -142,6 +149,7 @@ namespace HoverRacer
             Current = screen;
             GameAudio.MenuOpened();
             _root.Visible = screen != Screen.Hidden;
+            _loadingBack.Visible = screen == Screen.Loading;
             _title.Visible = screen == Screen.Title;
             _trackList.Visible = screen == Screen.Tracks;
             _pause.Visible = screen == Screen.Pause;
@@ -388,6 +396,8 @@ namespace HoverRacer
             }
         }
 
+        private void ExitGame() => GameAudio.QuitGame(GetTree());
+
         private void Resume()
         {
             Show(Screen.Hidden);
@@ -401,8 +411,7 @@ namespace HoverRacer
 
         private void StartMode(int mode)
         {
-            Game.StartMode(mode);
-            Show(Screen.Hidden);
+            Game.Load(mode, () => Game.StartMode(mode));
         }
 
         private void FocusFirst()

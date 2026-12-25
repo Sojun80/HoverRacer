@@ -37,6 +37,7 @@ namespace HoverRacer
         private int _myPaint;
         private LineEdit _nameBox, _addressBox;
         private Label _networkNote, _findNote, _lobbyTitle, _lobbyAddress, _lobbyPlayers, _lobbyNote, _lobbyRace, _resultsTitle, _resultsNote, _loadingNote;
+        private ProgressBar _loadingBar;
         private Button _startRace, _again, _resultsBack, _dontWait, _racePauseRestart, _racePauseLeave, _lobbyLeave, _resultsLeave;
         private bool _sureToLeave;
         private ulong _openedAt;
@@ -72,8 +73,7 @@ namespace HoverRacer
             {
                 GameSettings.SaveNumber("race", "track", _soloMode);
                 SaveLevel();
-                Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp, LightChoice.Load());
-                Show(Screen.Hidden);
+                Game.Load(_soloMode, () => Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp, LightChoice.Load()));
             });
             AddButton(solo, "BACK", "", () => Show(Screen.Title));
 
@@ -137,6 +137,9 @@ namespace HoverRacer
 
             VBoxContainer loading = AddScreen(Screen.Loading, "GETTING READY", 44);
             _loadingNote = AddHeading(loading, "", 24, Dim);
+            AddGap(loading, 10);
+            _loadingBar = new ProgressBar { MinValue = 0.0, MaxValue = 1.0, Step = 0.0, ShowPercentage = false, CustomMinimumSize = new Vector2(460.0f, 14.0f) };
+            loading.AddChild(_loadingBar);
 
             // Pause, in a race.
             VBoxContainer pause = AddScreen(Screen.RacePause, "PAUSED", 52);
@@ -389,7 +392,7 @@ namespace HoverRacer
         /// <summary>Every frame, from _Process.</summary>
         private void RaceScreens()
         {
-            Game.LoadNetworkRace();
+            Game.LoadTick();
             NetSession net = Game.Net;
             if (Current == Screen.Find)
             {
@@ -402,7 +405,8 @@ namespace HoverRacer
             else if (Current == Screen.Hidden || Current == Screen.Loading)
             {
                 string waiting = net.WaitingFor;
-                _loadingNote.Text = "Loading the track";
+                _loadingNote.Text = $"Loading {Game.LoadingName}";
+                _loadingBar.Value = Game.LoadProgress;
                 if (net.Now == NetSession.Phase.Loading && Current == Screen.Hidden)
                 {
                     // Loaded here, but not everywhere yet.

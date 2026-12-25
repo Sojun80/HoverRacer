@@ -64,6 +64,10 @@ can't move until GO, and the lap clock starts at GO, so holding the throttle
 early does nothing. Restarting (R, or Restart in the pause menu) runs a quicker
 countdown. The test space has none. Timings are in `[start]` in craft.cfg.
 
+A map you haven't driven yet gets ready behind a loading screen first (`src/Main.Loading.cs`): it's built, looked
+at once all round the track, and run until it's smooth. The countdown starts when the loading screen goes. In a
+network race everyone waits on the line for the last PC to finish loading.
+
 ## Lap number
 
 The lap you're on is the big number at the top right, above the times. It swells
