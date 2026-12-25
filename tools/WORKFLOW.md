@@ -70,13 +70,13 @@ The shared folder's `HoverRacer/` is a plain copy refreshed at each release, for
 ## Test tools
 
 `tools/test/` holds the robot driver and checks as `.cs.txt` (so they never go into the game):
+Back (what a put-back costs all round a track against driving on: `BACK mode=4 kind=r` or `kind=off alt=1`; none may gain. Its
+clean lap stumbles in Icefall Pass's ice cave, so a put-back just before it looks nearly free),
 T (laps), Edge (open road edges), Road (road under every point), Holes and Drop (Riviera Keys
 ground), SnowHoles (Icefall Pass ground, or Redbark Hollow with `mode=6`), Reach (ground out past the put-back line), Launch (throws a car off the road all round a track; it must never stay under the land), Pocket (cars beside the road at Redbark Hollow's hollow log must get out), Held (the going-nowhere put-back fires for a boxed-in car, not a parked one),
 Solid (nothing drawn from one side only is built inside out, or it looks hollow and seems to turn with you),
 Fps (frame rate at each DETAIL step, needs a real graphics card),
 Stuck (hundreds of cars dropped crooked on a stretch of any track: does each get going again?), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
-Back (what a put-back costs all round a track against driving on: `BACK mode=4 kind=r` or `kind=off alt=1`; none may gain. Its
-clean lap stumbles in Icefall Pass's ice cave, so a put-back just before it looks nearly free),
 Nrg (energy boost rules), Pads (boost pads on flat road and ice), TR (does the camera, mirror or car end up inside a tree on Redbark Hollow? Needs a real window), LIGHT (`LightLooks.cs.txt`: pictures of any map in any time of day and fog, or with `fps=1` what each costs), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
 for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
 project and run `godot --headless --path . res://X.tscn -- args`.
