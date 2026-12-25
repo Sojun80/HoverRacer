@@ -112,6 +112,12 @@ and car, in
 file to start it fresh. If a track's shape changes in a new version of the game,
 its old best and ghost are left out and it starts fresh too.
 
+## The finish
+
+Cross the line for the last time and the race is over for you: the results come up, and your car drives
+itself on round the track behind them. The others can't bump it. In a network race the rest carry on until
+everyone is home.
+
 ## AI racers
 Races can be filled up with AI racers: Vesper, Rook, Juno, Pike, Tansy, Brick and Dot, each with its own
 colour, car and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route).
@@ -124,12 +130,6 @@ They use the same controls and the same cars as you, energy boost included, and 
 Mild catch-up keeps the pack near: racers well ahead of you ease off, ones well behind push a little. With
 two people racing, half the field keeps company with whoever is in front and half with whoever is behind.
 Pace, mistakes and catch-up are in `src/ai/AiRoster.cs`; catch-up is one switch when a race is set up.
-
-## The finish
-
-Cross the line for the last time and the race is over for you: the results come up, and your car drives
-itself on round the track behind them. The others can't bump it. In a network race the rest carry on until
-everyone is home.
 
 ## Wrong way
 
