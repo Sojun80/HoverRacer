@@ -17,16 +17,6 @@ namespace HoverRacer
         // Filled in by the town (CoastTown.AddLighthouse) and made solid here.
         private static readonly List<Transform3D> _rocks = new List<Transform3D>();
 
-        /// <summary>True for a lighthouse boulder, so the scenery detail leaves it bare and easy to see.</summary>
-        public static bool IsRock(Vector3 origin)
-        {
-            foreach (Transform3D rock in _rocks)
-            {
-                if (rock.Origin.DistanceSquaredTo(origin) < 0.01f) return true;
-            }
-
-            return false;
-        }
         private static Vector3? _lighthouse;
 
         // Where an open edge turns into a straight drop, for the OPEN EDGE signs.
@@ -37,7 +27,7 @@ namespace HoverRacer
         /// the ground EmbankmentWidth out, so the craft can leave the road and come back
         /// on without dropping off a step or slipping under the road's edge.
         /// </summary>
-        private static void AddEmbankments(Node3D coast, TrackPath path, CoastTerrain land, List<Plot> plots)
+        private static void AddEmbankments(Node3D coast, TrackPath path, CoastTerrain land, List<Plot> plots, DetailSet surfaces)
         {
             // Solid, drivable ground from the road edge right out to the fence, a building
             // or the land, wherever the side is open. It follows the land where that is
@@ -63,29 +53,69 @@ namespace HoverRacer
                     rows[k] = VergeRow(path, k, side, land, plots, across);
                 }
 
+                _verges.Add(new Verge { Road = path, Side = side, Rows = rows });
+                Vector3[][] normals = VergeNormals(path, rows, across);
+
                 int last = path.Open ? path.Count - 1 : path.Count;
                 for (int i = 0; i < last; i++)
                 {
                     int j = path.Wrap(i + 1);
                     if (rows[i] == null || rows[j] == null) continue;
-                    Color col = beach != null && i >= beach.From && i <= beach.To ? sand : grass;
+                    bool sandy = beach != null && i >= beach.From && i <= beach.To;
+                    st.SetColor(sandy ? sand : grass);
+                    st.SetUV2(sandy ? Vector2.Right : Vector2.Zero);
+                    void Corner(int k, int n)
+                    {
+                        st.SetNormal(normals[k][n]);
+                        st.SetUV(new Vector2(new Vector2(rows[k][n].X - rows[k][0].X, rows[k][n].Z - rows[k][0].Z).Length(), 0.0f));
+                        st.AddVertex(rows[k][n]);
+                    }
+
                     for (int n = 0; n < across; n++)
                     {
                         Vector3 a = rows[i][n], b = rows[i][n + 1], c = rows[j][n + 1], d = rows[j][n];
-                        CoastKit.Quad(st, a, b, c, d, col);
+                        Corner(i, n); Corner(i, n + 1); Corner(j, n + 1);
+                        Corner(i, n); Corner(j, n + 1); Corner(j, n);
                         faces.AddRange(new[] { a, b, c, a, c, d });
                     }
                 }
             }
 
             if (faces.Count == 0) return;
-            CoastKit.Show(coast, "Embankments", st, CoastKit.Paint());
+            ShaderMaterial bank = BankMaterial();
+            surfaces.Follow(bank);
+            CoastKit.Show(coast, "Embankments", st, bank);
             var body = new StaticBody3D { Name = "EmbankmentBody", CollisionLayer = TrackBuilder.RoadLayer, CollisionMask = 0 };
             body.AddToGroup(TrackBuilder.OffRoadGroup);
             var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
             shape.SetFaces(faces.ToArray());
             body.AddChild(new CollisionShape3D { Shape = shape });
             coast.AddChild(body);
+        }
+
+        /// <summary>Smooth normals over the verge, so light runs over it without a crease at every sample.</summary>
+        private static Vector3[][] VergeNormals(TrackPath path, Vector3[][] rows, int across)
+        {
+            var normals = new Vector3[path.Count][];
+            for (int i = 0; i < path.Count; i++) normals[i] = new Vector3[across + 1];
+            int last = path.Open ? path.Count - 1 : path.Count;
+            for (int i = 0; i < last; i++)
+            {
+                int j = path.Wrap(i + 1);
+                if (rows[i] == null || rows[j] == null) continue;
+                for (int n = 0; n < across; n++)
+                {
+                    Vector3 face = (rows[j][n + 1] - rows[i][n]).Cross(rows[i][n + 1] - rows[i][n]);
+                    foreach (var (k, m) in new[] { (i, n), (i, n + 1), (j, n + 1), (j, n) }) normals[k][m] += face;
+                }
+            }
+
+            foreach (Vector3[] row in normals)
+            {
+                for (int n = 0; n <= across; n++) row[n] = row[n].Normalized();
+            }
+
+            return normals;
         }
 
         private const float VergeMin = 16.0f;   // reaches past where the land's own triangles start
@@ -446,7 +476,7 @@ namespace HoverRacer
 
             _fences.Clear();
             foreach (TrackPath road in roads) _fences[road] = PlanFence(road, roads, land, plots, trees);
-            foreach (TrackPath road in roads) AddEmbankments(coast, road, land, plots);
+            foreach (TrackPath road in roads) AddEmbankments(coast, road, land, plots, surfaces);
             AddSkirts(coast, roads);
 
             bool NearRoad(Vector3 c, float pad)

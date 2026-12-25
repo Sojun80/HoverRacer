@@ -35,10 +35,13 @@ namespace HoverRacer
             TrackPath[] roads = path.Branch != null ? new[] { path, path.Branch } : new[] { path };
             var land = new CoastTerrain(path, roads);
             CurrentLand = land;
-            land.AddTo(coast, LandMaterial(path.WaterLevel), SeaMaterial(land));
+            ShaderMaterial ground = LandMaterial(path.WaterLevel);
+            surfaces.Follow(ground);
+            land.AddTo(coast, ground, SeaMaterial(land));
             // The town goes first so that, off-road, the barriers can be taken away
             // wherever nothing stands beside the road and the ground is level with it.
             _rocks.Clear();
+            _verges.Clear();
             _shut.Clear();
             _lighthouse = null;
             var plots = BuildTown(coast, path, roads, land, out Town town);

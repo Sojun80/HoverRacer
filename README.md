@@ -501,7 +501,11 @@ and 4x anti-aliasing, and costs the most.
 
 Above PLAIN, Riviera Keys and Midnight Skyway also get their finer road surfaces:
 tarmac, setts in the old town, a concrete bridge deck, tiled tunnels, and dark
-plates that pick up the neon in the city. The shaders are in
+plates that pick up the neon in the city. Riviera Keys gets a
+proper roadside too: broken boulders with stones at their feet, and turf with dry
+patches, a worn edge by the kerb, tufts, taller clumps, wildflowers and low shrubs.
+More of it shows, and further off, with each step. Only the boulders are solid, as before
+(`src/detail/CoastRoadside.cs`). The road shaders are in
 `src/track/RoadSurface.cs` (shared parts and textures, all made in code),
 `src/track/CitySurface.cs` and `src/track/coast/CoastSurface.cs`; the colour of
 each kind of road is the first `vec3` in its block. The oval, figure 8 and test

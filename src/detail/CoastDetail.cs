@@ -162,7 +162,7 @@ namespace HoverRacer
             kit.Define("FineBush", CoastProps.Bush(false), 0.05f, 330.0f);
             kit.Define("FlowerBush", CoastProps.Bush(true), 0.05f, 330.0f);
             kit.Define("FineCypress", CoastProps.Cypress(), 0.05f, 0.0f, true, false, 160.0f);
-            kit.Define("Rock", CoastProps.Rock(), 0.05f, 420.0f, true);
+            DefineRoadside(d);
             kit.Define("Gull", CoastProps.Gull(), 0.30f, 420.0f, false, true, 200.0f, null, 60.0f);
             kit.Define("YachtA", CoastBoats.Yacht(false), 0.05f, 600.0f, false, false, 160.0f, null, 2.0f);
             kit.Define("YachtB", CoastBoats.Yacht(true), 0.05f, 600.0f, false, false, 160.0f, null, 2.0f);
@@ -183,7 +183,7 @@ namespace HoverRacer
                 string kind = child.Name.ToString().Split('_')[0];
                 if (kind == "Front") set.Swap(g, front);
                 if (kind == "Roof") set.Swap(g, tile);
-                if (kind is "Yacht" or "Sailboat" or "Palm") set.Show(g, 0.0f, 0.05f);
+                if (kind is "Yacht" or "Sailboat" or "Palm" or "Boulder") set.Show(g, 0.0f, 0.05f);
                 if (kind is "Parasol") set.Show(g, 0.0f, 0.10f);
             }
 
@@ -202,6 +202,7 @@ namespace HoverRacer
             DressSea(d);
             DressPlants(d);
             DressReef(d);
+            DressRoadside(d); // last, so the random numbers above stay the same
             kit.Commit(set);
             town.Coast.AddChild(set);
         }
@@ -675,7 +676,7 @@ namespace HoverRacer
                 float a = d.Rand(0, 6.28f), r = room * d.Rand(0.42f, 0.98f), size = d.Rand(1.2f, 4.6f);
                 Vector3 p = foot + new Vector3(Mathf.Cos(a) * r, 0.2f, Mathf.Sin(a) * r);
                 if (d.FromRoad(p) < 5.0f || d.Reach.Near(p, size * 0.5f)) continue;
-                d.Kit.Add("Rock", new Transform3D(new Basis(new Vector3(d.Rand(-0.4f, 0.4f), 1, d.Rand(-0.4f, 0.4f)).Normalized(), a * 3.0f).Scaled(new Vector3(size, size * 0.65f, size)), p), White);
+                AddRock(d, "Stone", new Transform3D(new Basis(new Vector3(d.Rand(-0.4f, 0.4f), 1, d.Rand(-0.4f, 0.4f)).Normalized(), a * 3.0f).Scaled(new Vector3(size, size * 0.65f, size)), p), d.Ground(p));
             }
 
             for (int k = 0; k < 14; k++)
@@ -780,7 +781,7 @@ namespace HoverRacer
             foreach (Transform3D t in d.Town.Kit.Placed("Bush"))
             {
                 Vector3 size = t.Basis.Scale;
-                if (d.FromRoad(t.Origin) > 170.0f || d.Town.Light.foot.DistanceTo(t.Origin) < d.Town.Light.room || CoastScenery.IsRock(t.Origin)) continue;
+                if (d.FromRoad(t.Origin) > 170.0f || d.Town.Light.foot.DistanceTo(t.Origin) < d.Town.Light.room) continue;
                 bool wide = size.Y < size.X * 0.6f; // the crown of an umbrella pine
                 d.Kit.Add(!wide && d.Chance(0.3f) ? "FlowerBush" : "FineBush", new Transform3D(t.Basis.Scaled(new Vector3(1.28f, 1.35f, 1.28f)), t.Origin - Vector3.Up * size.Y * 0.12f), d.Pick(flowers));
             }

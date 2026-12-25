@@ -42,6 +42,9 @@ namespace HoverRacer
         private readonly List<(GeometryInstance3D node, Material plain, Material fine)> _materials = new List<(GeometryInstance3D, Material, Material)>();
         private readonly List<ShaderMaterial> _shaders = new List<ShaderMaterial>();
 
+        /// <summary>The level small pieces cast shadows from.</summary>
+        public const float SmallShadows = 0.7f;
+
         private class MeshInstanceSet
         {
             public MultiMeshInstance3D Node;
@@ -49,6 +52,7 @@ namespace HoverRacer
             public float Range;
             public bool Thin;    // fewer of them at lower levels
             public bool Shadow;
+            public float ShadowFrom;
         }
 
         public override void _EnterTree()
@@ -76,9 +80,9 @@ namespace HoverRacer
         }
 
         /// <summary>A MultiMesh whose draw distance (and, if thin, how many there are) grows with the level.</summary>
-        public void Crowd(MultiMeshInstance3D node, int count, float from, float range, bool thin, bool shadow)
+        public void Crowd(MultiMeshInstance3D node, int count, float from, float range, bool thin, bool shadow, float shadowFrom = SmallShadows)
         {
-            _crowds.Add((new MeshInstanceSet { Node = node, Count = count, Range = range, Thin = thin, Shadow = shadow }, from));
+            _crowds.Add((new MeshInstanceSet { Node = node, Count = count, Range = range, Thin = thin, Shadow = shadow, ShadowFrom = shadowFrom }, from));
         }
 
         private void Apply(float level)
@@ -102,7 +106,7 @@ namespace HoverRacer
                 }
 
                 // Small things only cast shadows near the top: that is the dearest part of them.
-                set.Node.CastShadow = set.Shadow && level >= 0.7f ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+                set.Node.CastShadow = set.Shadow && level >= set.ShadowFrom ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             }
 
             foreach (var m in _materials)
@@ -129,7 +133,7 @@ namespace HoverRacer
             public string Name;
             public Mesh Mesh;
             public Material Material;
-            public float From, Range, Square, Grow;
+            public float From, Range, Square, Grow, ShadowFrom;
             public bool Shadow, Thin;
             public readonly Dictionary<(int, int), List<(Transform3D at, Color custom)>> Squares = new Dictionary<(int, int), List<(Transform3D, Color)>>();
         }
@@ -146,11 +150,12 @@ namespace HoverRacer
         /// A kind of piece: the level it first shows at, how far off it is drawn
         /// at the top level (0 = any distance), whether there are fewer at lower
         /// levels, and the size of the squares it is split into. Grow is room
-        /// for pieces whose shader moves them, in metres.
+        /// for pieces whose shader moves them, in metres. ShadowFrom is the level
+        /// its shadow starts at.
         /// </summary>
-        public void Define(string name, Mesh mesh, float from, float range, bool shadow = false, bool thin = false, float square = 120.0f, Material material = null, float grow = 0.0f)
+        public void Define(string name, Mesh mesh, float from, float range, bool shadow = false, bool thin = false, float square = 120.0f, Material material = null, float grow = 0.0f, float shadowFrom = DetailSet.SmallShadows)
         {
-            _groups[name] = new Group { Name = name, Mesh = mesh, Material = material ?? _material, From = from, Range = range, Shadow = shadow, Thin = thin, Square = square, Grow = grow };
+            _groups[name] = new Group { Name = name, Mesh = mesh, Material = material ?? _material, From = from, Range = range, Shadow = shadow, Thin = thin, Square = square, Grow = grow, ShadowFrom = shadowFrom };
         }
 
         public void Add(string name, Transform3D at, Color tint, float number = 0.0f)
@@ -196,7 +201,7 @@ namespace HoverRacer
                     var node = new MultiMeshInstance3D { Name = $"{g.Name}_{square.Key.Item1}_{square.Key.Item2}", Multimesh = multi, MaterialOverride = g.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = g.Grow };
                     if (g.Range > 0.0f && g.Range <= 300.0f) node.Layers = SmallLayer; // left out of the mirror
                     set.AddChild(node);
-                    set.Crowd(node, list.Count, g.From, g.Range, g.Thin, g.Shadow);
+                    set.Crowd(node, list.Count, g.From, g.Range, g.Thin, g.Shadow, g.ShadowFrom);
                 }
             }
         }
