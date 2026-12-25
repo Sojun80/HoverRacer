@@ -30,8 +30,38 @@ namespace HoverRacer
         public static readonly CarProfile Osprey = new CarProfile("osprey", "Osprey", "Holds speed in long slides. Commit early and wait for pink.", RaptorHulls.Osprey,
             new EngineChoice("Deep", EngineVoice.Deep));
 
+        public static readonly CarProfile MagpieO = new CarProfile("magpie_o", "Magpie O",
+            "Quick launch. A short, fierce energy boost for the exit.", FlightHulls.MagpieO,
+            new EngineChoice("Classic", EngineVoice.Classic));
+
+        public static readonly CarProfile MagpieU = new CarProfile("magpie_u", "Magpie U",
+            "Brakes late and changes direction fast. Keep your slides short.", FlightHulls.MagpieU,
+            new EngineChoice("Soft", EngineVoice.ClassicSoft));
+
+        public static readonly CarProfile MagpieX2 = new CarProfile("magpie_x2", "Magpie X2",
+            "Heavy twin turbines. Slow to turn, strong on rough ground.", FlightHulls.MagpieX2,
+            new EngineChoice("Deep", EngineVoice.Deep));
+
+        public static readonly CarProfile Magpie = new CarProfile("magpie", "Magpie",
+            "Sidecar prototype. Lively steering, little protection in a bump.", FlightHulls.Magpie,
+            new EngineChoice("Glide", EngineVoice.Glide));
+
+        public static readonly CarProfile MagpieOffset = new CarProfile("magpie_offset", "Magpie Offset",
+            "Outboard booster. Smooth slides and a quick second charge.", FlightHulls.MagpieOffset,
+            new EngineChoice("Classic", EngineVoice.Classic));
+
+        public static readonly CarProfile Lyrebird = new CarProfile("lyrebird", "Lyrebird",
+            "Holds a clean line at speed. Easy on energy, modest drift boosts.", FlightHulls.Lyrebird,
+            new EngineChoice("Glide", EngineVoice.Glide));
+
         /// <summary>Every car, in the order the menu goes through them.</summary>
-        public static readonly CarProfile[] All = { Light, Kestrel, First, Osprey, Heavy };
+        public static readonly CarProfile[] All =
+        {
+            Light, Kestrel, First, Osprey, Heavy,
+            MagpieO, MagpieU, MagpieX2,
+            Lyrebird,
+            Magpie, MagpieOffset
+        };
 
         /// <summary>
         /// The car picked in this PC's menu, kept between runs. Only for the menus and for setting up
