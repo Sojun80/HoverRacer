@@ -112,7 +112,9 @@ namespace HoverRacer
             _hud = new Hud { Name = "Hud", Craft = _craft };
             AddChild(_hud);
             AddChild(new BuildLabel { Name = "BuildLabel" });
-            AddChild(new SpotMarker { Name = "SpotMarker", Craft = _craft, Hud = _hud, Context = () => (_track, _lapTimer ?? _race?.Player?.Laps, _mode) });
+            var spot = new SpotMarker { Name = "SpotMarker", Craft = _craft, Hud = _hud, Context = () => (_track, _lapTimer ?? _race?.Player?.Laps, _mode) };
+            AddChild(spot);
+            AddChild(new HitchLog { Name = "HitchLog", Spot = spot, Quiet = () => IsLoading || GetTree().Paused });
             _hud.SetCountdown(_countdown);
 
             _audio = new GameAudio { Name = "Audio", Craft = _craft };

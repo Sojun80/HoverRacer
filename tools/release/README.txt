@@ -264,6 +264,9 @@ every screen. If something odd happens, press F9 (or press the right stick
 in) right away: the game saves a screenshot, where you were and the last
 8 seconds of driving as one small zip. Pause, choose OPEN MARKS FOLDER, and
 drop the zip into the chat. The game never sends anything by itself.
+If the game ever stalls for a moment, the same folder has hitches.log: one
+line per stall, with where you were and whether the graphics card was
+building shaders then. Drop that file into the chat too.
 
 Three cars: pick one on the CAR row, on the title screen or the track list
 (left and right, controller too). It's remembered, and each car has its own

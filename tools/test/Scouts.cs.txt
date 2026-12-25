@@ -1,0 +1,38 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Where the loading screen looks from on each map: loads each map in turn through the real loading screen and lists
+// the roofed stretches it stands in (logs, tunnels, caves, undersea), and how many looks it takes in all.
+// hitch=1 then makes one frame long and prints the line the long-frame log wrote for it.
+//   godot --headless --path . res://Scouts.tscn -- modes=1,2,3,4,5,6 [hitch=1]
+public partial class Scouts : Node
+{
+    Main _m; Queue<int> _todo; int _now = -1, _after; ulong _t0;
+    public override void _Ready()
+    {
+        string a = OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith("modes=")) ?? "modes=1,2,3,4,5,6";
+        _todo = new Queue<int>(a[6..].Split(',').Select(int.Parse));
+        _m = new Main { Name = "Main" }; AddChild(_m);
+    }
+    public override void _Process(double d)
+    {
+        if (_now >= 0 && _m.IsLoading) return;
+        if (_now >= 0 && _after == 0)
+        {
+            var stops = (System.Collections.IList)typeof(Main).GetField("_stops", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+            var roofed = new List<string>();
+            for (int k = 0; k < stops.Count; k++)
+            {
+                var (road, i, back) = ((TrackPath, int, bool))stops[k];
+                if (k >= 35) roofed.Add($"{(road.Name ?? "?")[..Math.Min(4, (road.Name ?? "?").Length)]} {i * 2} m{(back ? " back" : "")}");
+            }
+            GD.Print($"SCOUTS map {_now}: {stops.Count} looks ({stops.Count - 35} from under a roof), loaded in {(Time.GetTicksMsec() - _t0) / 1000.0:0.0} s: {string.Join(", ", roofed)}");
+        }
+        if (_todo.Count == 0)
+        {
+            // hitch=1: one long frame after the last map, then show what the long-frame log wrote.
+            if (!OS.GetCmdlineUserArgs().Contains("hitch=1") || ++_after > 90) { if (_after > 0) GD.Print("SCOUTS hitches.log: " + (FileAccess.FileExists("user://marks/hitches.log") ? FileAccess.GetFileAsString("user://marks/hitches.log").Trim().Split('\n').Last() : "none")); GetTree().Quit(); }
+            else if (_after == 60) OS.DelayMsec(300);
+            return;
+        }
+        _now = _todo.Dequeue(); _t0 = Time.GetTicksMsec(); int m = _now; _m.Load(m, () => _m.SetMode(m));
+    }
+}
