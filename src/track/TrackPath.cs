@@ -128,6 +128,7 @@ namespace HoverRacer
             }
 
             WaterLevel += metres;
+            LiftYards(metres);
 
             Branch?.Lift(metres);
         }

@@ -46,6 +46,23 @@ brackets is used when you say nothing. `section Hook` names the steps after it: 
 **Looks:** `look forest` at the top gives Redbark Hollow's redwoods. The woods, ferns, light, fences and signs place themselves along the road
 (C#, `src/track/forest/`), so an edit also moves a few plants near it. It needs an alternate route (it becomes the wooden deck), one jump (the gully) and every mark.
 
+`look scrap` gives Rustfall Waste City: ground of slag and rust under and beside the whole road, rails, heaps, stacks of cars, lamps, rain and turn signs,
+all placed along the road (C#, `src/track/scrap/`). `flood 30` at the top is how high the water stands. With this look there are more extras. Each takes
+places like the others, may run on into later sections, and needs `left` or `right` (`yard`, `cliff`: both sides without):
+
+| Line | Means |
+|---|---|
+| `yard right from 20 to end+90 wide 40` | flat ground to drive on beside the road |
+| `cliff left from 0 to end floor 24 out 7` | the ground falls away to 24 m high, 7 m past the road's edge |
+| `bridge from 40 to 135` | the road stands clear of the ground, so another road can go under it |
+| `cut right from Heap+130 to end+45 width 8 hump 3` | a paved short cut on that side, in one even curve; `hump` raises its middle as a ramp. Across a turn, start and end it 40 to 70 m out on the straights, or it's too tight to pay |
+| `machine crane right at 10 out 26` | beside or over the road at a place: `dragline`, `truck`, `dozer`, `crane`, `excavator`. Along it, `from` and `to`: `conveyor`, `crusher`, `drum`, `furnace`. `out` = metres from the road's edge |
+
+**Bowls** (with `look scrap`): `right 150 r85 bowl 112` curls the outer wall up to 112 degrees, on a floor 7 m to each side (`floor 7`). No bank or walls of its own. It needs
+60 m of road before it and 205 m after, turning nowhere else. Keep the road 36 m wide where it ends and only then narrow it: cars come down far out. A rail starting there would trap them outside.
+
+**Turn signs:** `signs` at the top (`look scrap` has them already). One yellow arrow = easy, two orange = tight, three red with BRAKE boards = a turn marked `brake`. They follow the turns by themselves.
+
 **Alternate route:** last in the file, `alternate Shortcut from Fork+60 to Join+110 width 12`, then its steps. It leaves
 to the right and comes back from the right: begin with `right 22 r120`, end with `right 14 r120` and `straight 6`, and
 give it its own `?`s. `raised` after the width: falling off puts the car back. `height 72` before its first step and `height 50` after its last

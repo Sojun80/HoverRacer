@@ -165,7 +165,7 @@ namespace HoverRacer
         public float SandShare { get; private set; }
 
         /// <summary>The surface under the craft, for the HUD: "", "OFF ROAD", "WATER" or "SAND".</summary>
-        public string SurfaceName => OffRoadShare > 0.5f ? "OFF ROAD" : (WaterShare > 0.5f ? "WATER" : (SandShare > 0.5f ? "SAND" : (IceShare > 0.5f ? "ICE" : "")));
+        public string SurfaceName => OffRoadShare > 0.5f ? "OFF ROAD" : (WaterShare > 0.5f ? "WATER" : (SandShare > 0.5f ? "SAND" : (IceShare > 0.5f ? (_run != null && _run.Steel ? "BOWL" : "ICE") : "")));
 
         /// <summary>Top speed, acceleration and grip multipliers for the surface under the craft.</summary>
         private (float top, float accel, float grip, float slowdown) SurfaceEffect(CraftTuning t)

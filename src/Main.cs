@@ -148,7 +148,7 @@ namespace HoverRacer
                 new MainMenu.TrackEntry(4, "MIDNIGHT SKYWAY", "Linked slides, a big jump and a high route over the roofs, 4.4 km", 3),
                 new MainMenu.TrackEntry(5, "ICEFALL PASS", "Snow, slick ice and bobsled walls, with an ice cave route, 3.9 km", 5),
                 new MainMenu.TrackEntry(6, "REDBARK HOLLOW", "Linked slides through giant trees, with a road in the treetops, 3.6 km", 6),
-                new MainMenu.TrackEntry(7, "RUSTFALL WASTE CITY", "Open viaducts, scrap furnaces and three jumps, 5.1 km", 7),
+                new MainMenu.TrackEntry(7, "RUSTFALL WASTE CITY", "Heavy machines, steel bowls, four short cuts and three jumps, 6.0 km", 7),
             });
             _menu.Show(MainMenu.Screen.Title);
             OpenAskedTrack();
@@ -283,10 +283,6 @@ namespace HoverRacer
 
                 Node3D circuit = TrackBuilder.Build(_track);
                 _world.AddChild(circuit);
-                if (mode == 7)
-                {
-                    RustfallScenery.Build(circuit, _track);
-                }
                 _startLights = StartLights.Build(_track);
                 _world.AddChild(_startLights);
                 _lapBoard = LapBoard.Build(_track);
@@ -316,7 +312,6 @@ namespace HoverRacer
                 4 => TrackDefinitions.RivieraKeys(),
                 5 => TrackDefinitions.IcefallPass(),
                 6 => TrackDefinitions.RedbarkHollow(),
-                7 => TrackDefinitions.RustfallCanyon(),
                 _ => TrackDefinitions.MidnightSkyway()
             };
             track.Lift(TrackLift);
@@ -614,10 +609,10 @@ namespace HoverRacer
             _sun.RotationDegrees = coast ? CoastScenery.SunAngle : (snow ? SnowScenery.SunAngle : (forest ? ForestScenery.SunAngle : new Vector3(-50.0f, -30.0f, 0.0f)));
             _floorMesh.Visible = !night && !coast && !snow && !forest; // the city and the coast draw their own ground
             ApplyQuality();
-            if (_mode == 7)
+            if (_track is { Scrap: true })
             {
                 _floorMesh.Visible = false;
-                own = RustfallScenery.BlueHour(own, _sun);
+                own = ScrapScenery.BlueHour(own, _sun);
             }
             _worldEnvironment.Environment = DayLight.Dress(own, _sun, _track, _light);
             if (DayLight.RoadLamps && _roadLights == null) _world.AddChild(_roadLights = RoadLights.Build(_track));

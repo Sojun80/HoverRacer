@@ -38,9 +38,10 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
 - `src/vehicle/HoverCraft.cs` (and its partial files): the car's physics. `CarProfile.cs`, `CarHulls.cs`, `RaptorHulls.cs`, `FlightHulls*.cs`: the cars.
 - `src/input/CarControls.cs`: who drives a car. Car code reads `craft.Controls`, never `Input`.
 - `tracks/*.track`: tracks as text, one step per line, reloaded on save. Read `tracks/README.md` before editing one, and run
-  `tools/check-track.sh NAME` after. `oval` (map 1) and `redbark` (map 6) are in use; the other maps are still in C#. Read by `src/track/TrackFile*.cs`.
+  `tools/check-track.sh NAME` after. `oval` (map 1), `redbark` (map 6) and `rustfall` (map 7) are in use; the other maps are still in C#. Read by `src/track/TrackFile*.cs`.
 - `src/track/TrackDefinitions*.cs`: track layouts as straights and arcs. `TrackPath.cs` builds the path,
-  `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow), `RustfallScenery.cs` with `art/rustfall/Rustfall.scn` (Rustfall Waste City).
+  `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow), `scrap/` (Rustfall Waste City).
+  `TurnSigns.cs`: arrows that show how hard a turn is, for any track file with `signs`.
 - `src/race/`: laps, grid, places, countdown. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).
 - `src/ui/`: menus and HUD. `src/ghost/`: best laps and ghosts. `src/audio/`: sound. `src/detail/`: the DETAIL steps.
 - `src/viewer/`: the map viewer. Sojun picks an area there and pastes its text into the chat, ending in "Suggestion:". The text names

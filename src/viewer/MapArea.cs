@@ -272,7 +272,7 @@ namespace HoverRacer
                 if (shaped != "") yield return "Also there, in the same file: " + shaped;
             }
 
-            string folder = track == null ? "src/Main.cs" : (track.Coast ? "src/track/coast/" : (track.Snow ? "src/track/snow/" : (track.Forest ? "src/track/forest/" : (track.NightCity ? "src/track/City*.cs" : "src/track/"))));
+            string folder = track == null ? "src/Main.cs" : (track.Coast ? "src/track/coast/" : (track.Snow ? "src/track/snow/" : (track.Forest ? "src/track/forest/" : track.Scrap ? "src/track/scrap/" : (track.NightCity ? "src/track/City*.cs" : "src/track/"))));
             var made = items.GroupBy(i => i.By != "" ? i.By : $"look for the name in {folder}")
                 .Select(g => (by: g.Key, kinds: g.Select(i => i.Kind).Distinct().ToList(), count: g.Count())).OrderByDescending(g => g.count).ToList();
             foreach (var g in made.Take(5)) yield return $"{string.Join(", ", g.kinds.Take(5))}{(g.kinds.Count > 5 ? "..." : "")} made by: {g.by}";

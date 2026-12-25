@@ -8,6 +8,9 @@ namespace HoverRacer
     {
         private TrackPath _path;
 
+        /// <summary>A bowl of steel plates instead of ice. It drives just the same.</summary>
+        public bool Steel => _path.Scrap;
+
         /// <summary>Which way the run goes at a point on it. `near` is the sample found last time (-1 = look everywhere).</summary>
         public Vector3 Along(Vector3 at, ref int near)
         {

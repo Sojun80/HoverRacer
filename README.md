@@ -218,15 +218,34 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
   village, a ski jump, lodges, an ice rink and chalets. It's all in `SnowResort.cs`, placed by x and z on the map, so
   check it again if the road moves. The hill itself is `RaiseSkiHill` in `SnowTerrain.cs`; it stays 45 m clear of any road.
 
-## Rustfall Waste City: open viaducts
+## Rustfall Waste City: heavy machines and steel bowls
 
-5.1 km of raised road through a scrap city at dusk, with no walls: go over an edge and you fall, and are put back on the road.
-Three jumps, at 228 m (34 m wide), 1,044 m (54 m) and 4,168 m (38 m). At the first, go left for a boost pad.
-The fork at 724 m is straight on for the big jump, or right for the alternate route, **Smelter Run**, past the furnaces with no jump.
-Two **loading docks** beside the road, at 1,710 and 2,960 m, catch a car that runs a little wide. They end in a drop too.
+6.0 km in the rain round a flooded scrap city, from 90 m on top of the slag heap to 38 m down in the pit, and under its own road once.
+The signs say how hard a turn is: one yellow arrow is easy, two orange are tight, three red with BRAKE boards mean brake.
+There are rails where there is something to hit or a long drop, and open ground elsewhere. Metres along the main route:
 
-The road is in `TrackDefinitions.RustfallCanyon.cs`. The city is one baked scene, `art/rustfall/Rustfall.scn`, lined up with
-that road, so moving the road means moving the scenery as well. `RustfallScenery.cs` adds the docks, train, sparks, rain and light.
+| Metres | What |
+|---|---|
+| 0 | the start yard, under the swinging arm of a dragline |
+| 210 to 440 | an easy right, with a short cut through the stacks of cars |
+| 490 | between the wheels of a giant truck |
+| 650 | jump 1 over the slag trench, then beside a running conveyor |
+| 850 | the fork: right for **Furnace Road**, the alternate route, narrow and between the furnaces. It is about 4 s quicker |
+| 1,080 to 1,290 | up the slag heap to a hairpin at the top. The short cut goes straight across |
+| 1,780 to 1,880 | the bridge over the way out of the pit |
+| 1,920 to 2,700 | the pit: a steel bowl nearly all the way round, down 35 m, and out under the bridge |
+| 2,830 to 2,930 | through the shredder hall, then brake for a right over the water |
+| 3,270 | jump 2, 10 m down off the terrace |
+| 3,510 to 3,640 | the cut-open tank, a second bowl |
+| 3,700 to 4,060 | the flats: straight and up to 38 m wide, with two puddles |
+| 4,060 to 4,420 | left, right, left. A crane stands over the road and over a ramp that cuts past the right |
+| 4,580 | jump 3 over the flooded dock |
+| 4,740 to 5,100 | two hairpins up the spoil heap. The second can be cut across |
+| 5,200 to 5,260 | through the turning kiln on the ridge |
+| 5,500 to 5,710 | the last bowl, dropping 13 m |
+| 5,920 | under the bucket wheel excavator and home |
+
+AI racers don't take the short cuts. The road is `tracks/rustfall.track`; everything round it is in `src/track/scrap/` and follows the road when that is edited.
 
 ## Redbark Hollow: the forest
 

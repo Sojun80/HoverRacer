@@ -1,0 +1,182 @@
+# Rustfall Waste City (map 7): a clockwise lap through a flooded scrap city, round a drowned pit and out under its own road.
+# The ground, heaps, scrap, lamps and signs place themselves along this road, in C# (src/track/scrap/).
+track Rustfall Waste City
+look scrap
+walls 0
+width 24
+height 62 curve 60
+flood 30
+
+section Gate                        # the start, on a wide yard, with the dragline swinging over it
+straight 230
+  width 28 from start to 40
+  yard from start to end wide 34
+  machine dragline left at 120 out 16
+  machine dozer right at 170 out 20
+  checkpoint at 150
+section Stacks                      # an easy sweep; the cut runs through the stacks of cars
+right 75 r140 bank 6
+  height 66 at end curve 80
+  width 22 from start to end
+  cut right from Gate.end-20 to end+30 width 9
+section Truck                       # between the wheels of the giant truck
+straight 130
+  width 18 from start to 50
+  machine truck at 78
+  height 64 at 100 curve 70
+  checkpoint at 20
+section Slagfall                    # up a ramp and over the slag trench
+straight 110
+  width 22 from start to 40
+  pad at 40 right 5
+jump 34 drop 4 runup Truck+20
+straight 130
+  machine conveyor right from start to Fork+10 out 16
+  checkpoint at 50
+section Fork                        # the Furnace Road leaves to the right
+straight 130
+  width 32 from start to 25
+  height 71 at end+20 curve 70
+section Heap                        # over the top of the slag heap; a hairpin on its crown, or straight across it
+left 65 r85 bank 7
+  width 20 from start to end
+  checkpoint at 10
+straight 90
+  height 91 at end curve 80
+  yard right from start to end+90 wide 40
+  machine dozer left at 40 out 13
+right 125 r52 bank 9 brake
+  wall left 2.4 from -30 to end+10
+  cut right from Heap+130 to end+45 width 8 hump 3
+straight 150
+  checkpoint at 80
+left 60 r95 bank 6
+  height 71 at end curve 80
+section Join
+straight 135
+  width 32 from start to 40
+  checkpoint at 40
+section Rim                         # over the way out of the pit, on a bridge
+right 60 r110 bank 7
+  width 22 from start to end
+straight 170
+  height 76 at 40 curve 80
+  bridge from 40 to 135
+  wall 2.4 from 36 to 139
+  checkpoint at 60
+section Pit                         # the great steel bowl, all the way round the drowned pit and down
+right 150 r85 bowl 112
+  height 62 at start curve 60
+  cliff right from Pit+30 to Pit.end-60 out 9 floor 24
+straight 70
+right 175 r96 bowl 112
+  height 38 at end-60 curve 90
+  checkpoint at end-90
+section Under                       # out under the bridge
+straight 300
+  width 36 from 100 to 160          # wide, for cars that come off the wall far out
+  width 22 from 225 to end
+  wall 2.4 from 209 to end
+  checkpoint at 240
+section Crusher                     # through the shredder hall
+straight 150
+  width 18 from start to 30
+  height 39 at start curve 60
+  machine crusher from 30 to 130
+  wall 7 from 30 to 130
+  wall 2.4 from 4 to 30
+section Slip                        # a sharp turn over the water, then a climb and a long drop off the terrace
+right 100 r62 bank 9 brake
+  height 52 at start curve 80
+  width 22 from start to end
+  cliff left from start-20 to end+30 out 7 floor 25
+  wall left 2.4 from -40 to end+20
+  checkpoint at end
+straight 210
+  pad at 90 left 4
+jump 42 drop 10 runup -160
+  cliff from -160 to -40 out 14 floor 32
+straight 200
+  checkpoint at 60
+section Tank                        # half of a cut-open tank: flat out, up the wall
+right 62 r120 bowl 112
+  height 54 at end curve 80
+  checkpoint at end
+section Flats                       # the slag flats: very wide, straight, room for something larger later
+straight 420
+  width 38 from 60 to 150
+  width 38 from 150 to end-50
+  yard from 150 to end wide 45
+  height 50 at end curve 90
+  water from 215 to 255 left 9 wide 11
+  water from 300 to 345 right 8 wide 12
+  pad at 280 left 8
+  checkpoint at 240
+section Weave                       # left, right, left between heaps, or over the ramp and past the right turn
+left 80 r60 bank 8
+  width 20 from start to end
+  checkpoint at 4
+straight 45
+  cut right from Weave+90 to Weave+280 width 9 hump 4
+  machine crane right at 10 out 26
+right 110 r58 bank 8
+  height 58 at end curve 80
+straight 45
+left 60 r65 bank 7
+  checkpoint at end
+section Dock                        # over the flooded dock
+straight 160
+  width 24 from start to 50
+  pad at 80
+  cliff from 40 to end out 16 floor 24
+jump 38 drop 5 runup Dock+15
+straight 130
+  checkpoint at 50
+section Hook                        # two hairpins up the spoil heap; the second can be cut
+right 160 r42 bank 9 brake
+  height 60 at start curve 60
+  width 20 from start to end
+  wall left 2.4 from -30 to end+5
+  checkpoint at end
+straight 120
+  height 79 at end curve 60
+left 150 r46 bank 9 brake
+  wall right 2.4 from -30 to end+10
+  cut left from -72 to end+70 width 8 hump 2
+section Ridge                       # along the ridge, through the turning kiln
+straight ?
+  height 82 at 60 curve 90
+  width 17 from 40 to 80
+  machine drum from 95 to 155
+  wall 6 from 95 to 155
+  wall 2.4 from 72 to 95
+  checkpoint at 60
+section Drop                        # the last bowl, dropping all the way
+right ? r100 bowl 108
+  height 74 at start curve 70
+  height 60 at end curve 90
+  checkpoint at 40%
+section Home
+straight ?
+  width 36 from 100 to 160
+  width 26 from 230 to 300
+  machine excavator left at 215 out 16
+  pad at 165 right 5
+  yard right from 140 to end wide 30
+  checkpoint at 60
+
+# Straight past the heap, low down between the ovens. Shorter than the hairpin, but narrow, with a drop on each side.
+alternate Furnace_Road from Fork+28 to Join+125 width 15
+right 22 r130
+straight ?
+  height 71 at 60 curve 50
+  height 60 at 215 curve 90
+  machine furnace from 95 to 215
+  wall 1.1 from 95 to 215
+  height 60 at end-20 curve 60
+left 44 r130
+  height 67 at end curve 110
+straight ?
+  height 74 at end curve 110
+right 22 r130
+straight 6

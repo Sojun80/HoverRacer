@@ -24,7 +24,7 @@ public partial class Check : Node3D
     {
         foreach (string a in OS.GetCmdlineUserArgs()) { string[] k = a.Split('=', 2); _args[k[0]] = k.Length > 1 ? k[1] : ""; }
         int mode = int.Parse(_args.GetValueOrDefault("mode", "8"));
-        string name = mode == 1 ? "oval" : mode == 6 && !TrackFiles.FromCode ? "redbark" : (mode == Main.FileMode ? TrackFiles.Asked : "");
+        string name = mode == 1 ? "oval" : mode == 6 && !TrackFiles.FromCode ? "redbark" : mode == 7 ? "rustfall" : (mode == Main.FileMode ? TrackFiles.Asked : "");
         if (name != "")
         {
             string at = TrackFiles.PathOf(name);
@@ -256,7 +256,9 @@ public partial class Check : Node3D
             int open = Enumerable.Range(0, road.Count).Count(i => walls[i] == 0.0f && Apart(i)), start = walls.FindIndex(w => w == 0.0f);
             if (open > 0) GD.Print($"CHECK   no {which} wall on {open * 2} m of {road.Name}, first at {Where(road, start)}");
             if (road.Coast || road.Snow || road.Forest || road.NightCity) continue;
-            Runs(road, i => walls[i] > 0.0f && walls[i] < 3.0f && road.Points[i].Y > 6.0f && Apart(i), i => F($"a car can hop this {walls[i]:0.0} m {which} wall and fall {road.Points[i].Y:0} m"));
+            // Where there is ground of its own behind the wall, a car that hops it just lands there.
+            bool Ground(int i) { Vector3 p = road.Point(i) + road.Rights[i] * side * (road.HalfWidth(i) + 4.0f); return road.Scrap && Hit(p + Vector3.Up * 3.0f, p + Vector3.Down * 12.0f, TrackBuilder.RoadLayer); }
+            Runs(road, i => walls[i] > 0.0f && walls[i] < 3.0f && road.Points[i].Y > 6.0f && Apart(i) && !Ground(i) && !road.OnBridge(i) && !road.OnBridge(i + 4) && !road.OnBridge(i - 4), i => F($"a car can hop this {walls[i]:0.0} m {which} wall and fall {road.Points[i].Y:0} m"));
         }
 
         foreach (TrackRoof roof in road.Roofs)

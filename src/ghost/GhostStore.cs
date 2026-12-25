@@ -75,6 +75,9 @@ namespace HoverRacer
                 }
             }
 
+            // Short cuts and bowls, only for tracks that have them, so that the records of the others stay.
+            foreach (TrackCut c in track.Cuts) n.AddRange(new[] { c.From, c.To, c.Side, c.Width, c.Hump });
+            if (track.File != null) foreach (TubeSlice t in track.Tubes) if (t.IsTube) n.AddRange(new[] { t.Floor, t.Left, t.Right });
             n.AddRange(new[] { track.BranchFrom, track.BranchTo, track.OffRoad ? 1.0f : 0.0f });
             return n.ToArray();
         }

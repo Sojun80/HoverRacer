@@ -25,7 +25,7 @@ done
 [ -n "$name$map" ] || { echo "Which track? There is: $(cd "$REPO/tracks" && ls *.track | sed 's/\.track//' | tr '\n' ' ')"; exit 2; }
 if [ "$name" = oval ]; then map=1; fi
 if [ "$name" = redbark ]; then map=6; fi
-if [ "$name" = rustfall ]; then map=7; name=; fi
+if [ "$name" = rustfall ]; then map=7; fi
 if [ -n "$map" ]; then what="mode=$map"; else what="mode=8 track=$name"; fi
 
 if [ -z "${GODOT:-}" ]; then

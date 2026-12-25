@@ -175,6 +175,7 @@ namespace HoverRacer
             Heights(road, b, heights, At);
             Widths(road, b, At);
             Banks(road, b);
+            Bowls(road, b);
 
             // Walls: the usual ones all round, then each line's in turn. What runs over the line carries on after it.
             void Wall(float from, float to, int side, float h)
@@ -238,13 +239,17 @@ namespace HoverRacer
             }
 
             path.Forest = _forest;
-            path.OffRoad = _forest && !road.Alternate;
+            path.Scrap = _scrap;
+            path.Signs = _signs;
+            path.OffRoad = (_forest || _scrap) && !road.Alternate;
+            if (_scrap && !road.Alternate) path.OutOfPlay = p => false; // no fence line, but the same quick help for a car that is lost off the road
+            if (!road.Alternate) path.WaterLevel = _flood;
             foreach (TrackLedge l in path.Ledges) (path.Woods.Lip, path.Woods.Land) = (l.Lip, l.Land); // the forest cuts its gully there
             Jumps(road, path);
             var checkpoints = new List<int> { 0 };
             foreach ((Entry e, int step) in road.Extras)
             {
-                float right = e.Word is "scenery" or "giant" ? 0.0f : Option(e, "right", 0.0f) - Option(e, "left", 0.0f);
+                float right = e.Word is "scenery" or "giant" or "yard" or "cliff" or "cut" or "machine" ? 0.0f : Option(e, "right", 0.0f) - Option(e, "left", 0.0f);
                 (float from, float to) = Range(e, step);
                 if (e.Has("at") || (!e.Has("from") && !e.Has("here") && e.Word is "width" or "height" or "pad" or "checkpoint")) from = to = At(e, step);
                 path.Details.Add((Sample(from), Sample(to + (e.Word == "width" ? Option(e, "over", e.Has("from") ? 0.0f : WidthEase) : 0.0f)), e.Line, e.Word, e.Text));
@@ -269,8 +274,12 @@ namespace HoverRacer
                     case "mark":
                         Mark(e, path, Sample(from), Sample(to), Sample(At(e, step)));
                         break;
+                    case "yard" or "cliff" or "cut" or "bridge" or "machine":
+                        Yard(e, road, path, Sample(from), Sample(to));
+                        break;
                     case "scenery":
                         string what = e.Rest.Count > 0 ? e.Rest[0].ToLowerInvariant() : "";
+                        if (_scrap) Error(e.Line, "the scrap city lays out its own heaps. By hand you can add: machine dozer at 50% left out 14");
                         if (_forest) Error(e.Line, "the forest plants itself. By hand you can add: giant left at 50% out 14 radius 3.4");
                         if (!TrackProps.Names.Contains(what)) Error(e.Line, $"there is no scenery called \"{what}\". There is: {string.Join(", ", TrackProps.Names)}.");
                         path.Props.Add(new TrackProp { Name = what, From = Sample(from), To = Sample(to), Side = e.Has("left") == e.Has("right") ? 0 : (e.Has("left") ? -1 : 1), Out = Option(e, "out", 14.0f, 2.0f, 200.0f), Every = Option(e, "every", 12.0f, 3.0f, 500.0f) });

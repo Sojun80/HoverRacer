@@ -99,12 +99,15 @@ namespace HoverRacer
         private int _checkpoints;
         private bool _raised;
         private bool _forest;    // look forest: the redwoods of Redbark Hollow instead of a plain floor
+        private bool _scrap;     // look scrap: the heaps, pits and machines of Rustfall Waste City
+        private bool _signs;     // signs before the turns
+        private float _flood = float.NegativeInfinity;
 
         // The options each kind of line takes. * after one means it stands alone, with no value.
-        private const string StepOptions = "up down curve bank ease width tunnel* brake* quiet*";
+        private const string StepOptions = "up down curve bank ease width tunnel* brake* quiet* bowl floor";
         private static readonly Dictionary<string, string> Words = new Dictionary<string, string>
         {
-            ["track"] = "", ["walls"] = "", ["checkpoints"] = "", ["banking"] = "", ["look"] = "", ["section"] = "",
+            ["track"] = "", ["walls"] = "", ["checkpoints"] = "", ["banking"] = "", ["look"] = "", ["signs"] = "", ["flood"] = "", ["section"] = "",
             ["alternate"] = "from to width out raised*",
             ["straight"] = StepOptions, ["left"] = StepOptions, ["right"] = StepOptions,
             ["jump"] = "drop kick ramp landing up down runup flight speed bare* width",
@@ -113,6 +116,8 @@ namespace HoverRacer
             ["wall"] = "from to here*", ["mark"] = "at from to here*", ["giant"] = "at left* right* out radius", ["pad"] = "at long wide left right",
             ["water"] = "from to wide left right here*", ["sand"] = "from to wide left right here*", ["ice"] = "from to wide left right here*",
             ["scenery"] = "from to left* right* out every here*",
+            ["yard"] = "from to left* right* here* wide", ["cliff"] = "from to left* right* here* floor out",
+            ["cut"] = "from to left* right* width hump", ["bridge"] = "from to here*", ["machine"] = "at from to left* right* here* out",
         };
 
         /// <summary>Reads a whole track. `name` is what to call the file in messages.</summary>
@@ -168,7 +173,7 @@ namespace HoverRacer
                 else e.Rest.Add(words[k]);
             }
 
-            int most = e.Word is "track" ? 99 : (e.Word is "wall" ? 2 : (e.Word is "giant" or "pad" or "checkpoint" or "water" or "sand" or "ice" ? 0 : 1));
+            int most = e.Word is "track" ? 99 : (e.Word is "wall" ? 2 : (e.Word is "giant" or "pad" or "checkpoint" or "water" or "sand" or "ice" or "yard" or "cliff" or "cut" or "bridge" or "signs" ? 0 : 1));
             if (e.Rest.Count > most)
             {
                 Error(number, $"\"{e.Rest[most]}\" doesn't belong here. After \"{e.Word}\" you can use: {(takes == "" ? "one value" : takes.Replace("*", "").Replace(" ", ", "))}.");
@@ -192,8 +197,11 @@ namespace HoverRacer
                     break;
                 case "look":
                     if (e.Rest.Count == 1 && e.Rest[0] == "forest") _forest = true;
-                    else Error(e.Line, "the only other look so far is: look forest. Leave the line out for a plain one.");
+                    else if (e.Rest.Count == 1 && e.Rest[0] == "scrap") _scrap = _signs = true;
+                    else Error(e.Line, "the looks are: look forest, look scrap. Leave the line out for a plain one.");
                     break;
+                case "signs": _signs = true; break;
+                case "flood": _flood = Value(e, -50.0f, 500.0f, "the height of the water"); break;
                 case "section":
                     if (e.Rest.Count != 1 || !e.Rest[0].All(c => char.IsLetterOrDigit(c) || c == '_') || char.IsDigit(e.Rest[0][0]) || e.Rest[0].ToLowerInvariant() is "start" or "end")
                     {
