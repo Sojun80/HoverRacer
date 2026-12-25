@@ -52,7 +52,7 @@ namespace HoverRacer
             {
                 _shown = lap;
                 bool last = laps > 1 && lap == laps;
-                _text.Text = lap <= 0 ? "" : (laps > 0 && lap > laps ? "FINISH" : (last ? "LAST LAP" : $"LAP {lap}"));
+                _text.Text = lap <= 0 ? "" : (laps > 0 && lap > laps ? "FINISH" : (last ? "FINAL LAP" : $"LAP {lap}"));
                 _text.PixelSize = _text.Text.Length > 6 ? 0.0115f : 0.0165f;
             }
         }

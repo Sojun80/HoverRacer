@@ -305,6 +305,9 @@ namespace HoverRacer
             high.NightCity = true;
             path.AttachBranch(high);
             for (int k = 0; k <= garageTurn; k++) AddCorner(high, from[k], to[k], k % 2 == 0 ? 1 : -1, k == 0 || k == 5 || k == garageTurn);
+            // In through a parking garage on the roofs, as the route began before it stayed up here.
+            CityFeature entry = AddFeature(high, CityFeatureKind.Passage, "ROOF PARK", from[0] - 4.0f, to[0] - 14.0f, 1.6f, 9.0f, 20.0f, 12.0f);
+            entry.Style = 1;
             AddFeature(high, CityFeatureKind.Rooftop, "", to[0] - 10.0f, to[4], 6.0f, 0.0f, 0.0f, 0.0f);
             AddFeature(high, CityFeatureKind.Passage, "CLOUD NINE", to[4] + 14.0f, from[5] - 14.0f, 3.0f, 11.0f, 24.0f, 12.0f);
             AddFeature(high, CityFeatureKind.Canyon, "", from[6] - 30.0f, to[9] + 4.0f, 3.5f, 0.0f, 60.0f, 0.0f);

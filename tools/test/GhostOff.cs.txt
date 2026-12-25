@@ -1,0 +1,33 @@
+using Godot; using HoverRacer; using System.Collections.Generic; using System.Globalization; using System.Reflection;
+// Best-lap ghosts belong to time trials only: godot --headless --path . res://GOFF.tscn --fixed-fps 120 -- mode=1 cars=8 laps=2
+// Gives the track a best lap, sees that its ghost shows in a time trial, then watches a whole race, with the ghost turned off and on again on the way.
+public partial class GhostOff : Node
+{
+    readonly Dictionary<string, int> A = new(); int F(string k, int d) => A.TryGetValue(k, out var v) ? v : d;
+    Main _m; GhostRace _ghost; Node3D _car; Race _r; double _t, _trial, _race; int _bad; bool _done;
+    static object Get(object o, string n) => o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o);
+    void Say(bool ok, string s) { if (!ok) _bad++; GD.Print($"{(ok ? "ok  " : "FAIL")} {s}"); }
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = int.Parse(k[1], CultureInfo.InvariantCulture); }
+        ProcessPhysicsPriority = 10; _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)Get(_m, "_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode(F("mode", 1));
+        _ghost = (GhostRace)Get(_m, "_ghost"); _car = (Node3D)Get(_ghost, "_car"); var track = (TrackPath)Get(_m, "_track"); var lap = new GhostLap(); int n = 600;
+        for (int i = 0; i < n; i++) lap.Record(i * 0.05, new Transform3D(Basis.Identity, track.Points[i % track.Count] + Vector3.Up)); lap.Finish(n * 0.05, new Transform3D(Basis.Identity, track.Points[0] + Vector3.Up));
+        var record = (TrackRecord)Get(_ghost, "_record"); record.BestStart = record.BestLap = lap;
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_done) return; _t += d; bool shown = _car.Visible;
+        if (_r == null)
+        {
+            if (shown) _trial += d; if (_t < 8) return;
+            Say(_trial > 1, $"time trial: the ghost showed for {_trial:0.0} s");
+            _m.StartSoloRace(F("mode", 1), F("laps", 2), F("cars", 8), AiLevel.Medium, true); ((MainMenu)Get(_m, "_menu")).Show(MainMenu.Screen.Hidden); GetTree().Paused = false; _r = _m.CurrentRace; _t = 0; return;
+        }
+        if (shown) _race += d; if (_r.Started && _r.Player.Craft.Controls is PlayerControls && !_r.Player.Finished) _r.Player.Craft.Controls = new ComputerDriver(_r, _r.Player);
+        if (_t > 8 && _t < 8.1) _ghost.On = false; if (_t > 9 && _t < 9.1) _ghost.On = true;
+        if (!_r.Player.Finished && _t < 200) return;
+        Say(_r.Player.Finished, $"raced {F("laps", 2)} laps in {_t:0} s"); Say(_race == 0, $"race: the ghost showed for {_race:0.0} s");
+        _done = true; GD.Print(_bad == 0 ? "GOFF all good" : $"GOFF {_bad} FAILED"); GameAudio.QuitGame(GetTree());
+    }
+}
