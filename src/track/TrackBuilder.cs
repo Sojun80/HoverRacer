@@ -66,7 +66,7 @@ namespace HoverRacer
                 AddLedge(path, ledge, wallFaces);
             }
 
-            for (int end = 0; path.Branch != null && end < 2; end++)
+            for (int end = 0; path.Branch != null && !path.OpenJunctions && end < 2; end++)
             {
                 // The outer wall: one unbroken surface from the main road's to the alternate route's.
                 (int om, int ok) = end == 0 ? path.OuterSplit : path.OuterMeet;
