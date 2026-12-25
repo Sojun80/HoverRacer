@@ -46,6 +46,7 @@ namespace HoverRacer
     {
         public int Mode = 4;
         public int Laps = RaceSetup.DefaultLaps;
+        public int AlternateLaps = 1;  // how many of them by the alternate route, before RaceSetup.FitAlternate
         public int Computers = 4;
         public AiLevel Level = AiLevel.Medium;
         public bool CatchUp;           // AI racers only

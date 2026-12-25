@@ -75,6 +75,22 @@ and turns yellow for a moment each time you cross the line. A lit board over the
 start line shows the lap you're about to start: it's dark on your first lap until
 you're nearly round, then reads LAP 2, LAP 3 and so on. Restarting goes back to 1.
 
+## Alternate route laps
+
+In a race, everyone has to take the track's alternate route a set number of times. **ALT LAPS**, beside LAPS, sets
+it: from 1 to one less than the laps. The host's number counts for everyone in a network race. The oval, the
+figure 8 and a race of one lap have none, and neither does a time trial.
+
+- **ALT 0/1** under the times counts them, with a checkmark when you're done. Any lap will do.
+- Once the laps left are only just enough, each one has to go that way. The game says so as the lap starts, and
+  again about 6 seconds before the fork, with the side to keep to.
+- Skip it on such a lap and the lap doesn't count: the lap number stays and you drive it again while the race
+  clock runs on. Until you cross the line you're placed as if you had stopped at the fork.
+- It's counted from halfway along the alternate route, if you were on its first half too. Being put back on the
+  road doesn't lose it. AI racers follow the same rule.
+
+The rule is in `src/race/LapTimer.Alternate.cs`, the messages in `src/ui/AlternatePrompt.cs`.
+
 ## Cars
 
 Pick your car on the **CAR** row, on the title screen or the track list: left and right, on

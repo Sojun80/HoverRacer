@@ -128,6 +128,9 @@ which prints the moment, any sudden speed loss and its contacts, and draws a map
   put-backs and who got stuck. `people` are stand-ins driven at `pace` of the AI's best (0.85 laps Riviera
   Keys in about 58 s, 0.65 in 73, 0.55 in 84). `solo=0 car=heavy` runs one car, `trouble=1` spins and shoves them.
 
+The alternate route rule: `ALT.tscn -- mode=6 laps=2 need=1 refuse=1` prints every car's laps; `refuse=1` has the
+player skip it once when it's needed.
+
 ## Network races
 
 - `src/net/NetSession.cs`: host and join over ENet (UDP 24800), the lobby, the clock all PCs share and

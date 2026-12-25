@@ -196,6 +196,9 @@ namespace HoverRacer
             {
                 ChooseRoute(); // a new lap; both routes count samples the same way until they part
             }
+
+            // A lap that only counts by the alternate route.
+            if (_line == _main && _alternate != null && _i < _main.ForkAt && _me.Laps.MustTakeAlternate) _line = _alternate;
         }
 
         private static bool On(RacingLine line, int i, Vector3 pos)

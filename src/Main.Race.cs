@@ -107,10 +107,10 @@ namespace HoverRacer
         }
 
         /// <summary>A race on this PC against AI racers, with the player on the last starting spot.</summary>
-        public void StartSoloRace(int mode, int laps, int cars, AiLevel level, bool catchUp, LightChoice light = default)
+        public void StartSoloRace(int mode, int laps, int cars, AiLevel level, bool catchUp, LightChoice light = default, int alternateLaps = 1)
         {
             var you = new[] { new Entrant("You", Driver.Player, 0, CarProfile.Current.Id) };
-            StartRace(new RaceSetup(mode, laps, AiRoster.FillGrid(you, cars)) { Level = level, CatchUp = catchUp, Light = light });
+            StartRace(new RaceSetup(mode, laps, AiRoster.FillGrid(you, cars)) { Level = level, CatchUp = catchUp, Light = light, AlternateLaps = alternateLaps });
         }
 
         /// <summary>The same race again, from the grid.</summary>
