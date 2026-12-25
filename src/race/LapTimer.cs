@@ -11,6 +11,12 @@ namespace HoverRacer
     {
         private const double OffTrackTime = 1.0;
         private const double JammedTime = 2.0;
+        // Going nowhere: trying to drive (throttle or reverse) for this long without getting HeldRadius
+        // from where it started trying, or turning round, puts the car back. Catches a car rocking
+        // in a pocket, which never sits still long enough to count as jammed.
+        private const double HeldTime = 4.0;
+        private const float HeldRadius = 6.0f;
+        private const float HeldTurn = 2.6f; // radians, about 150 degrees: turning round, not wiggling in a pocket
 
         public TrackPath Path { get; }
         public int Lap { get; private set; } = 1;
@@ -31,6 +37,9 @@ namespace HoverRacer
         private int _lastCheckpoint;
         private double _offTrack;
         private double _jammed;           // time spent going nowhere with the throttle on
+        private double _held;             // time spent trying to drive without getting anywhere
+        private Vector3 _heldFrom;        // where that started
+        private Vector3 _heldNose;        // and which way the car faced
         private bool _onBranch;           // on the alternate route
         private int _branchIndex;
         private bool _lastCheckpointOnBranch;
@@ -73,6 +82,7 @@ namespace HoverRacer
             _putBackAsked = false;
             _started = false;
             _jammed = 0;
+            _held = 0;
             _onBranch = false;
             _lastCheckpointOnBranch = false;
             _branchThisLap = false;
@@ -339,15 +349,32 @@ namespace HoverRacer
             // Nose against a wall with the throttle held and not moving: help out too.
             bool jammed = _started && craft.LinearVelocity.Length() < 1.0f && craft.Controls.Throttle > 0.5f;
             _jammed = jammed ? _jammed + delta : 0.0;
+            // Trying to drive but going nowhere: rocking back and forth, or holding reverse against something.
+            // Not during the countdown, not for a parked car (no throttle or reverse held), and not for a
+            // car turning round, which counts as getting somewhere.
+            Vector3 heldNose = -craft.GlobalTransform.Basis.Z;
+            heldNose.Y = 0.0f;
+            bool trying = _started && (craft.Controls.Throttle > 0.3f || craft.Controls.Brake > 0.3f);
+            if (!trying || _held <= 0.0 || pos.DistanceTo(_heldFrom) > HeldRadius || (heldNose.LengthSquared() > 0.01f && _heldNose.LengthSquared() > 0.01f && heldNose.AngleTo(_heldNose) > HeldTurn))
+            {
+                _held = trying ? delta : 0.0;
+                _heldFrom = pos;
+                _heldNose = heldNose;
+            }
+            else
+            {
+                _held += delta;
+            }
             if (missed)
             {
                 _offTrack = OffTrackTime + 1.0;
             }
 
-            if (_offTrack > OffTrackTime || _jammed > JammedTime || _putBackAsked)
+            if (_offTrack > OffTrackTime || _jammed > JammedTime || _held > HeldTime || _putBackAsked)
             {
                 _putBackAsked = false;
                 _jammed = 0;
+                _held = 0;
                 _offTrack = 0;
                 _wrongTime = 0;
                 WrongWay = false;

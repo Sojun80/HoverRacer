@@ -124,7 +124,7 @@ fi
 mkdir -p build; "$GODOT" --headless --path . --export-release "Windows Desktop" build/HoverRacer.exe >"$WORK/export.log" 2>&1 || true
 [ -f build/HoverRacer.pck ] || { tail -20 "$WORK/export.log"; echo "== export FAILED (are Godot's 4.8 .NET export templates installed?)"; exit 1; }
 mkdir -p "$WORK/dist/HoverRacer-Windows"; cp -r build/* "$WORK/dist/HoverRacer-Windows/"
-cp tuning/craft.cfg "$REPO/tools/release/README.txt" "$REPO/tools/release/RACE-ONLINE.txt" "$WORK/dist/HoverRacer-Windows/"
+cp tuning/craft.cfg "$REPO/tools/release/README.txt" "$REPO/tools/release/RACE-ONLINE.txt" "$REPO/tools/release/LICENSES.txt" "$WORK/dist/HoverRacer-Windows/"
 if [ -n "$PYTHON" ]; then "$PYTHON" tools/tuning-page/make.py "$WORK/dist/HoverRacer-Windows/tuning.html"
 elif [ $release = 1 ]; then echo "== a release needs Python 3 for tuning.html"; exit 1
 else echo "== no Python 3 here, so the zip goes without tuning.html"; fi

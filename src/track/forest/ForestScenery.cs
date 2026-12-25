@@ -420,6 +420,31 @@ namespace HoverRacer
                 CoastKit.Show(forest, "Log", st, bark, true);
             }
 
+            // The torn ends: splintered heartwood across the gap between the two shells, on the same ragged
+            // edge as both, so each mouth reads as one thick piece of broken wood rather than a tube in a tube.
+            var heart = CoastKit.Begin();
+            var splinter = new FastNoiseLite { Seed = 21, Frequency = 1.7f };
+            foreach (int end in new[] { 0, rings })
+            {
+                int at = end == 0 ? w.LogFrom : w.LogTo;
+                Vector3 axis = path.Tangents[Mathf.Min(at, path.Count - 1)] * (end == 0 ? -1.0f : 1.0f);
+                Vector3 Mid(int k) => On(end, k, (LogInner + LogOuter) * 0.5f, true) + axis * (0.15f + 0.75f * Mathf.Abs(splinter.GetNoise2D(k % round * 1.3f, end)));
+                for (int k = 0; k < round; k++)
+                {
+                    float tone = 0.9f + 0.1f * splinter.GetNoise2D(k * 2.1f, end + 40.0f);
+                    Color pale = new Color(0.86f * tone, 0.7f * tone, 0.5f * tone), dark = new Color(0.66f * tone, 0.5f * tone, 0.34f * tone);
+                    Vector3 i0 = On(end, k, LogInner, true), i1 = On(end, k + 1, LogInner, true), o0 = On(end, k, LogOuter, true), o1 = On(end, k + 1, LogOuter, true), m0 = Mid(k), m1 = Mid(k + 1);
+                    foreach (var (a, b, c, ca, cb, cc) in new[] { (i0, m0, m1, dark, pale, pale), (i0, m1, i1, dark, pale, dark), (m0, o0, o1, pale, dark, dark), (m0, o1, m1, pale, dark, pale) })
+                    {
+                        // Faces out of the log, whichever way round the points came.
+                        bool flip = (c - a).Cross(b - a).Dot(axis) < 0.0f;
+                        CoastKit.Triangle(heart, a, flip ? c : b, flip ? b : c, ca, flip ? cc : cb, flip ? cb : cc);
+                    }
+                }
+            }
+
+            CoastKit.Show(forest, "LogEnds", heart, paint, true);
+
             var faces = new List<Vector3>();
             for (int ring = 0; ring < rings; ring++)
             {
@@ -436,21 +461,9 @@ namespace HoverRacer
                 foreach (float x in new[] { -LogWall, LogWall }) SnowScenery.AddFace(faces, CoastKit.Beside(path, from, x, -2.0f), CoastKit.Beside(path, from, x, LogUp + 1.0f), CoastKit.Beside(path, to, x, LogUp + 1.0f), CoastKit.Beside(path, to, x, -2.0f));
             }
 
-            // Outside the barriers that lead in, a fence slants out to the log's side, so a car that
-            // comes along beside the road is steered past the log instead of into its end.
-            SurfaceTool wing = CoastKit.Begin();
-            int lead = w.LogFrom - LogLead;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 a = CoastKit.Beside(path, lead, side * path.HalfWidth(lead), 0.0f), b = CoastKit.Beside(path, w.LogFrom, side * (LogOuter + 0.3f), 0.0f);
-                for (int n = 0; n < 8; n++)
-                {
-                    Vector3 p = a.Lerp(b, n / 8.0f), q = a.Lerp(b, (n + 1) / 8.0f);
-                    FencePiece(wing, faces, land, new Vector2(p.X, p.Z), new Vector2(q.X, q.Z), n);
-                }
-            }
-
-            CoastKit.Show(forest, "LogWings", wing, paint, true);
+            // Nothing slants out beside the barriers that lead in: a fence there made a closed wedge with the
+            // barrier and the log's end, and a car that hopped the barrier couldn't get out. Beside the log
+            // it's open ground, so a car off the road there bumps the log's end and steers round it.
             SnowScenery.AddBody(forest, "LogBody", faces, TrackBuilder.WallLayer, null, 0.05f);
         }
 

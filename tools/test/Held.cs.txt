@@ -1,0 +1,49 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq;
+// The going-nowhere put-back: a car boxed in on Redbark Hollow's open ground, with the clock running, rocking (throttle then
+// reverse), holding reverse and parked with nothing held, and one on the road turning round slowly on full lock.
+// Says when each one is put back. godot --headless --path . res://Held.tscn --fixed-fps 60
+public partial class Held : Node3D
+{
+    class Hold : CarControls
+    {
+        public string Kind; public double T;
+        public override void Update(HoverCraft c, double d)
+        {
+            T += d; Drift = Boost = false; Steer = 0;
+            switch (Kind)
+            {
+                case "rocking": Throttle = (int)(T / 0.8) % 2 == 0 ? 1 : 0; Brake = 1 - Throttle; Steer = (int)(T / 1.7) % 2 == 0 ? 1 : -1; break;
+                case "reverse": Throttle = 0; Brake = 1; break;
+                case "turning": Throttle = 0.35f; Brake = 0; Steer = T < 6 ? 1 : 0; break;
+                default: Throttle = 0; Brake = 0; break;
+            }
+        }
+    }
+    TrackPath _p; double _t; bool _made; readonly List<(HoverCraft c, LapTimer l, string kind)> _cars = new(); readonly Dictionary<string, string> _got = new();
+    public override void _Ready() { InputSetup.EnsureActions(); _p = TrackDefinitions.RedbarkHollow(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p)); }
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d; if (_t < 0.2) return;
+        if (!_made)
+        {
+            _made = true; var tune = new CraftTuning(); tune.Load("res://tuning/craft.cfg", out _, CarProfile.All[1].Id); int n = 0;
+            foreach (var kind in new[] { "rocking", "reverse", "parked", "turning" })
+            {
+                int i = 120 + 40 * n++; Vector3 at = _p.Points[i] + _p.Rights[i] * (kind == "turning" ? 0 : _p.HalfWidth(i) + 30);
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 40, at + Vector3.Down * 60, 1)); if (hit.Count > 0) at.Y = ((Vector3)hit["position"]).Y;
+                var box = new StaticBody3D { CollisionLayer = 2 | 1, Position = at }; AddChild(box);
+                if (kind != "turning") foreach (var (o, s) in new[] { (new Vector3(4, 2, 0), new Vector3(0.5f, 6, 12)), (new Vector3(-4, 2, 0), new Vector3(0.5f, 6, 12)), (new Vector3(0, 2, 6), new Vector3(8, 6, 0.5f)), (new Vector3(0, 2, -6), new Vector3(8, 6, 0.5f)) })
+                    box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = s }, Position = o });
+                var c = new HoverCraft(); AddChild(c); c.SetCar(CarProfile.All[1], tune); c.GlobalTransform = new Transform3D(Basis.Identity, at + Vector3.Up * 1.4f); c.Controls = new Hold { Kind = kind };
+                var l = new LapTimer(_p); l.Restart(i); l.StartClock(); _cars.Add((c, l, kind));
+            }
+        }
+        foreach (var (c, l, kind) in _cars)
+        {
+            if (_got.ContainsKey(kind)) continue;
+            var back = l.Update(c, d);
+            if (back.HasValue) _got[kind] = $"put back after {_t - 0.2:0.0}s ({l.LastEvent}), moved about the box at up to {c.SpeedKmh:0} km/h";
+        }
+        if (_t > 15) { foreach (var (c, l, kind) in _cars) GD.Print($"HELD {kind}: {(_got.TryGetValue(kind, out var s) ? s : "never put back in 15 s")}"); GetTree().Quit(); }
+    }
+}

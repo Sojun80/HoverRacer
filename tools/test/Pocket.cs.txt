@@ -1,0 +1,69 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq;
+// Redbark Hollow's hollow log: drops cars beside the road just before the log (outside the barrier that leads in, both sides) and has
+// each one flail (or, with aim=1, steer for open ground beside the log): throttle, reverse, steer both ways. Reports whether each gets back on the road or past the log, and, with put=1,
+// whether the game's own put-back fires instead. godot --headless --path . res://Pocket.tscn --fixed-fps 60 -- [put=1] [wait=20]
+public partial class Pocket : Node3D
+{
+    class Flail : CarControls
+    {
+        public double T; public int Seed;
+        public override void Update(HoverCraft c, double d)
+        {
+            T += d; int phase = (int)(T / 1.5 + Seed) % 6; Drift = Boost = false;
+            Throttle = phase is 0 or 2 or 4 ? 1 : 0; Brake = phase is 1 or 3 or 5 ? 1 : 0;
+            Steer = phase switch { 0 => 0, 1 => 1, 2 => -1, 3 => -1, 4 => 1, _ => 0.5f } * (Seed % 2 == 0 ? 1 : -1);
+        }
+    }
+    class Aim : CarControls
+    {
+        public Vector3 To;
+        public override void Update(HoverCraft c, double d)
+        {
+            Vector3 to = To - c.GlobalPosition, nose = -c.GlobalTransform.Basis.Z; to.Y = nose.Y = 0;
+            Steer = Mathf.Clamp(-nose.SignedAngleTo(to, Vector3.Up) * 3.0f, -1, 1); Throttle = 0.6f; Brake = 0; Drift = Boost = false;
+        }
+    }
+    class Run { public HoverCraft C; public LapTimer Laps; public string How; public double Since; public string Out; }
+    readonly Dictionary<string, string> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    TrackPath _p; readonly List<Run> _runs = new(); double _t; CarProfile _car; CraftTuning _tune; bool _made; readonly List<string> _done = new();
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        InputSetup.EnsureActions(); _p = TrackDefinitions.RedbarkHollow(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
+        _car = CarProfile.All[1]; _tune = new CraftTuning(); _tune.Load("res://tuning/craft.cfg", out _, _car.Id);
+        int from = _p.Woods.LogFrom, lead = from - 14;
+        GD.Print($"POCKET log m{from}-m{_p.Woods.LogTo} ({from * 2} m), lead m{lead}; half width {_p.HalfWidth(lead):0.0} at lead, {_p.HalfWidth(from):0.0} at log; walls L {_p.LeftWalls[lead]} R {_p.RightWalls[lead]}");
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d; if (_t < 0.2) return;
+        int from = _p.Woods.LogFrom, lead = from - 14;
+        if (!_made)
+        {
+            _made = true; int n = 0;
+            foreach (int side in new[] { -1, 1 }) foreach (int i in new[] { lead + 5, lead + 8, lead + 11 }) foreach (float yaw in new[] { 0f, 25f, -25f })
+            {
+                float f = (i - lead) / 14.0f, edge = _p.HalfWidth(i), wing = Mathf.Lerp(_p.HalfWidth(lead), 11.7f, f), x = side * (edge + Mathf.Max(1.8f, (wing - edge) / 2));
+                if (A.ContainsKey("x")) x = side * (edge + F("x", 3));
+                Vector3 up = Vector3.Up; var b = new Basis(_p.Rights[i], up, -_p.Tangents[i]).Orthonormalized().Rotated(up, Mathf.DegToRad(yaw));
+                Vector3 at = _p.Points[i] + _p.Rights[i] * x; var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 20, at + Vector3.Down * 30, 1)); if (hit.Count > 0) at.Y = ((Vector3)hit["position"]).Y + 1.4f;
+                var c = new HoverCraft(); AddChild(c); c.SetCar(_car, _tune); c.GlobalTransform = new Transform3D(b, at); if (A.ContainsKey("aim")) { int j = from + 8; c.Controls = new Aim { To = _p.Points[j] + _p.Rights[j] * side * 15 }; } else c.Controls = new Flail { Seed = n++ };
+                LapTimer laps = null; if (A.ContainsKey("put")) { laps = new LapTimer(_p); laps.Restart(i); laps.StartClock(); }
+                _runs.Add(new Run { C = c, Laps = laps, How = $"{(side < 0 ? "left" : "right")} m{i} x {x:0.0} (wing {wing:0.0}) yaw {yaw:0}", Since = _t });
+            }
+        }
+        for (int k = _runs.Count - 1; k >= 0; k--)
+        {
+            var r = _runs[k]; Vector3 pos = r.C.GlobalPosition; double age = _t - r.Since; int i = Near(pos); float x = (pos - _p.Points[i]).Dot(_p.Rights[i]);
+            string res = null;
+            if (r.Laps != null) { var back = r.Laps.Update(r.C, d); if (back.HasValue) res = $"put back after {age:0.0}s: {r.Laps.LastEvent}"; }
+            if (res == null && age > 1.0 && Mathf.Abs(x) < _p.HalfWidth(i) - 1.5f) res = $"back on the road after {age:0.0}s";
+            if (res == null && i > from + 3 && i < from + 60) res = $"past the log end after {age:0.0}s (x {x:0})";
+            if (res == null && i < lead - 25) res = $"went back up the road {age:0.0}s";
+            if (res == null && age > F("wait", 20)) res = $"STILL THERE after {age:0}s at m{i} x {x:0.0}, {r.C.SpeedKmh:0} km/h";
+            if (res != null) { _done.Add($"{r.How}: {res}"); r.C.QueueFree(); _runs.RemoveAt(k); }
+        }
+        if (_made && _runs.Count == 0) { GD.Print($"POCKET {_done.Count} cars, {_done.Count(s => s.Contains("STILL"))} still there"); foreach (var s in _done) GD.Print("  " + s); GetTree().Quit(); }
+    }
+    int Near(Vector3 q) { int best = 0; float bd = 1e9f; for (int k = 0; k < _p.Count; k++) { float dd = _p.Points[k].DistanceSquaredTo(q); if (dd < bd) { bd = dd; best = k; } } return best; }
+}

@@ -255,7 +255,9 @@ Dec 24, late build:
 - Yozora Yokocho, a Japanese food court, around Midnight Skyway's hairpin.
 
 Credits: the Japanese sign lettering is drawn from outlines of Noto Sans
-CJK Bold, licensed under the SIL Open Font License 1.1.
+CJK Bold, licensed under the SIL Open Font License 1.1. The game runs on the
+Godot Engine and the .NET runtime: their copyright and license notices are
+in LICENSES.txt.
 
 Build number and marks (Dec 24): the build number is in the bottom left of
 every screen. If something odd happens, press F9 (or press the right stick
