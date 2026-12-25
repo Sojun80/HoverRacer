@@ -1,0 +1,48 @@
+# Tumble Yard: a short track for trying out the track language. Not in the menu.
+track Tumble Yard
+width 24
+
+section Line
+straight ?
+  scenery poles right out 6 every 30
+section Sweep
+right 95 r70 bank 10 up 6
+section Hop
+straight 150
+  scenery pines out 10 every 14
+jump 30 drop 4
+straight 130
+  wall 8 from start to end        # where a fast car comes down
+  scenery rocks left
+section Cellar
+right 70 r60 bank 8 down 6 tunnel
+tunnel 40
+section Fork
+straight 190 width 32
+  pad at 150 left 4
+section Weave
+left 50 r55 bank 8 width 18
+right 85 r50 bank 8
+left 60 r55 bank 8
+  water from 20 to end-10 right 4 wide 6
+section Join
+straight 200
+  width 32 at 40 over 40
+  width 20 at end-20 over 20
+section Hook
+right ? r45 bank 10 brake
+straight ?
+right 90 r60 bank 9
+section Home
+straight 100
+  width 24 at 0
+
+alternate Shortcut from Fork+60 to Join+110 width 12
+right 22 r120
+straight ?
+left ? r60 bank 6
+straight ?
+right 40 r60 bank 6
+straight 20
+right 14 r120
+straight 6

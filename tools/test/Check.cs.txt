@@ -1,0 +1,244 @@
+using Godot;
+using HoverRacer;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>
+/// The track checker: looks a track over and prints a short report, each problem with its line in the track file.
+/// tools/check-track.sh runs this and then the robot. mode=1 or track=NAME (with mode=7), picture=FILE.png
+/// </summary>
+public partial class Check : Node3D
+{
+    private const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+    private readonly Dictionary<string, string> _args = new();
+    private readonly List<string> _problems = new();
+    private Main _main;
+    private TrackPath _path;
+    private int _frames;
+
+    private object Private(string name) => typeof(Main).GetField(name, Hidden).GetValue(_main);
+    private static string F(FormattableString s) => FormattableString.Invariant(s);
+
+    public override void _Ready()
+    {
+        foreach (string a in OS.GetCmdlineUserArgs()) { string[] k = a.Split('=', 2); _args[k[0]] = k.Length > 1 ? k[1] : ""; }
+        int mode = int.Parse(_args.GetValueOrDefault("mode", "7"));
+        string name = mode == 1 ? "oval" : (mode == 7 ? TrackFiles.Asked : "");
+        if (name != "")
+        {
+            string at = TrackFiles.PathOf(name);
+            if (!FileAccess.FileExists(at)) { Stop($"there is no file tracks/{name}.track"); return; }
+            TrackFile file = TrackFiles.Read(name);
+            if (file.Errors.Count > 0) { Stop($"tracks/{name}.track can't be laid yet:\n" + string.Join("\n", file.Errors.Distinct().Take(12).Select(e => "  " + e))); return; }
+            foreach (string note in file.Notes) GD.Print("CHECK worked out: " + note);
+        }
+
+        _main = new Main { Name = "Main" };
+        AddChild(_main);
+        ((MainMenu)Private("_menu")).Show(MainMenu.Screen.Hidden);
+        _main.SetMode(mode);
+        _path = (TrackPath)Private("_track");
+    }
+
+    private void Stop(string why)
+    {
+        foreach (string line in why.Split('\n')) GD.Print("CHECK " + line);
+        GD.Print("CHECK-STOP");
+        GetTree().Quit();
+    }
+
+    private string Where(TrackPath road, int i)
+    {
+        i = road.Wrap(i);
+        TrackSource s = road.SourceAt(i);
+        string route = road == _path ? "" : "alternate ";
+        return s.Line > 0 ? $"line {s.Line} ({(s.Section != "" ? s.Section + ", " : "")}{route}{i * 2} m)" : $"{route}{i * 2} m";
+    }
+
+    /// <summary>Runs of samples where something is wrong, as one problem each.</summary>
+    private void Runs(TrackPath road, Func<int, bool> wrong, Func<int, string> say)
+    {
+        int from = -1, shown = 0, all = 0;
+        for (int i = 0; i <= road.Count; i++)
+        {
+            bool bad = i < road.Count && wrong(i);
+            if (bad && from < 0) from = i;
+            if (bad || from < 0) continue;
+            all++;
+            if (shown++ < 4) _problems.Add($"{Where(road, from)}{(i - from > 1 ? $" to {(i - 1) * 2} m" : "")}: {say(from)}");
+            from = -1;
+        }
+
+        if (all > 4) _problems.Add($"  and {all - 4} more places like that");
+    }
+
+    public override async void _PhysicsProcess(double delta)
+    {
+        if (_path == null || ++_frames != 4) return;
+        TrackPath[] roads = _path.Branch != null ? new[] { _path, _path.Branch } : new[] { _path };
+        foreach (TrackPath road in roads) Shape(road);
+        Clearance(roads);
+        foreach (TrackPath road in roads) Solid(road);
+        foreach (TrackLedge l in _path.Ledges)
+        {
+            GD.Print(F($"CHECK jump at {Where(_path, l.Lip)}: {(l.Land - l.Lip) * 2} m gap, {_path.Points[l.Lip].Y - _path.Points[l.Land].Y:0.0} m drop, needs about {l.ClearSpeed} km/h"));
+            GD.Print($"JUMP {l.Lip} {l.Land} {l.RunUp} {Math.Min(l.FlightEnd + 10, _path.Count - 1)}");
+        }
+
+        // The oval is laid out in C# too, so the two can be compared: under 0.05 m its saved times still count.
+        if (_path.File == "tracks/oval.track")
+        {
+            float[] one = GhostStore.LayoutOf(TrackFiles.Read("oval").Track), two = GhostStore.LayoutOf(TrackDefinitions.Oval());
+            GD.Print(one.Length == two.Length ? F($"CHECK same road as in C#, to {one.Zip(two, (a, b) => Mathf.Abs(a - b)).Max():0.0000} m") : "CHECK a different length from the one in C#");
+        }
+
+        if (_path.Branch != null) GD.Print("BRANCH");
+        foreach (string p in _problems) GD.Print("CHECK problem, " + p);
+        if (_problems.Count == 0) GD.Print("CHECK no problems in its shape, walls or roofs");
+        if (_args.TryGetValue("picture", out string file)) await Picture(file);
+        GetTree().Quit();
+    }
+
+    private static bool Missing(TrackPath road, int i) => road.Gap[road.Wrap(i)] || road.Gap[road.Wrap(i + 1)];
+
+    /// <summary>What can be read off the numbers: lengths, steepness, bends and seams.</summary>
+    private void Shape(TrackPath road)
+    {
+        int n = road.Count;
+        bool main = road == _path;
+        // Metres between one sample and the next on the ground, slope there, and how tight the bend is.
+        var run = new float[n];
+        var slope = new float[n];
+        var turn = new float[n];
+        for (int i = 0; i < road.Segments; i++)
+        {
+            Vector3 d = road.Point(i + 1) - road.Point(i);
+            run[i] = new Vector2(d.X, d.Z).Length();
+            slope[i] = Missing(road, i) ? 0.0f : d.Y / Mathf.Max(run[i], 0.1f);
+        }
+
+        Vector2 Flat(int i) { Vector3 t = road.Tangents[road.Wrap(i)]; return new Vector2(t.X, t.Z).Normalized(); }
+        for (int i = 0; i < n; i++) turn[i] = Flat(i - 2).AngleTo(Flat(i + 2)) / (4.0f * TrackPath.Step);
+        bool Inside(int i) => road.Open ? i > 5 && i < n - 6 : true;
+
+        // The alternate route is only a road of its own between the two places it touches the main one.
+        int first = main ? 0 : _path.SplitBranch, last = main ? n - 1 : _path.MeetBranch;
+        IEnumerable<int> own = Enumerable.Range(first, last - first + 1).Where(Inside);
+        float length = run.Sum(), low = own.Min(i => road.Points[i].Y), high = own.Max(i => road.Points[i].Y);
+        string gap = main ? F($", loop closed to {Mathf.Abs(run[n - 1] - TrackPath.Step):0.0} m") : F($", instead of {(_path.BranchTo - _path.BranchFrom) * 2} m of the main road");
+        GD.Print(F($"CHECK {(main ? "" : "alternate ")}{road.Name}: {length:0} m{gap}; height {low:0} to {high:0} m; {road.Widths.Min():0} to {road.Widths.Max():0} m wide; {(main ? $"{road.Checkpoints.Length} checkpoints, " : "")}{road.Pads.Count} pads"));
+        int up = own.MaxBy(i => slope[i]), down = own.MinBy(i => slope[i]), tight = own.MaxBy(i => Mathf.Abs(turn[i]));
+        GD.Print(F($"CHECK   steepest up {slope[up] * 100:0}% at {Where(road, up)}, down {-slope[down] * 100:0}% at {Where(road, down)}; tightest bend {1.0f / Mathf.Max(Mathf.Abs(turn[tight]), 1e-4f):0} m radius {(turn[tight] > 0 ? "right" : "left")} at {Where(road, tight)}"));
+
+        Runs(road, i => i < road.Segments && Mathf.Abs(slope[i]) > 0.30f, i => F($"{(slope[i] > 0 ? "climbs" : "falls")} at {Mathf.Abs(slope[i]) * 100:0}%, over 30% is too steep"));
+        Runs(road, i => i < road.Segments && (run[i] < 0.4f || run[i] > 3.6f), i => F($"a seam: the road jumps {run[i]:0.0} m here"));
+        bool Beside(int i) => Missing(road, i) || Missing(road, i - 1);
+        Runs(road, i => Inside(i) && !Beside(i) && Mathf.Abs(slope[road.Wrap(i)] - slope[road.Wrap(i - 1)]) > 0.05f, i => !main && (i < _path.SplitBranch + 30 || i > _path.MeetBranch - 30) ? "a sharp crease where the routes part or meet: keep the main road straight and unbanked for about 100 m past that place" : "a sharp crease in the slope: give the height point here a longer curve");
+        Runs(road, i => Inside(i) && Mathf.Abs(road.Banks[road.Wrap(i + 1)] - road.Banks[i]) > Mathf.DegToRad(4.0f), i => "the road twists too quickly: a longer ease or less bank");
+        Runs(road, i => Inside(i) && Mathf.Abs(road.Widths[road.Wrap(i + 1)] - road.Widths[i]) > 2.0f, i => "the width changes too quickly: use a longer \"over\"");
+        Runs(road, i => own.Contains(i) && Mathf.Abs(turn[i]) > 1.0f / Mathf.Max(road.HalfWidth(i) + 1.0f, 1.0f), i => "the bend is tighter than the road is wide, so its inside edge folds over itself: a bigger radius or a narrower road");
+        bool plain = !road.Coast && !road.Snow && !road.Forest && !road.NightCity;
+        Runs(road, i => plain && own.Contains(i) && new[] { -1.0f, 1.0f }.Any(x => road.Points[i].Y + road.Rights[i].Y * x * road.HalfWidth(i) < 0.15f), i => "the low edge of the road is under the ground: raise the road here, or bank it less");
+        if (!main) return;
+        int[] cps = road.Checkpoints;
+        for (int c = 0; c < cps.Length; c++)
+        {
+            int to = c + 1 < cps.Length ? cps[c + 1] : n;
+            if ((to - cps[c]) * 2 > 700) _problems.Add($"{Where(road, cps[c])}: no checkpoint for the next {(to - cps[c]) * 2} m, so a long cut would count");
+        }
+
+        const int grid = 32; // eight cars stand in the last 60 m
+        if (Mathf.RadToDeg(Enumerable.Range(1, grid).Sum(k => Mathf.Abs(turn[road.Wrap(-k)])) * TrackPath.Step) > 25.0f) _problems.Add($"{Where(road, -grid)}: the last 64 m bend, and that is where the cars line up to start");
+        if (Enumerable.Range(0, grid).Any(k => road.Gap[road.Wrap(-k)])) _problems.Add($"{Where(road, -grid)}: a hole in the last 64 m, where the cars line up to start");
+    }
+
+    /// <summary>Two pieces of road in each other's way.</summary>
+    private void Clearance(TrackPath[] roads)
+    {
+        const float room = 7.0f; // metres a car needs under a road
+        foreach (TrackPath a in roads)
+        {
+            foreach (TrackPath b in roads)
+            {
+                if (a != _path && b == _path) continue;
+                Runs(a, i => Enumerable.Range(0, b.Count).Any(k => Clash(i, k)), i =>
+                {
+                    int k = Enumerable.Range(0, b.Count).First(q => Clash(i, q));
+                    return F($"in the way of the road at {Where(b, k)}, only {Mathf.Abs(a.Points[i].Y - b.Points[k].Y):0.0} m above or below it");
+                });
+                bool Clash(int i, int k)
+                {
+                    if (a == b && (k <= i || Mathf.Min(k - i, a.Open ? k - i : a.Count - (k - i)) < 30)) return false;
+                    if (a != b && (k < _path.SplitBranch + 12 || k > _path.MeetBranch - 12)) return false;
+                    if (a.Gap[i] || b.Gap[k]) return false;
+                    Vector3 p = a.Points[i], q = b.Points[k];
+                    float reach = a.HalfWidth(i) + b.HalfWidth(k), x = p.X - q.X, z = p.Z - q.Z;
+                    return Mathf.Abs(p.Y - q.Y) < room && x * x + z * z < reach * reach;
+                }
+            }
+        }
+    }
+
+    /// <summary>Feels for the road, the walls and the roofs with rays, as built: what is missing, a car can fall or slip through.</summary>
+    private void Solid(TrackPath road)
+    {
+        PhysicsDirectSpaceState3D space = GetWorld3D().DirectSpaceState;
+        bool main = road == _path;
+        bool Hit(Vector3 from, Vector3 to, uint layer) => space.IntersectRay(new PhysicsRayQueryParameters3D { From = from, To = to, CollisionMask = layer, HitFromInside = true, HitBackFaces = true }).Count > 0;
+        bool Apart(int i) => main || (i > _path.SplitBranch + 8 && i < _path.MeetBranch - 8);
+        bool NearNose(int i) => main && _path.Branch != null && (Mathf.Abs(i - _path.SplitMain) < 8 || Mathf.Abs(i - _path.MeetMain) < 8);
+        bool Skip(int i) => !Apart(i) || Missing(road, i) || road.HasTube(i) || road.HasTube(i + 1) || (road.Open && i >= road.Count - 1);
+
+        Runs(road, i =>
+        {
+            if (Skip(i)) return false;
+            Vector3 mid = (road.Point(i) + road.Point(i + 1)) * 0.5f, up = road.Ups[i];
+            return new[] { -0.9f, -0.5f, 0.0f, 0.5f, 0.9f }.Any(x => { Vector3 p = mid + road.Rights[i] * x * road.HalfWidth(i); return new[] { -0.3f, 0.07f, 0.4f }.All(z => !Hit(p + road.Tangents[i] * z + up * 1.5f, p + road.Tangents[i] * z - up * 1.0f, TrackBuilder.RoadLayer)); });
+        }, i => "a hole in the road that isn't a jump");
+        foreach (int side in new[] { -1, 1 })
+        {
+            List<float> walls = side < 0 ? road.LeftWalls : road.RightWalls;
+            string which = side < 0 ? "left" : "right";
+            Runs(road, i =>
+            {
+                int j = road.Wrap(i + 1);
+                if (Skip(i) || NearNose(i) || walls[i] <= 0.3f || walls[j] <= 0.3f) return false;
+                Vector3 mid = (road.Point(i) + road.Point(j)) * 0.5f, edge = road.Rights[i] * side * (road.HalfWidth(i) + 1.5f);
+                return new[] { 0.3f, Mathf.Min(walls[i] * 0.6f, 1.5f) }.Any(h => !Hit(mid + road.Ups[i] * h, mid + edge + road.Ups[i] * h, TrackBuilder.WallLayer));
+            }, i => $"a gap in the {which} wall");
+            int open = Enumerable.Range(0, road.Count).Count(i => walls[i] == 0.0f && Apart(i)), start = walls.FindIndex(w => w == 0.0f);
+            if (open > 0) GD.Print($"CHECK   no {which} wall on {open * 2} m of {road.Name}, first at {Where(road, start)}");
+            if (road.Coast || road.Snow || road.Forest || road.NightCity) continue;
+            Runs(road, i => walls[i] > 0.0f && walls[i] < 3.0f && road.Points[i].Y > 6.0f && Apart(i), i => F($"a car can hop this {walls[i]:0.0} m {which} wall and fall {road.Points[i].Y:0} m"));
+        }
+
+        foreach (TrackRoof roof in road.Roofs)
+        {
+            Runs(road, i => i >= roof.From && i < roof.To && new[] { -0.8f, 0.0f, 0.8f }.Any(x =>
+            {
+                Vector3 p = (road.Point(i) + road.Point(i + 1)) * 0.5f + road.Rights[i] * x * road.HalfWidth(i) + road.Ups[i];
+                return !Hit(p, p + road.Ups[i] * (roof.Height + 3.0f), TrackBuilder.WallLayer);
+            }), i => "a hole in the tunnel's roof");
+        }
+    }
+
+    /// <summary>The whole track from straight above, north up.</summary>
+    private async System.Threading.Tasks.Task Picture(string file)
+    {
+        _main.ProcessMode = ProcessModeEnum.Disabled;
+        foreach (Node c in _main.GetChildren()) if (c is CanvasLayer layer) layer.Visible = false;
+        Vector2 low = new(1e9f, 1e9f), high = -low;
+        foreach (Vector3 p in _path.Points.Concat(_path.Branch?.Points ?? new List<Vector3>())) { low = low.Min(new Vector2(p.X, p.Z)); high = high.Max(new Vector2(p.X, p.Z)); }
+        Vector2 mid = (low + high) * 0.5f, size = high - low + Vector2.One * 80.0f;
+        Vector2 view = GetViewport().GetVisibleRect().Size;
+        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Far = 6000.0f, Near = 1.0f, Size = Mathf.Max(size.Y, size.X * view.Y / view.X), Position = new Vector3(mid.X, 1200.0f, mid.Y), RotationDegrees = new Vector3(-90.0f, 0.0f, 0.0f) };
+        AddChild(cam);
+        cam.Current = true;
+        ((WorldEnvironment)Private("_worldEnvironment")).Environment.FogEnabled = false;
+        for (int i = 0; i < 4; i++) await ToSignal(GetTree(), "process_frame");
+        await ToSignal(RenderingServer.Singleton, "frame_post_draw");
+        GetViewport().GetTexture().GetImage().SavePng(file);
+        GD.Print("CHECK picture: " + file);
+    }
+}

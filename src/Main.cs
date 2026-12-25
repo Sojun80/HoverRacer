@@ -26,10 +26,12 @@ namespace HoverRacer
             new Vector3(0.0f, 0.0f, -650.0f),
         };
 
-        private static readonly string[] ModeNames = { "Test space", "Oval", "Figure 8", "Midnight Skyway", "Riviera Keys", "Icefall Pass", "Redbark Hollow" };
+        private static readonly string[] ModeNames = { "Test space", "Oval", "Figure 8", "Midnight Skyway", "Riviera Keys", "Icefall Pass", "Redbark Hollow", "Track file" };
+        /// <summary>Any track file that isn't in the menu, named with "-- track=NAME" when the game is started.</summary>
+        public const int FileMode = 7;
         /// <summary>The oval, the figure 8 and the test space have only one way round.</summary>
-        public static bool HasAlternateRoute(int mode) => mode >= 3;
-        private static readonly int[] NextMode = { 1, 2, 4, 5, 3, 6, 0 }; // Tab order: test space, then the tracks as the menu lists them
+        public static bool HasAlternateRoute(int mode) => mode >= 3 && mode != FileMode;
+        private static readonly int[] NextMode = { 1, 2, 4, 5, 3, 6, 0, 0 }; // Tab order: test space, then the tracks as the menu lists them
         private const float TrackLift = 0.3f; // tracks sit just above the floor
 
         private HoverCraft _craft;
@@ -57,7 +59,7 @@ namespace HoverRacer
         private StartLights _startLights;
         private LapBoard _lapBoard;
         private readonly GhostRace _ghost = new GhostRace { Name = "Ghost" };
-        private readonly double[] _bestLaps = { -1, -1, -1, -1, -1, -1, -1 };
+        private readonly double[] _bestLaps = { -1, -1, -1, -1, -1, -1, -1, -1 };
 
         /// <summary>The track or test space being driven, for the pause menu.</summary>
         public string CurrentName => _mode >= 0 ? ModeNames[_mode] : "";
@@ -144,6 +146,7 @@ namespace HoverRacer
                 new MainMenu.TrackEntry(6, "REDBARK HOLLOW", "Linked slides through giant trees, with a road in the treetops, 3.6 km", 6),
             });
             _menu.Show(MainMenu.Screen.Title);
+            OpenAskedTrack();
         }
 
         /// <summary>Start driving a mode from the menu: from the line, even if it is the one already loaded.</summary>
@@ -171,6 +174,7 @@ namespace HoverRacer
         {
             for (int mode = 1; mode < _bestLaps.Length; mode++)
             {
+                if (mode == FileMode && TrackFiles.Asked == "") continue;
                 _bestLaps[mode] = _ghost.RecordFor(MakeTrack(mode)).Best;
             }
         }
@@ -268,6 +272,7 @@ namespace HoverRacer
             else
             {
                 _track = MakeTrack(mode);
+                _trackModifiedTime = FileOf(mode) is string file && _track.File != null ? FileAccess.GetModifiedTime(TrackFiles.PathOf(file)) : 0;
                 _lapTimer = new LapTimer(_track);
                 _ghost.Begin(_track, _lapTimer); // before building, which changes some walls
 
@@ -290,12 +295,12 @@ namespace HoverRacer
             }
 
             BeginCountdown(false);
-            _hud.ShowStatus($"{ModeNames[mode]}" + (_track != null ? $"  ({_track.Length:0} m lap)" : ""));
+            _hud.ShowStatus($"{_track?.Name ?? ModeNames[mode]}" + (_track != null ? $"  ({_track.Length:0} m lap)" : ""));
         }
 
         private static TrackPath MakeTrack(int mode)
         {
-            TrackPath track = mode == 1 ? TrackDefinitions.Oval() : (mode == 2 ? TrackDefinitions.Figure8() : (mode == 4 ? TrackDefinitions.RivieraKeys() : (mode == 5 ? TrackDefinitions.IcefallPass() : (mode == 6 ? TrackDefinitions.RedbarkHollow() : TrackDefinitions.MidnightSkyway()))));
+            TrackPath track = FileOf(mode) != null ? TrackFiles.Make(FileOf(mode), mode == 1 ? TrackDefinitions.Oval : TrackDefinitions.MissingTrack, out _) : (mode == 2 ? TrackDefinitions.Figure8() : (mode == 4 ? TrackDefinitions.RivieraKeys() : (mode == 5 ? TrackDefinitions.IcefallPass() : (mode == 6 ? TrackDefinitions.RedbarkHollow() : TrackDefinitions.MidnightSkyway()))));
             track.Lift(TrackLift);
             return track;
         }
@@ -426,6 +431,7 @@ namespace HoverRacer
             }
 
             CheckTuningFile(delta);
+            CheckTrackFile(delta);
         }
 
         /// <summary>Hot reload: reload the tuning file whenever it changes on disk.</summary>

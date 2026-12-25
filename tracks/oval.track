@@ -1,0 +1,12 @@
+# The short banked oval. Flat out all the way round.
+track Oval
+walls 1.6
+width 24
+checkpoints 4
+banking raised        # the outside edge is lifted, as on the first tracks
+
+straight 125
+left 180 r75 bank 18 ease 40
+straight 250
+left 180 r75 bank 18 ease 40
+straight 125

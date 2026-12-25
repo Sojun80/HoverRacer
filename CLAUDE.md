@@ -19,6 +19,7 @@ Run these in Git Bash on Windows. Set `GODOT` if `tools/build.sh` can't find God
     tools/build.sh                           also the Windows zip in dist/
     tools/build.sh --check-only --laps "4"   robot laps, only for a map whose shape changed
     tools/build.sh --check-only --test "RC mode=1 cars=8 laps=1 secs=60"      a test scene, here an AI race
+    tools/check-track.sh oval                check a track and drive it once, a short report
     dotnet build                             compile only, the quickest check
     "$GODOT" --path .                        play it (once the project has been imported and built)
 
@@ -36,6 +37,8 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
   makes `tuning.html`, a page for editing it; new settings show up there by themselves.
 - `src/vehicle/HoverCraft.cs` (and its partial files): the car's physics. `CarProfile.cs`, `CarHulls.cs`, `RaptorHulls.cs`, `FlightHulls*.cs`: the cars.
 - `src/input/CarControls.cs`: who drives a car. Car code reads `craft.Controls`, never `Input`.
+- `tracks/*.track`: tracks as text, one step per line, reloaded on save. Read `tracks/README.md` before editing one, and run
+  `tools/check-track.sh NAME` after. The oval is one; the other maps are still in C#. Read by `src/track/TrackFile*.cs`.
 - `src/track/TrackDefinitions*.cs`: track layouts as straights and arcs. `TrackPath.cs` builds the path,
   `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow).
 - `src/race/`: laps, grid, places, countdown. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).

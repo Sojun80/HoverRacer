@@ -36,6 +36,14 @@ namespace HoverRacer
             return b.Build("Oval", 24.0f, 0.0f, 4);
         }
 
+        /// <summary>What stands in for a track file with a mistake in it when there is nothing else to drive: the oval.</summary>
+        public static TrackPath MissingTrack()
+        {
+            TrackPath path = Oval();
+            path.Name = "Track file";
+            return path;
+        }
+
         /// <summary>
         /// Figure 8, about 1.5 km. The north end is a tight hairpin (26 m radius,
         /// a 150° turn between two long straights that close in toward it); the
