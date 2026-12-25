@@ -4,11 +4,11 @@ using System.Collections.Generic;
 namespace HoverRacer
 {
     /// <summary>
-    /// What stands on a Snow track's mountain: pines, rocks, the village, the stadium
-    /// round the Bowl, the cable car and the frozen waterfall. Pines and rocks near the
+    /// What stands on a Snow track's mountain: spruces, rocks, the village, the stadium
+    /// round the Bowl, the cable car and the frozen waterfall. The ski resort is in SnowResort. Pines and rocks near the
     /// road are solid; buildings have a fence in front.
     /// </summary>
-    public class SnowProps
+    public partial class SnowProps
     {
         private static readonly Color White = new Color(0.93f, 0.95f, 0.99f);
         private readonly Node3D _parent;
@@ -16,6 +16,7 @@ namespace HoverRacer
         private readonly TrackPath[] _roads;
         private readonly SnowTerrain _land;
         private readonly CoastKit _kit = new CoastKit();
+        private readonly ForestCrowd _trees = new ForestCrowd { Name = "Spruces", Square = 120.0f };
         private readonly RandomNumberGenerator _random = new RandomNumberGenerator { Seed = 77 };
         private readonly StaticBody3D _solid;
         private readonly List<(Vector2 at, float room)> _taken = new List<(Vector2, float)>();
@@ -32,13 +33,14 @@ namespace HoverRacer
         public void Place(DetailSet surfaces)
         {
             StandardMaterial3D paint = CoastKit.Paint();
-            _kit.Define("Pine", Pine(), paint, true, 620.0f);
-            _kit.Define("PineSmall", PineSmall(), paint, false, 420.0f);
+            DefineTrees(surfaces);
             _kit.Define("Rock", Rock(), paint, true, 520.0f);
             Buildings();
             Pines();
             Rocks();
             _kit.Commit(_parent);
+            _trees.Commit();
+            _parent.AddChild(_trees);
             _parent.AddChild(_solid);
         }
 
@@ -56,29 +58,20 @@ namespace HoverRacer
 
         // ---- Trees and rocks -----------------------------------------------
 
-        private static Mesh Pine()
+        /// <summary>A tall one, a broad one deep in snow, and a young one.</summary>
+        private void DefineTrees(DetailSet surfaces)
         {
-            var s = new Shape();
-            var green = Shape.Of(new Color(0.12f, 0.27f, 0.23f), 1.0f);
-            var snow = Shape.Of(White, 1.0f);
-            s.Tube(new Vector3(0, -0.6f, 0), new Vector3(0, 1.6f, 0), 0.28f, 0.22f, 5, Shape.Of(new Color(0.24f, 0.17f, 0.13f), 1.0f));
-            for (int k = 0; k < 4; k++)
+            ShaderMaterial needles = SnowTrees.SpruceMaterial(), far = ForestScenery.FarTreeMaterial();
+            var wood = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.95f };
+            surfaces.Follow(needles);
+            void Tree(string name, float tall, float wide, float low, int whorls, int around, float snow, int seed)
             {
-                // Branches in tiers, each with snow lying on its upper part.
-                float y = 1.0f + k * 1.75f, r = 2.3f - k * 0.50f, h = 2.7f - k * 0.18f;
-                s.Tube(new Vector3(0, y, 0), new Vector3(0, y + h, 0), r, 0.05f, 7, green);
-                s.Tube(new Vector3(0, y + h * 0.30f, 0), new Vector3(0, y + h * 1.02f, 0), r * 0.735f, 0.06f, 7, snow);
+                _trees.Tree(name, new[] { (SnowTrees.Trunk(tall, wide * 0.085f), (Material)wood), (SnowTrees.Branches(tall, wide, low, whorls, around, snow, seed), needles) }, SnowTrees.Far(tall, wide, low, snow, seed), far, 1100.0f);
             }
 
-            return s.Done();
-        }
-
-        private static Mesh PineSmall()
-        {
-            var s = new Shape();
-            s.Tube(new Vector3(0, 0, 0), new Vector3(0, 4.4f, 0), 1.5f, 0.05f, 6, Shape.Of(new Color(0.14f, 0.30f, 0.26f), 1.0f));
-            s.Tube(new Vector3(0, 1.7f, 0), new Vector3(0, 4.5f, 0), 1.0f, 0.05f, 6, Shape.Of(White, 1.0f));
-            return s.Done();
+            Tree("Spruce", 10.5f, 2.5f, 1.3f, 13, 8, 0.55f, 1);
+            Tree("SpruceBroad", 8.8f, 2.9f, 0.9f, 11, 9, 0.85f, 2);
+            Tree("SpruceYoung", 4.4f, 1.4f, 0.35f, 8, 7, 0.65f, 3);
         }
 
         private static Mesh Rock()
@@ -94,21 +87,22 @@ namespace HoverRacer
         {
             var noise = new FastNoiseLite { Seed = 9, Frequency = 0.012f };
             Vector2 size = _land.Max - _land.Min;
-            var tint = new Color(1, 1, 1);
-            for (int n = 0; n < 15000; n++)
+            for (int n = 0; n < 24000; n++)
             {
                 Vector2 p = _land.Min + new Vector2(_random.Randf() * size.X, _random.Randf() * size.Y);
                 float road = _land.FromRoad(p.X, p.Y);
                 if (road < 11.0f || _land.OnLake(p.X, p.Y) > 0.02f) continue;
                 Vector3 at = Ground(p);
                 float thick = noise.GetNoise2D(p.X, p.Y) + (NearPines(p) ? 0.55f : 0.0f) - Mathf.Max(at.Y - 118.0f, 0.0f) * 0.014f; // thins out higher up
-                if (thick < 0.12f + _random.Randf() * 0.35f) continue;
-                if (_land.Normal(p.X, p.Y).Y < 0.80f || !Free(p, 2.0f)) continue;
+                bool hill = p.DistanceTo(SnowTerrain.SkiHill) < SnowTerrain.SkiHillReach;
+                if (hill) thick = 0.42f + 0.5f * noise.GetNoise2D(p.X, p.Y); // woods between the ski runs
+                if (thick < 0.02f + _random.Randf() * 0.35f) continue;
+                if (_land.Normal(p.X, p.Y).Y < (hill ? 0.68f : 0.80f) || !Free(p, 2.0f)) continue;
                 float tall = _random.RandfRange(0.8f, 1.7f);
-                bool small = road > 150.0f || _random.Randf() < 0.22f;
+                bool small = _random.Randf() < 0.25f;
                 var basis = Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(new Vector3(tall, tall * _random.RandfRange(0.9f, 1.25f), tall));
                 float light = _random.RandfRange(0.86f, 1.04f);
-                _kit.Add(small ? "PineSmall" : "Pine", new Transform3D(basis, at), tint * new Color(light, light, light));
+                _trees.Add(small ? "SpruceYoung" : (n % 3 == 0 ? "SpruceBroad" : "Spruce"), new Transform3D(basis, at), new Color(light, light, light));
                 if (road < 60.0f && !small)
                 {
                     _solid.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.45f * tall, Height = 9.0f }, Position = at + Vector3.Up * 3.5f });
@@ -166,12 +160,13 @@ namespace HoverRacer
             var faces = new List<Vector3>();
             Village(fence, glass, faces);
             Stadium(fence, glass, stand, faces);
+            Resort(fence, glass, faces);
             CoastKit.Show(_parent, "Fences", fence, paint, true);
             CoastKit.Show(_parent, "FenceGlass", glass, CoastKit.Outdoors(1.0f, true));
             CoastKit.Show(_parent, "Stands", stand, paint, true);
             SnowScenery.AddBody(_parent, "FenceBody", faces, TrackBuilder.WallLayer, null, 0.05f);
             Icefall();
-            _parent.AddChild(CableCar.Build(_path, _land));
+            _parent.AddChild(CableCar(_path, _land));
         }
 
         /// <summary>Chalets down both sides of the start straight, set well back behind one long fence.</summary>
@@ -484,82 +479,4 @@ namespace HoverRacer
         }
     }
 
-    /// <summary>A cable car from the village up over the hairpins to the ridge, its cabins going round for ever.</summary>
-    public partial class CableCar : Node3D
-    {
-        private Vector3[] _line;
-        private float _length, _at;
-        private readonly List<Node3D> _cabins = new List<Node3D>();
-
-        public static CableCar Build(TrackPath path, SnowTerrain land)
-        {
-            var car = new CableCar { Name = "CableCar" };
-            SnowMarks s = path.Snowfields;
-            int low = path.Wrap(s.Village.To - 40);
-            Vector3 a = path.Points[low] - CoastKit.Flat(path.Rights[low]) * 62.0f, b = path.Points[s.Lip - 70] - CoastKit.Flat(path.Rights[s.Lip - 70]) * 48.0f;
-            var points = new List<Vector3>();
-            var paint = CoastKit.Begin();
-            const int towers = 6;
-            Vector3 along = CoastKit.Flat(b - a), across = Vector3.Up.Cross(along);
-            var top = new Vector3[towers];
-            for (int k = 0; k < towers; k++)
-            {
-                Vector3 p = a.Lerp(b, k / (float)(towers - 1));
-                p.Y = land.Height(p.X, p.Z);
-                top[k] = p + Vector3.Up * 24.0f;
-                SnowScenery.AddBox(paint, CoastKit.Standing(p + Vector3.Down * 2.0f, along, 1.1f, 27.0f, 1.1f), new Color(0.55f, 0.60f, 0.66f));
-                SnowScenery.AddBox(paint, CoastKit.Standing(top[k], along, 7.0f, 0.7f, 0.9f), new Color(0.85f, 0.16f, 0.14f));
-            }
-
-            for (int way = -1; way <= 1; way += 2)
-            {
-                for (int n = 0; n <= (towers - 1) * 6; n++)
-                {
-                    int m = way < 0 ? n : (towers - 1) * 6 - n, k = Mathf.Min(m / 6, towers - 2);
-                    float f = m / 6.0f - k;
-                    points.Add(top[k].Lerp(top[k + 1], f) + across * way * 3.0f + Vector3.Down * (16.0f * f * (1.0f - f) * 0.35f));
-                }
-            }
-
-            points.Add(points[0]);
-            car._line = points.ToArray();
-            for (int k = 0; k < points.Count - 1; k++)
-            {
-                Vector3 p = points[k], q = points[k + 1], up = Vector3.Up * 0.12f;
-                CoastKit.Quad(paint, p, p + up, q + up, q, new Color(0.15f, 0.16f, 0.2f));
-                CoastKit.Quad(paint, p - across * 0.06f, p + across * 0.06f, q + across * 0.06f, q - across * 0.06f, new Color(0.15f, 0.16f, 0.2f));
-                car._length += p.DistanceTo(q);
-            }
-
-            CoastKit.Show(car, "Line", paint, CoastKit.Paint());
-            var cabin = new Shape();
-            cabin.Bar(new Vector3(0, 0, 0), new Vector3(0, -2.4f, 0), 0.16f, Shape.Of(new Color(0.2f, 0.2f, 0.25f), 1));
-            cabin.Box(new Vector3(0, -3.9f, 0), new Vector3(2.2f, 2.6f, 2.8f), Shape.Of(new Color(0.90f, 0.20f, 0.12f), 1));
-            cabin.Box(new Vector3(0, -3.5f, 0), new Vector3(2.26f, 1.2f, 2.86f), Shape.Of(new Color(0.20f, 0.34f, 0.46f), 1));
-            cabin.Box(new Vector3(0, -2.5f, 0), new Vector3(2.4f, 0.3f, 3.0f), Shape.Of(new Color(0.95f, 0.96f, 0.98f), 1));
-            Mesh mesh = cabin.Done();
-            for (int k = 0; k < 12; k++)
-            {
-                var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = CoastKit.Paint(), CastShadow = CoastKit.Off, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
-                car.AddChild(node);
-                car._cabins.Add(node);
-            }
-
-            return car;
-        }
-
-        public override void _Process(double delta)
-        {
-            _at = (_at + (float)delta * 5.0f) % _length;
-            for (int c = 0; c < _cabins.Count; c++)
-            {
-                float d = (_at + c * _length / _cabins.Count) % _length;
-                int k = 0;
-                while (k < _line.Length - 2 && d > _line[k].DistanceTo(_line[k + 1])) d -= _line[k].DistanceTo(_line[++k]);
-                Vector3 to = CoastKit.Flat(_line[k + 1] - _line[k]);
-                Vector3 p = _line[k].Lerp(_line[k + 1], d / Mathf.Max(_line[k].DistanceTo(_line[k + 1]), 0.01f));
-                _cabins[c].Transform = new Transform3D(new Basis(Vector3.Up.Cross(to), Vector3.Up, to), p);
-            }
-        }
-    }
 }
