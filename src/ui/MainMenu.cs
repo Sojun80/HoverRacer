@@ -468,7 +468,9 @@ namespace HoverRacer
                 double best = Game?.BestLap(t.Mode) ?? -1;
                 string about = best > 0 ? $"{t.About}   ·   best {Main.FormatTime(best)}" : t.About;
                 int mode = t.Mode;
-                AddButton(_trackList, $"{t.Number}   {t.Name}", about, () => StartMode(mode));
+                Button row = AddButton(_trackList, $"{t.Number}   {t.Name}", about, () => StartMode(mode));
+                row.CustomMinimumSize = new Vector2(460f, 60f);
+                row.AddThemeFontSizeOverride("font_size", 19);
             }
 
             HBoxContainer light = AddPair(_trackList);

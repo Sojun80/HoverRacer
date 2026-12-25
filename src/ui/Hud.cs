@@ -12,7 +12,7 @@ namespace HoverRacer
             "Space / Shift / LB RB  hold to drift\n" +
             "Ctrl / Enter / A  hold to boost (uses energy)\n" +
             "R / Back  restart (track: back to the start line)\n" +
-            "1 to 6 / Tab / Y  quick switch: oval, figure 8, Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow  (`  test space)\n" +
+            "1 to 7 / Tab / Y  quick switch: oval, figure 8, Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow, Rustfall Waste City  (`  test space)\n" +
             "T  reload tuning (it also reloads on save)\n" +
             "= / - / 0 (D-pad up / down / left)  top speed up, down, back to normal\n" +
             "M  rear-view mirror on / off      E / D-pad right  switch engine sound\n" +

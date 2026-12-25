@@ -27,7 +27,7 @@ Robot laps are deterministic. If a change shouldn't affect driving, lap times st
 hundredth. The oval (map 1) gives 19.22, 13.78 and 13.78 s at build 4.
 
 Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys,
-5 Icefall Pass, 6 Redbark Hollow, 0 test space. In the menu and on the keyboard, 3 is Riviera Keys and 4 is Midnight Skyway.
+5 Icefall Pass, 6 Redbark Hollow, 7 Rustfall Waste City, 8 a track file named with `track=NAME`, 0 test space. In the menu and on the keyboard, 3 is Riviera Keys and 4 is Midnight Skyway.
 
 ## Where things are
 
@@ -40,7 +40,7 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
 - `tracks/*.track`: tracks as text, one step per line, reloaded on save. Read `tracks/README.md` before editing one, and run
   `tools/check-track.sh NAME` after. `oval` (map 1) and `redbark` (map 6) are in use; the other maps are still in C#. Read by `src/track/TrackFile*.cs`.
 - `src/track/TrackDefinitions*.cs`: track layouts as straights and arcs. `TrackPath.cs` builds the path,
-  `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow).
+  `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow), `RustfallScenery.cs` with `art/rustfall/Rustfall.scn` (Rustfall Waste City).
 - `src/race/`: laps, grid, places, countdown. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).
 - `src/ui/`: menus and HUD. `src/ghost/`: best laps and ghosts. `src/audio/`: sound. `src/detail/`: the DETAIL steps.
 - `src/viewer/`: the map viewer. Sojun picks an area there and pastes its text into the chat, ending in "Suggestion:". The text names

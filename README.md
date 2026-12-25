@@ -1,7 +1,7 @@
 # Hover Racer
 
-A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Six tracks (Oval, Figure 8,
-Riviera Keys, Midnight Skyway, Icefall Pass and Redbark Hollow), eleven cars, time trials with ghosts, races against AI
+A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Seven tracks (Oval, Figure 8,
+Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow and Rustfall Waste City), eleven cars, time trials with ghosts, races against AI
 drivers, and network races for up to eight PCs.
 
 Working on it with Claude Code? It reads [CLAUDE.md](CLAUDE.md) by itself. How the work is shared is in
@@ -47,7 +47,7 @@ Download and Install**. If Godot is somewhere else, say where first:
 ## Main menu
 
 The game opens on the main menu. **Time trial** leads to the track list:
-1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass, 6 Redbark Hollow. **Race** is you against AI
+1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass, 6 Redbark Hollow, 7 Rustfall Waste City. **Race** is you against AI
 racers on this PC, and **Network race** is up to eight people on their own PCs, with AI racers if the
 host wants them (how to join is in `tools/release/README.txt`). Under **Developer**, **Test space** is the open
 floor with pillars and turn poles. Move with the arrow keys, D-pad or left
@@ -192,7 +192,7 @@ backward over the start line or a checkpoint never counts. Not in the test space
 | Top speed back to craft.cfg | 0 | D-pad left |
 | Restart (on a track: back to the start line) | R | Back / View |
 | Pause menu (resume, restart, choose track, main menu) | Esc or P | Start / Menu |
-| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass / Redbark Hollow (same numbers as the menu) | 1 / 2 / 3 / 4 / 5 / 6, or Tab to cycle | Y to cycle |
+| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass / Redbark Hollow / Rustfall Waste City (same numbers as the menu) | 1 / 2 / 3 / 4 / 5 / 6 / 7, or Tab to cycle | Y to cycle |
 | Quick switch: test space | ` (the key left of 1) | |
 | Reload tuning | T | |
 | Rear-view mirror on / off | M | |
@@ -217,6 +217,16 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
 - The ski resort is on the hill inside the lap: three groomed runs with skiers and chairlifts, a hotel over the
   village, a ski jump, lodges, an ice rink and chalets. It's all in `SnowResort.cs`, placed by x and z on the map, so
   check it again if the road moves. The hill itself is `RaiseSkiHill` in `SnowTerrain.cs`; it stays 45 m clear of any road.
+
+## Rustfall Waste City: open viaducts
+
+5.1 km of raised road through a scrap city at dusk, with no walls: go over an edge and you fall, and are put back on the road.
+Three jumps, at 228 m (34 m wide), 1,044 m (54 m) and 4,168 m (38 m). At the first, go left for a boost pad.
+The fork at 724 m is straight on for the big jump, or right for the alternate route, **Smelter Run**, past the furnaces with no jump.
+Two **loading docks** beside the road, at 1,710 and 2,960 m, catch a car that runs a little wide. They end in a drop too.
+
+The road is in `TrackDefinitions.RustfallCanyon.cs`. The city is one baked scene, `art/rustfall/Rustfall.scn`, lined up with
+that road, so moving the road means moving the scenery as well. `RustfallScenery.cs` adds the docks, train, sparks, rain and light.
 
 ## Redbark Hollow: the forest
 

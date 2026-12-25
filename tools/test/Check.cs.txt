@@ -6,7 +6,7 @@ using System.Linq;
 
 /// <summary>
 /// The track checker: looks a track over and prints a short report, each problem with its line in the track file.
-/// tools/check-track.sh runs this and then the robot. mode=1 or track=NAME (with mode=7), picture=FILE.png
+/// tools/check-track.sh runs this and then the robot. mode=1 or track=NAME (with mode=8), picture=FILE.png
 /// </summary>
 public partial class Check : Node3D
 {
@@ -23,8 +23,8 @@ public partial class Check : Node3D
     public override void _Ready()
     {
         foreach (string a in OS.GetCmdlineUserArgs()) { string[] k = a.Split('=', 2); _args[k[0]] = k.Length > 1 ? k[1] : ""; }
-        int mode = int.Parse(_args.GetValueOrDefault("mode", "7"));
-        string name = mode == 1 ? "oval" : mode == 6 && !TrackFiles.FromCode ? "redbark" : (mode == 7 ? TrackFiles.Asked : "");
+        int mode = int.Parse(_args.GetValueOrDefault("mode", "8"));
+        string name = mode == 1 ? "oval" : mode == 6 && !TrackFiles.FromCode ? "redbark" : (mode == Main.FileMode ? TrackFiles.Asked : "");
         if (name != "")
         {
             string at = TrackFiles.PathOf(name);

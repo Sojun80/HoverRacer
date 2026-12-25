@@ -57,6 +57,9 @@ namespace HoverRacer
         /// <summary>Wall height that means "no edge here at all": the road runs straight into another one (a fork or a join).</summary>
         public const float Merged = -1.0f;
 
+        /// <summary>Omit the fork dividers and outside wall connectors on open elevated streets.</summary>
+        public bool OpenJunctions;
+
         /// <summary>True for a road with two ends (an alternate route) instead of a closed loop.</summary>
         public bool Open;
         /// <summary>The alternate route, or null. It leaves this road at BranchFrom and is back on it at BranchTo.</summary>

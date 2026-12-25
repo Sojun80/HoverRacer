@@ -34,9 +34,10 @@ namespace HoverRacer
 
         public static string Caller(int number) => number >= 0 && number < Callers.Count ? Callers[number] : "";
 
-        /// <summary>"src/track/coast/CoastTown.cs, AddHouses()"</summary>
+        /// <summary>"src/track/coast/CoastTown.cs, AddHouses()", or just the words given when there is no method</summary>
         public static string Words(string file, string method)
         {
+            if (method == "") return file; // words already
             file = (file ?? "").Replace('\\', '/');
             int src = file.LastIndexOf("src/", System.StringComparison.Ordinal);
             return $"{(src >= 0 ? file[src..] : file)}, {method}()";

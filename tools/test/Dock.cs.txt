@@ -1,0 +1,69 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Drives on to and off the loading docks of a map, and misses each of its jumps short, left and right, to see that a car comes back into play:
+// godot --headless --path . res://DOCK.tscn --fixed-fps 120 -- mode=7 car=car_1
+public partial class Dock : Node
+{
+    sealed record Case(string Name, int From, float Side, float Speed, (int at, float to)[] Way, int End, bool GoOn);
+    sealed class Hand : CarControls
+    {
+        public TrackPath P; public Func<int, float> Side; public float Speed; public int I;
+        public override void Update(HoverCraft c, double dt)
+        {
+            var pos = c.GlobalPosition; int best = I; float d = 1e9f; for (int k = -10; k <= 30; k++) { int i = P.Wrap(I + k); float q = P.Points[i].DistanceSquaredTo(pos); if (q < d) { d = q; best = i; } } I = best;
+            float v = c.LinearVelocity.Length(); int at = P.Wrap(I + 4 + (int)(v * 0.14f)); var to = P.Points[at] + P.Rights[at] * Side(at) - pos; var nose = -c.GlobalBasis.Z; var h = v > 5 ? (c.LinearVelocity / v).Lerp(nose, 0.5f) : nose;
+            float a = Mathf.Atan2(h.X * to.Z - h.Z * to.X, h.X * to.X + h.Z * to.Z); Steer = Mathf.Clamp(a * 4, -1, 1); Throttle = v < Speed ? 1 : 0; Brake = v > Speed + 3 ? 0.4f : 0; Drift = Boost = false;
+        }
+    }
+    readonly List<Case> _cases = new(); Main _m; HoverCraft _c; TrackPath _p; LapTimer _laps; Hand _hand; int _k = -1; double _t, _backAt; Vector3 _last; string _story = ""; float _low, _slow, _outMost; int _backs, _backTo; bool _set;
+    static object Get(object o, string n) => o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o);
+    static string F(FormattableString s) => FormattableString.Invariant(s);
+    public override void _Ready()
+    {
+        var a = OS.GetCmdlineUserArgs().Select(q => q.Split('=')).ToDictionary(q => q[0], q => q.Length > 1 ? q[1] : "1");
+        _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)Get(_m, "_menu")).Show(MainMenu.Screen.Hidden); _m.SetCar(CarProfile.Find(a.GetValueOrDefault("car", "car_1"))); _m.SetMode(int.Parse(a.GetValueOrDefault("mode", "7")));
+        ((StartCountdown)Get(_m, "_countdown")).Stop(); _c = _m.GetNode<HoverCraft>("HoverCraft"); _c.Held = false; _p = _m.CurrentTrack; _laps = (LapTimer)Get(_m, "_lapTimer"); ProcessPhysicsPriority = 10;
+        foreach (TrackApron d in _p.Aprons)
+        {
+            float on = d.Side * (_p.HalfWidth(d.From) + d.Width * 0.5f); string side = d.Side < 0 ? "left" : "right";
+            foreach (float v in new[] { 100f, 180f, 260f }) _cases.Add(new(F($"dock at {d.From * 2} m ({side}): on and off again at {v:0} km/h"), d.From - 25, 0, v, new[] { (d.From, 0f), (d.From + 20, on), (d.To - 24, on), (d.To - 4, 0f) }, d.To + 25, false));
+            _cases.Add(new($"dock at {d.From * 2} m ({side}): standing on it, then back to the road", (d.From + d.To) / 2, on, 100, new[] { (0, 0f) }, d.To + 25, false));
+            _cases.Add(new($"dock at {d.From * 2} m ({side}): staying on it past its end", d.From - 25, 0, 140, new[] { (d.From + 2, on), (d.To + 12, 0f) }, d.To + 60, true));
+        }
+        foreach (TrackLedge l in _p.Ledges)
+        {
+            float edge = _p.HalfWidth(l.Lip); int end = l.Land + 30;
+            _cases.Add(new($"jump at {l.Lip * 2} m: too slow", l.Lip - 30, 0, 90, new[] { (0, 0f) }, end, true));
+            _cases.Add(new($"jump at {l.Lip * 2} m: off its left side", l.Lip - 60, 0, l.ClearSpeed + 20, new[] { (l.Lip - 12, -edge - 9) }, end, true));
+            _cases.Add(new($"jump at {l.Lip * 2} m: off its right side", l.Lip - 60, 0, l.ClearSpeed + 20, new[] { (l.Lip - 12, edge + 9) }, end, true));
+        }
+        CallDeferred(nameof(Begin));
+    }
+    async void Begin() { for (int i = 0; i < 30; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); if (_cases.Count == 0) { GetTree().Quit(); return; } _cases.Insert(0, _cases[0] with { Name = "(warming up)" }); Next(); }
+    // Moves over bit by bit between one place and the next, as a driver would.
+    static float Slide((int at, float to)[] way, int i)
+    {
+        for (int k = way.Length - 1; k >= 0; k--) if (i >= way[k].at) return k == way.Length - 1 ? way[k].to : Mathf.Lerp(way[k].to, way[k + 1].to, (i - way[k].at) / (float)(way[k + 1].at - way[k].at));
+        return 0;
+    }
+    void Next()
+    {
+        if (++_k >= _cases.Count) { GetTree().Quit(); return; }
+        Case c = _cases[_k]; int s = c.From; _t = 0; _backs = 0; _low = 0; _outMost = 0; _slow = 999; _story = ""; _set = false; _laps.Restart(s);
+        _hand = new Hand { P = _p, I = s, Speed = c.Speed / 3.6f, Side = i => c.Name.Contains("on and off") ? Slide(c.Way, i) : c.Way.Where(w => i >= w.at).Select(w => w.to).DefaultIfEmpty(c.Side).Last() }; _c.Controls = _hand;
+        _c.RequestTeleport(new Transform3D(new Basis(_p.Rights[s], _p.Ups[s], -_p.Tangents[s]).Orthonormalized(), _p.Points[s] + _p.Ups[s] * 1.3f + _p.Rights[s] * c.Side));
+    }
+    public override void _PhysicsProcess(double dt)
+    {
+        if (_k < 0 || _k >= _cases.Count) return; Case c = _cases[_k]; _t += dt; var pos = _c.GlobalPosition;
+        if (_t < 0.1) { _last = pos; return; }
+        if (!_set) { _set = true; if (!c.Name.Contains("standing")) _c.LinearVelocity = -_c.GlobalBasis.Z * c.Speed / 3.6f; _last = pos; return; }
+        if (pos.DistanceTo(_last) > 8)
+        {
+            _backs++; _hand.I = Enumerable.Range(0, _p.Count).MinBy(i => _p.Points[i].DistanceSquaredTo(pos)); _story += F($"; put back after {_t:0.0} s at {_hand.I * 2} m ({_laps.OffReason})"); _hand.Side = _ => 0; _hand.Speed = 999;
+        }
+        _last = pos; int k = _hand.I; float side = (pos - _p.Points[k]).Dot(_p.Rights[k]);
+        if (_backs == 0) { _low = Mathf.Min(_low, (pos - _p.Points[k]).Dot(_p.Ups[k])); _outMost = Mathf.Max(_outMost, Mathf.Abs(side) - _p.HalfWidth(k)); if (_t > 1 && !c.Name.Contains("standing")) _slow = Mathf.Min(_slow, _c.SpeedKmh); }
+        bool there = k >= c.End && k < c.End + 60; if (!there && _t < 45) return;
+        GD.Print("DOCK " + c.Name + ": " + (there ? "got on" : "STUCK") + F($" after {_t:0.0} s, {_outMost:0.0} m past the edge at most, lowest {_low:0.0} m, slowest {_slow:0} km/h") + (_story == "" ? ", never put back" : _story)); Next();
+    }
+}
