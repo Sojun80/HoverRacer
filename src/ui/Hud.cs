@@ -57,9 +57,10 @@ namespace HoverRacer
             _map.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
             _map.OffsetLeft = 24.0f; _map.OffsetRight = 264.0f; _map.OffsetTop = -100.0f; _map.OffsetBottom = 140.0f;
             AddChild(_map);
-            // The energy bar under the car, between the bottoms of the two gauges.
-            _energy = new EnergyBar { Name = "Energy", Craft = Craft, Gauges = _gauges, MouseFilter = Control.MouseFilterEnum.Ignore };
-            _energy.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            // The energy bar, flat at the bottom of the middle, in the gap between the two gauges.
+            _energy = new EnergyBar { Name = "Energy", Craft = Craft, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _energy.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+            _energy.OffsetLeft = -165.0f; _energy.OffsetRight = 165.0f; _energy.OffsetTop = -76.0f; _energy.OffsetBottom = -30.0f;
             AddChild(_energy);
 
             _countdown = new CountdownDisplay { Name = "Countdown", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -152,7 +153,7 @@ namespace HoverRacer
         /// <summary>The track, route, distance along the lap, x y z and heading, in the bottom left.</summary>
         public void ShowWhere(string text)
         {
-            if (_where != null) _where.Text = text;
+            if (_where != null) _where.Text = text.Replace("   x ", "\nx "); // two lines, so it ends left of the energy bar
         }
 
         public void ShowStatus(string message, bool isError = false)

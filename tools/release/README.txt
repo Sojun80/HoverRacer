@@ -59,8 +59,8 @@ HUD
 Mirror across the top (M turns it off). See-through gauges either side
 of the car: speed on the left (blue, green, yellow, then pink above
 your normal top speed), engine power on the right (orange past 100% in a
-boost; a band inside shows the drift charge). The energy bar is the
-curve under the car, joining the two. Minimap at the middle of the left edge.
+boost; a band inside shows the drift charge). The energy bar is at
+the bottom, between the two. Minimap at the middle of the left edge.
 If the frame rate drops on a slower PC, turn the mirror off or lower
 [hud] mirror_resolution in craft.cfg.
 

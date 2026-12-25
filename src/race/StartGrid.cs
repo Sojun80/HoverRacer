@@ -55,7 +55,7 @@ namespace HoverRacer
                     PixelSize = 0.012f,
                     OutlineSize = 0,
                     Modulate = paint.AlbedoColor,
-                    Position = new Vector3(0.0f, 0.02f, 2.3f), // close behind the car, so you see it above the energy bar
+                    Position = new Vector3(0.0f, 0.02f, 1.8f), // close behind the car, so you see it above the energy bar
                     RotationDegrees = new Vector3(-90.0f, 0.0f, 0.0f),
                 });
             }
