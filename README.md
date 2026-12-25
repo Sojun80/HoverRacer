@@ -140,8 +140,8 @@ colour, car and habits (Rook covers the line, Pike makes more mistakes, Tansy li
 They use the same controls and the same cars as you, energy boost included, and get no extra speed.
 
 - **Easy:** gentle corners, no energy boost, waits for you.
-- **Medium:** about 62 to 66 seconds a lap on Riviera Keys.
-- **Hard:** about 53 to 55 seconds, flat out.
+- **Medium:** about 61 to 70 seconds a lap on Riviera Keys, from the best racer to the slowest.
+- **Hard:** about 57 to 66 seconds.
 
 Mild catch-up keeps the pack near: racers well ahead of you ease off, ones well behind push a little. With
 two people racing, half the field keeps company with whoever is in front and half with whoever is behind.
