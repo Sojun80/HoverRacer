@@ -585,7 +585,8 @@ namespace HoverRacer
         /// </summary>
         private bool TooSoon(InputEvent e)
         {
-            return (Current == Screen.Results || Current == Screen.Lobby) && Time.GetTicksMsec() - _openedAt < 1000 && e.IsActionPressed("ui_accept", true);
+            ulong wait = Current == Screen.Results ? 1500ul : 1000ul; // the results come up while the race is still in your fingers
+            return (Current == Screen.Results || Current == Screen.Lobby) && Time.GetTicksMsec() - _openedAt < wait && e.IsActionPressed("ui_accept", true);
         }
 
         /// <summary>Left and right on a choice row. True if it was one.</summary>

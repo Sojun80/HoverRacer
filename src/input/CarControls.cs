@@ -45,7 +45,7 @@ namespace HoverRacer
         }
     }
 
-    /// <summary>Nobody: brakes gently to a stop. A car gets these when it has finished its race.</summary>
+    /// <summary>Nobody: brakes gently to a stop. Only tests use it now: a car that has finished its race drives itself on.</summary>
     public sealed class ParkControls : CarControls
     {
         public override void Update(HoverCraft craft, double delta)

@@ -589,12 +589,10 @@ namespace HoverRacer
                 if (_boostCharge >= t.BoostChargeTime2)
                 {
                     FireBoost(2, t.BoostPush2, t.BoostTime2);
-                    Energy.Earn(t.Energy.SlideGain2);
                 }
                 else if (_boostCharge >= t.BoostChargeTime1)
                 {
                     FireBoost(1, t.BoostPush1, t.BoostTime1);
-                    Energy.Earn(t.Energy.SlideGain1);
                 }
 
                 _boostCharge = 0.0f;

@@ -82,6 +82,7 @@ namespace HoverRacer
                 }
 
                 if (racer.RunHere) racer.Craft.Controls = ControlsFor(racer);
+                if (player) Computers.LinesFor(racer.Craft); // for the drive after the finish: worked out now, not at the line
             }
 
             _standings = new List<Racer>(_racers);
@@ -214,19 +215,19 @@ namespace HoverRacer
         {
             racer.Untouchable = Math.Max(0.0, racer.Untouchable - delta);
             Transform3D? putBack = racer.Laps.Update(racer.Craft, delta);
-            if (putBack.HasValue && (!racer.Finished || racer.Driver == Driver.Computer))
+            if (putBack.HasValue)
             {
                 racer.Craft.RequestTeleport(Clear(racer, putBack.Value));
                 racer.Untouchable = UntouchableTime;
-                if (racer == Player) PlayerPutBack?.Invoke(racer.Laps.LastEvent);
+                if (racer == Player && !racer.Finished) PlayerPutBack?.Invoke(racer.Laps.LastEvent);
+            }
+
+            if (racer.Finished)
+            {
+                return; // just rolling on: its result stands
             }
 
             racer.BestLap = racer.Laps.BestLapTime;
-            if (racer.Finished)
-            {
-                return;
-            }
-
             racer.Distance = racer.Laps.Distance;
             racer.Lap = Math.Min(racer.Laps.Lap, LapCount);
             if (racer.Laps.Lap > LapCount)
@@ -288,9 +289,9 @@ namespace HoverRacer
             racer.FinishTime = time;
             racer.Lap = LapCount;
             racer.Distance = LapCount * Track.Count * TrackPath.Step;
-            if (racer.RunHere && racer.Driver != Driver.Computer) // those roll on round the track by themselves
+            if (racer.Driver == Driver.Player)
             {
-                racer.Craft.Controls = new ParkControls();
+                racer.Craft.Controls = new ComputerDriver(this, racer); // the race is over for them: it drives itself on round the track
             }
 
             Rank();

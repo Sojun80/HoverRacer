@@ -3,14 +3,17 @@ using Godot;
 namespace HoverRacer
 {
     /// <summary>
-    /// The energy bar. Holding the boost button spends it. It comes back slowly by itself,
-    /// faster while the car is near its full speed, and in one go from slides that earn a
-    /// drift boost. Only boosting uses it today.
+    /// The energy bar. Holding the boost button spends it. It comes back slowly by itself, and
+    /// faster while the car is near its full speed. Slides give none: they pay in drift boost.
+    /// Only boosting uses it today.
     /// </summary>
     public sealed class EnergyTank
     {
         /// <summary>How full it is, 0 to 1.</summary>
         public float Level { get; private set; } = 1.0f;
+
+        /// <summary>Nothing more fits: whatever comes in now is lost until some is spent.</summary>
+        public bool Full => Level >= 1.0f;
 
         /// <summary>True while the boost is on. It stays on through the air, where nothing is spent.</summary>
         public bool Boosting { get; private set; }
@@ -37,7 +40,7 @@ namespace HoverRacer
             FillingFast = false;
         }
 
-        /// <summary>Pay in a slide's share.</summary>
+        /// <summary>Put some in at once. Nothing in the game does today, only the tests.</summary>
         public void Earn(float share)
         {
             Level = Mathf.Min(1.0f, Level + share);

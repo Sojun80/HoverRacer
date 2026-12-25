@@ -15,6 +15,7 @@ namespace HoverRacer
         private const float CarLength = 4.6f;
         private const float Settle = 14.0f;      // m/s^2 of turning below which a slide is let go
         private const int ThinkEvery = 4;        // ticks between looks at the traffic
+        private const float RollOn = 42.0f, EaseOff = 9.0f; // after the finish: the speed it settles at (m/s), and how gently it gets there (m/s^2)
 
         public AiRacer Who { get; }
         public AiSkill Skill { get; }
@@ -40,6 +41,7 @@ namespace HoverRacer
         private float _shift, _wantShift;        // metres right of the racing line: now, and where it is heading
         private float _hold = 999.0f;            // the most speed the traffic ahead allows
         private double _time, _reaction;
+        private float _rollOn = 999.0f;          // the most speed it wants since it finished
         private double _defendUntil, _defendAgain, _keepSideUntil;
         private double _stuck, _backUntil, _backAgain;
         private int _backed;
@@ -131,7 +133,12 @@ namespace HoverRacer
             float cap = craft.BaseTopSpeed * Skill.Straight * pace;
             if (Mathf.Abs(angle) > 1.2f) target = Mathf.Min(target, 14.0f); // pointing the wrong way: turn round first
             target = Mathf.Min(target, _hold);
-            if (coolDown) target = Mathf.Min(target, 30.0f);
+            if (coolDown)
+            {
+                _rollOn = Mathf.Max(RollOn, Mathf.Min(_rollOn, speed) - EaseOff * dt);
+                target = Mathf.Min(target, _rollOn);
+            }
+
             target = Mathf.Max(target, line.NeedSpeed[i]);
             cap = Mathf.Max(cap, line.NeedSpeed[i]);
 

@@ -13,10 +13,8 @@ namespace HoverRacer
         public float ExtraTopSpeed = 12.5f;
         public float MinStart = 0.1f;
         public float RefillTime = 40.0f;
-        public float SlideGain1 = 0.067f;
         public float FastShare = 0.9f;
         public float FastRefillTime = 12.0f;
-        public float SlideGain2 = 0.25f;
         public float StartLevel = 1.0f;
         public float FovKick = 9.0f;
 
@@ -30,8 +28,6 @@ namespace HoverRacer
             RefillTime = Mathf.Max(0.0f, Get("refill_time", RefillTime));
             FastShare = Mathf.Clamp(Get("fast_share", FastShare), 0.1f, 1.5f);
             FastRefillTime = Mathf.Max(0.0f, Get("fast_refill_time", FastRefillTime));
-            SlideGain1 = Mathf.Clamp(Get("slide_gain_1", SlideGain1), 0.0f, 1.0f);
-            SlideGain2 = Mathf.Clamp(Get("slide_gain_2", SlideGain2), 0.0f, 1.0f);
             StartLevel = Mathf.Clamp(Get("start_level", StartLevel), 0.0f, 1.0f);
             FovKick = Mathf.Clamp(Get("fov_kick", FovKick), 0.0f, 40.0f);
         }

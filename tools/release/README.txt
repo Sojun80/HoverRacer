@@ -88,7 +88,8 @@ Ports: UDP 24800 for the race, 24801 for finding it.
 In a race: your place is bottom right with everyone's order above it. R or
 Back puts you back on the road if you're stuck. Cars bump, but can't spin
 or flip each other. Esc or Start opens a menu; in a network race everyone
-else keeps going. Next race, the winner starts at the back. Races don't
+else keeps going. Over the line the results come up and your car drives
+itself on. Next race, the winner starts at the back. Races don't
 change your time trial records or ghosts.
 
 MOMENTUM
@@ -107,12 +108,12 @@ boost when you let go.
 ENERGY BOOST
 Hold Ctrl or Enter (A on a controller) to spend energy on speed: up to
 45 km/h past your top speed, and about 4 seconds from a full bar. The bar
-refills by itself in about 40 seconds, and slides fill it faster: a small
-drift boost gives back about 7% (3% in the Swift), a big one a quarter.
-Speed fills it too: at 90% of your car's full speed or more (Swift 279 km/h,
+refills by itself in about 40 seconds. Slides give no energy, only their
+drift boost. Speed fills the bar faster: at 90% of your car's full speed or more (Swift 279 km/h,
 Kingfisher 288, Condor 301; the cyan mark inside the speed gauge) arrows run
 along the bar and it fills in about 9 seconds (Swift 12, Condor 7). Not while
-you boost. You start full. With the bar almost empty (under the small mark)
+you boost. You start full. A full bar runs with colour, and so do the
+gauges beside the car, until you use it: energy that comes in while it's full is wasted. With the bar almost empty (under the small mark)
 it won't start. Nothing is
 spent in the air. Settings: [energy] in craft.cfg.
 
@@ -191,7 +192,7 @@ TUNING (craft.cfg next to the .exe, saves apply live)
   More or less slide ............. [steering] grip, [drift] grip
   Drift boost strength ........... [boost] push_1, push_2, time_1, time_2
   Drift boost charge times ....... [boost] charge_time_1, charge_time_2
-  Energy boost and refill ........ [energy] boost_time, push, refill_time, fast_share, fast_refill_time, slide_gain_1, slide_gain_2
+  Energy boost and refill ........ [energy] boost_time, push, refill_time, fast_share, fast_refill_time
   Slide speed loss on throttle ... [steering] slide_speed_loss
   Size of the drift pop .......... [drift] hop, bump_height
   Momentum climb and ceiling ..... [momentum] climb_rate, max_extra

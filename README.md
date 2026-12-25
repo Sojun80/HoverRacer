@@ -125,6 +125,12 @@ Mild catch-up keeps the pack near: racers well ahead of you ease off, ones well 
 two people racing, half the field keeps company with whoever is in front and half with whoever is behind.
 Pace, mistakes and catch-up are in `src/ai/AiRoster.cs`; catch-up is one switch when a race is set up.
 
+## The finish
+
+Cross the line for the last time and the race is over for you: the results come up, and your car drives
+itself on round the track behind them. The others can't bump it. In a network race the rest carry on until
+everyone is home.
+
 ## Wrong way
 
 Drive back down a track for about a second (or sit pointing back along it) and a
@@ -311,8 +317,10 @@ leaves you slow.
   arrow and the start line in red. Not shown on the open floor.
   `[hud]` map_opacity.
 - **Energy bar:** under the minimap. Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills
-  by itself, faster from slides and at 90% of the car's full speed or more (the cyan mark inside the speed
-  gauge; arrows run along the bar meanwhile); the numbers are in `[energy]` in craft.cfg.
+  by itself, faster at 90% of the car's full speed or more (the cyan mark inside the speed
+  gauge; arrows run along the bar meanwhile). Slides give none. A full bar runs with colour, beats and
+  says FULL, with the same colours either side of the car, because energy that comes in then is wasted; it stays lit until
+  you boost. The numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
   graphics card took to draw the last frame) beside it. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).
