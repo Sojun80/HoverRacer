@@ -1,6 +1,6 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
 // A race for the AI drivers, with their numbers: godot --headless --path . res://AI.tscn --fixed-fps 120 --
-//   mode=4 level=easy|medium|hard laps=4 cars=8 people=1 (stand-in players, driven by the hard AI at pace= of its best, pace2= for the second) clumsy=4 (they go off that often) pace=0.97 seed=1 catchup=0|1 solo=2 (only that racer) car=car_1|light|heavy secs=400 log=30 v=1
+//   mode=4 level=easy|medium|hard laps=4 cars=8 people=1 (stand-in players, driven by the hard AI at pace= of its best, pace2= for the second) clumsy=4 (they go off that often) pace=0.97 seed=1 catchup=0|1 solo=2 (only that racer) car=car_1|light|kestrel|osprey|heavy secs=400 log=30 v=1
 public partial class Ai : Node
 {
     readonly Dictionary<string,string> A=new(); string S(string k,string d)=>A.TryGetValue(k,out var v)?v:d; float F(string k,float d)=>A.TryGetValue(k,out var v)?float.Parse(v,System.Globalization.CultureInfo.InvariantCulture):d;

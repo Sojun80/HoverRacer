@@ -1,5 +1,5 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq;
-// Test driver: godot --headless --path . res://T.tscn -- mode=3 route=main|alt|mix laps=3 style=race|flat|nodrift key=300 force boost=always|straight full noise=4 aggr=1 line=0.8 car=light|car_1|heavy fill=12 (fast_refill_time) refill=40
+// Test driver: godot --headless --path . res://T.tscn -- mode=3 route=main|alt|mix laps=3 style=race|flat|nodrift key=300 force boost=always|straight full noise=4 aggr=1 line=0.8 car=light|kestrel|car_1|osprey|heavy fill=12 (fast_refill_time) refill=40
 public partial class T : Node3D
 {
     Dictionary<string,string> A=new(); string S(string k,string d)=>A.TryGetValue(k,out var v)?v:d; float F(string k,float d)=>A.TryGetValue(k,out var v)?float.Parse(v):d;

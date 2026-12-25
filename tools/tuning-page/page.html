@@ -193,6 +193,8 @@ function withEdits(cfg, edits) {
 const CARS = [
   { id: "", name: "Kingfisher", note: "The Kingfisher uses the main numbers in the file." },
   { id: "light", name: "Swift", note: "The Swift is the light car." },
+  { id: "kestrel", name: "Kestrel", note: "The Kestrel is the light, quick one between the Swift and the Kingfisher." },
+  { id: "osprey", name: "Osprey", note: "The Osprey is the heavier one between the Kingfisher and the Condor." },
   { id: "heavy", name: "Condor", note: "The Condor is the heavy car." },
 ];
 const GLOBAL = ["camera", "start", "hud", "sound"];
@@ -408,7 +410,7 @@ function draw() {
   fields = new Map();
   const info = CARS.find(c => c.id === car), ok = carHasNumbers(car);
   $("cars").replaceChildren(...CARS.map(c => el("button", { type: "button", textContent: c.name, ariaPressed: String(c.id === car), onclick: () => { car = c.id; draw(); $("cars").querySelector("[aria-pressed=true]").focus(); } })));
-  $("carNote").textContent = ok ? info.note + (car ? "" : " The Swift and the Condor have their own slide boosts.")
+  $("carNote").textContent = ok ? info.note + (car ? "" : " The other cars have their own slide boosts.")
     : `This file has no numbers for the ${info.name}, so the game uses the ones built into it. Open the craft.cfg from a newer build to change them.`;
   $("carBody").hidden = !ok;
   if (ok) {

@@ -26,7 +26,7 @@ public partial class Held : Node3D
         _t += d; if (_t < 0.2) return;
         if (!_made)
         {
-            _made = true; var tune = new CraftTuning(); tune.Load("res://tuning/craft.cfg", out _, CarProfile.All[1].Id); int n = 0;
+            _made = true; var tune = new CraftTuning(); tune.Load("res://tuning/craft.cfg", out _, CarProfile.First.Id); int n = 0;
             foreach (var kind in new[] { "rocking", "reverse", "parked", "turning" })
             {
                 int i = 120 + 40 * n++; Vector3 at = _p.Points[i] + _p.Rights[i] * (kind == "turning" ? 0 : _p.HalfWidth(i) + 11);
@@ -34,7 +34,7 @@ public partial class Held : Node3D
                 var box = new StaticBody3D { CollisionLayer = 2 | 1, Position = at }; AddChild(box);
                 if (kind != "turning") foreach (var (o, s) in new[] { (new Vector3(4, 2, 0), new Vector3(0.5f, 6, 12)), (new Vector3(-4, 2, 0), new Vector3(0.5f, 6, 12)), (new Vector3(0, 2, 6), new Vector3(8, 6, 0.5f)), (new Vector3(0, 2, -6), new Vector3(8, 6, 0.5f)) })
                     box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = s }, Position = o });
-                var c = new HoverCraft(); AddChild(c); c.SetCar(CarProfile.All[1], tune); c.GlobalTransform = new Transform3D(Basis.Identity, at + Vector3.Up * 1.4f); c.Controls = new Hold { Kind = kind };
+                var c = new HoverCraft(); AddChild(c); c.SetCar(CarProfile.First, tune); c.GlobalTransform = new Transform3D(Basis.Identity, at + Vector3.Up * 1.4f); c.Controls = new Hold { Kind = kind };
                 var l = new LapTimer(_p); l.Restart(i); l.StartClock(); _cars.Add((c, l, kind));
             }
         }

@@ -1,7 +1,7 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Linq; using System.Reflection;
 // Morning, day, dusk, night and fog as the game shows them, on any map, with eight cars on the road. Needs a real window.
 //   godot --path . --resolution 1600x900 res://LIGHT.tscn -- mode=4 shots=300:Dusk:None,b120:Night:Heavy out=folder detail=1
-// A shot is a sample along the road (b in front: the alternate route), a time and a fog, by their names in LightChoice. still=1: from a fixed camera with no cars. front=0, 1 or 2 looks back at one of the cars (use one shot).
+// A shot is a sample along the road (b in front: the alternate route), a time and a fog, by their names in LightChoice. still=1: from a fixed camera with no cars. car= picks the one the camera follows. front=0 to 4 looks back at one of the cars (use one shot).
 // fps=1 instead measures what each light costs, flying once round the lap (secs= per step).
 public partial class LightLooks : Node3D
 {
@@ -31,8 +31,8 @@ public partial class LightLooks : Node3D
         {
             _c = _m.GetNode<HoverCraft>("HoverCraft"); await Frames(60);
             typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_m, null); ((StartCountdown)Get("_countdown")).Stop(); _c.Held = false;
-            _c.SetCar(CarProfile.First, _m.TuningFor(CarProfile.First)); _cars.Add(_c);
-            for (int n = 1; n < 8; n++) { var car = CarProfile.All[n % 3]; var c = new HoverCraft { Position = _p.Points[0] + Vector3.Up * (20 + n * 4) }; _m.AddChild(c); c.SetCar(car, _m.TuningFor(car)); _cars.Add(c); }
+            var mine = CarProfile.Find(S("car", "car_1")); _c.SetCar(mine, _m.TuningFor(mine)); _cars.Add(_c);
+            for (int n = 1; n < 8; n++) { var car = CarProfile.All[n % CarProfile.All.Length]; var c = new HoverCraft { Position = _p.Points[0] + Vector3.Up * (20 + n * 4) }; _m.AddChild(c); c.SetCar(car, _m.TuningFor(car)); _cars.Add(c); }
             foreach (var c in _cars) { var f = new Follow { P = _p }; _drivers.Add(f); c.Controls = f; }
         }
         if (A.ContainsKey("fps")) { await Cost(); GetTree().Quit(); return; }

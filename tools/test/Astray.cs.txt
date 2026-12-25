@@ -38,7 +38,7 @@ public partial class Astray : Node3D
     {
         foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
         InputSetup.EnsureActions(); _p = TrackDefinitions.RedbarkHollow(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p)); _land = new ForestTerrain(_p, new[] { _p, _p.Branch });
-        _car = Array.Find(CarProfile.All, q => q.Id == S("car", CarProfile.All[1].Id)); _tune = new CraftTuning(); _tune.Load("res://tuning/craft.cfg", out _, _car.Id);
+        _car = Array.Find(CarProfile.All, q => q.Id == S("car", CarProfile.First.Id)); _tune = new CraftTuning(); _tune.Load("res://tuning/craft.cfg", out _, _car.Id);
         var part = S("part", "0/1").Split('/').Select(int.Parse).ToArray(); int n = 0; TrackPath r = S("road", "m") == "a" ? _p.Branch : _p;
         for (int i = (int)F("from", 4); i <= Math.Min(r.Count - 2, (int)F("to", 1e6f)); i += (int)F("step", 16))
             foreach (float s in L("sides", "-1,1")) foreach (float a in L("angles", "15,45,80")) foreach (float v in L("speeds", "110,190,270"))

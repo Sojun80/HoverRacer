@@ -1,7 +1,7 @@
 # Hover Racer
 
 A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Six tracks (Oval, Figure 8,
-Riviera Keys, Midnight Skyway, Icefall Pass and Redbark Hollow), three cars, time trials with ghosts, races against AI
+Riviera Keys, Midnight Skyway, Icefall Pass and Redbark Hollow), five cars, time trials with ghosts, races against AI
 drivers, and network races for up to eight PCs.
 
 Working on it with Claude Code? It reads [CLAUDE.md](CLAUDE.md) by itself. How the work is shared is in
@@ -98,13 +98,17 @@ keyboard or controller. It's remembered. Each car has its own best times and gho
 
 - **Swift:** light. Quickest off the line and sharpest in turns, and it swaps slides fast. It has
   the lowest top speed, small slide boosts, and a wall hit costs most of its extra speed.
+- **Kestrel:** light, with two prongs. Its first slide boost comes early and gives a sharp exit, so let go on orange
+  and set up the next turn. A wall hit costs a good part of its extra speed.
 - **Kingfisher:** the all-rounder.
+- **Osprey:** on the heavy side, with one big engine. Its first slide boost takes longer to earn, but it holds its speed in
+  long slides and the second boost is a big one. Commit early and wait for pink.
 - **Condor:** heavy, with big engines. Slow to get going and it turns wide, then it has the highest
   top speed and the biggest slide boosts. It carries on better over sand and rough ground, keeps
   most of its extra speed after a wall, and knocks lighter cars aside.
 
-`tuning/craft.cfg` holds the Kingfisher's handling. The other two start from the same numbers and
-change what's in their own sections at the end, such as `[light.drive]` and `[heavy.boost]`.
+`tuning/craft.cfg` holds the Kingfisher's handling. The other four start from the same numbers and
+change what's in their own sections at the end, such as `[light.drive]` and `[osprey.boost]`.
 
 To add a car: a line in `src/vehicle/CarProfile.cs`, a body in `src/vehicle/CarHulls.cs` (built from
 the pieces in `HullKit.cs`), an engine in `src/audio/EngineVoice.cs`, and its sections in craft.cfg.
@@ -511,7 +515,7 @@ and are saved between runs.
 
 - **Engine:** pitch follows speed and jumps a little with the throttle. It keeps
   climbing past 270 km/h as momentum builds. On the start line the throttle revs it.
-  Each car has its own: the Swift a light electric one (Glide), the Condor a low one (Deep).
+  Each car has its own: the Swift and the Kestrel a light electric one (Glide), the Osprey and the Condor a low one (Deep).
   The Kingfisher has two versions, Less hiss and Even less hiss: press E or D-pad right
   while driving, or use the ENGINE row on the pause screen. Your choice is saved.
 - **Slides:** a puff as the slide kicks in, then tearing air that gets louder the
