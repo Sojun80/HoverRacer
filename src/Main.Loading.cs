@@ -10,7 +10,9 @@ namespace HoverRacer
     /// </summary>
     public partial class Main
     {
-        private const int Stops = 28;               // places round the track it's looked at from
+        private const int Stops = 28;               // places round the track it's looked at from, down the road
+        private const int BackStops = 7;            // of those, looked at back up the road too
+        private const int RoofStopsAtMost = 32;     // inside logs, tunnels, caves and undersea runs, both ways
         private const int SmoothFrames = 12;        // in a row, before it counts as running smoothly
         private const double SmoothFrame = 0.045;   // seconds
         private const double SettleAtMost = 4.0;    // a slow PC never gets that smooth, so it doesn't wait for ever
@@ -24,6 +26,7 @@ namespace HoverRacer
         private ulong _lastFrame;
         private Action _loadStart, _loadDone;
         private Camera3D _scout;
+        private readonly System.Collections.Generic.List<(TrackPath road, int i, bool back)> _stops = new();
 
         /// <summary>True while a map is being made ready: nothing counts down and no key does anything.</summary>
         public bool IsLoading => _loadStep != LoadStep.None;
@@ -33,7 +36,7 @@ namespace HoverRacer
         /// <summary>0 to 1, for the bar on the loading screen.</summary>
         public float LoadProgress => _loadStep switch
         {
-            LoadStep.Look => 0.4f + 0.5f * _loadCount / Stops,
+            LoadStep.Look => 0.4f + 0.5f * _loadCount / Mathf.Max(_stops.Count, 1),
             LoadStep.Settle => 0.9f + 0.1f * Mathf.Clamp(_smooth / (float)SmoothFrames, 0.0f, 1.0f),
             _ => 0.1f,
         };
@@ -74,11 +77,13 @@ namespace HoverRacer
                     _loadStart();
                     _loadCount = 0;
                     _loadStep = LoadStep.Look;
+                    _stops.Clear();
                     if (known || _track == null) Settle();
                     break;
 
                 case LoadStep.Look:
-                    if (_loadCount >= Stops) { Settle(); break; }
+                    if (_stops.Count == 0) PlanStops(); // a frame after the map is built, so its solid parts are in place
+                    if (_loadCount >= _stops.Count) { Settle(); break; }
                     Scout(_loadCount++);
                     break;
 
@@ -106,7 +111,77 @@ namespace HoverRacer
             GetTree().Paused = false; // the cars are held on the line, and the countdown waits: see _PhysicsProcess
         }
 
-        /// <summary>Look down the road from one of the stops, on the main road and then the alternate route.</summary>
+        /// <summary>
+        /// Where to look from: down the road from stops all round the main road and the alternate route, back up
+        /// it from some of them, and both ways from inside every stretch with a roof over the road (a hollow log,
+        /// a tunnel, a cave, an undersea tube, a covered passage). Things seen only from in there, like the log's
+        /// own bark, would otherwise first be drawn in the race, and the first drawing of a new look can stall.
+        /// </summary>
+        private void PlanStops()
+        {
+            int onBranch = _track.Branch != null ? Stops / 4 : 0, onMain = Stops - onBranch;
+            for (int stop = 0; stop < Stops; stop++)
+            {
+                TrackPath road = stop < onMain ? _track : _track.Branch;
+                int i = stop < onMain ? stop * road.Count / onMain : (stop - onMain) * (road.Count - 2) / onBranch;
+                _stops.Add((road, i, false));
+                if (stop % (Stops / BackStops) == 0) _stops.Add((road, i, true));
+            }
+
+            var roofed = new System.Collections.Generic.List<(TrackPath road, int i, bool back)>();
+            PhysicsDirectSpaceState3D space = GetViewport().World3D.DirectSpaceState;
+            foreach (TrackPath road in new[] { _track, _track.Branch })
+            {
+                if (road == null) continue;
+                int from = -1, last = -10;
+                for (int i = 0; i <= road.Count; i += 2)
+                {
+                    bool roof = i < road.Count && Roofed(space, road, i);
+                    if (roof) { if (from < 0 || i - last > 6) { AddRun(roofed, road, from, last); from = i; } last = i; }
+                }
+
+                AddRun(roofed, road, from, last);
+
+                // The city's covered passages have no solid roof to find, and its food court and tower have looks of their own.
+                foreach (CityFeature f in road.Features)
+                {
+                    if (f.Kind == CityFeatureKind.Passage) AddRun(roofed, road, f.From, f.To);
+                    else if (f.Kind is CityFeatureKind.FoodCourt or CityFeatureKind.Tower) AddRun(roofed, road, f.From, f.From + 4);
+                }
+            }
+
+            // A map with very many: an even spread of them.
+            for (int k = 0; k < roofed.Count && k < RoofStopsAtMost; k++)
+            {
+                _stops.Add(roofed[roofed.Count <= RoofStopsAtMost ? k : k * roofed.Count / RoofStopsAtMost]);
+            }
+        }
+
+        /// <summary>Something solid not far over the road: a ceiling, not the open sky or a tree's crown far up.</summary>
+        private static bool Roofed(PhysicsDirectSpaceState3D space, TrackPath road, int i)
+        {
+            Vector3 at = road.Points[i] + Vector3.Up * 2.5f;
+            var ray = PhysicsRayQueryParameters3D.Create(at, at + Vector3.Up * 30.0f);
+            ray.HitBackFaces = true;
+            return space.IntersectRay(ray).Count > 0;
+        }
+
+        /// <summary>One roofed stretch: looked at both ways from its middle, and from near each end on a long one.</summary>
+        private static void AddRun(System.Collections.Generic.List<(TrackPath road, int i, bool back)> into, TrackPath road, int from, int to)
+        {
+            if (from < 0 || to - from < 4) return; // under a bridge or a sign: seen well enough from outside
+            to = Mathf.Min(to, road.Count - 1);
+            int mid = (from + to) / 2;
+            into.Add((road, mid, false));
+            into.Add((road, mid, true));
+            if (to - from > 60)
+            {
+                into.Add((road, from + 4, false));
+                into.Add((road, to - 4, true));
+            }
+        }
+
+        /// <summary>Look along the road from one of the stops.</summary>
         private void Scout(int stop)
         {
             if (_scout == null)
@@ -115,11 +190,9 @@ namespace HoverRacer
                 _scout.MakeCurrent();
             }
 
-            int onBranch = _track.Branch != null ? Stops / 4 : 0, onMain = Stops - onBranch;
-            TrackPath road = stop < onMain ? _track : _track.Branch;
-            int i = stop < onMain ? stop * road.Count / onMain : (stop - onMain) * (road.Count - 2) / onBranch;
+            (TrackPath road, int i, bool back) = _stops[stop];
             Vector3 at = road.Points[i] + Vector3.Up * 3.0f;
-            _scout.GlobalTransform = new Transform3D(Basis.Identity, at).LookingAt(at + road.Tangents[i] * 10.0f, Vector3.Up);
+            _scout.GlobalTransform = new Transform3D(Basis.Identity, at).LookingAt(at + road.Tangents[i] * (back ? -10.0f : 10.0f), Vector3.Up);
         }
 
         private void EndScout()
