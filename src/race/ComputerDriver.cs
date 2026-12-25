@@ -59,7 +59,7 @@ namespace HoverRacer
             _line = _main;
             _random = _field.Dice();
             _turnToThink = me.Index;
-            _form = 1.0f + skill.Spread * (racer.Form + 0.35f * (Roll() * 2.0f - 1.0f));
+            _form = 1.0f + skill.Spread * (racer.Form + 0.2f * (Roll() * 2.0f - 1.0f)); // good and bad days, but the best stay the best
             _room = Mathf.Lerp(4.0f, 3.1f, racer.Bold);
             _reaction = skill.Reaction * (0.25f + 0.75f * Roll());
             _nextSlip = 8.0 + NextSlip();
@@ -416,7 +416,7 @@ namespace HoverRacer
             {
                 float charge = craft.BoostCharge;
                 bool nearly = Nearly(charge, t.BoostChargeTime1, NearlySmall) || Nearly(charge, t.BoostChargeTime2, NearlyBig);
-                _drift = nearly && need > 5.0f && Skill.Corner > 0.9f;
+                _drift = nearly && need > 5.0f && Skill.Corner * _form > 0.9f;
             }
 
             Drift = _drift;
@@ -440,7 +440,7 @@ namespace HoverRacer
                 if (Mathf.Abs(line.Bend[line.Wrap(i + k)]) > 0.004f) return false;
             }
 
-            return _hold > speed + 6.0f && Mathf.PosMod((float)_time + Who.Form * 3.0f, 8.0f) < 8.0f * Skill.Boost;
+            return _hold > speed + 6.0f && Mathf.PosMod((float)_time + Who.Form * 3.0f, 8.0f) < 8.0f * Skill.Boost * Mathf.Clamp(0.75f + 0.5f * Who.Form, 0.0f, 1.0f);
         }
 
         /// <summary>A small mistake now and then, always coming into a corner: braking late, running wide or lifting.</summary>

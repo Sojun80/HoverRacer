@@ -85,6 +85,9 @@ namespace HoverRacer
     /// <summary>The numbers behind each level. All of them only change how the car is driven, never the car.</summary>
     public sealed record AiSkill
     {
+        // Corner and Straight are for the middle of the field. Spread then sets how good the best
+        // racer is and how poor the worst: raise it and first place is harder and last place easier.
+
         /// <summary>Share of the quickest corner speed the driver dares.</summary>
         public float Corner { get; init; }
         /// <summary>Share of the car's top speed (before momentum) it drives up to; 1 or more = flat out.</summary>
@@ -95,9 +98,9 @@ namespace HoverRacer
         public float Slips { get; init; }
         /// <summary>Slowest reaction to GO, in seconds.</summary>
         public float Reaction { get; init; }
-        /// <summary>Whether it uses the energy boost, and how freely (0 to 1).</summary>
+        /// <summary>Whether it uses the energy boost, and how freely (0 to 1). The slowest racers use it less.</summary>
         public float Boost { get; init; }
-        /// <summary>Catch-up: most pace given away when far ahead of the players, and most added when far behind.</summary>
+        /// <summary>Catch-up: most pace given away when far ahead of the players, and most added when far behind. The best racers give away less, and only they and the middle ones are pushed.</summary>
         public float Ease { get; init; }
         public float Push { get; init; }
         /// <summary>Catch-up: metres between where racers with different form settle around a person. Higher = easier to beat.</summary>
@@ -105,9 +108,9 @@ namespace HoverRacer
 
         public static AiSkill For(AiLevel level) => level switch
         {
-            AiLevel.Easy => new AiSkill { Corner = 0.74f, Straight = 0.69f, Spread = 0.06f, Slips = 1.6f, Reaction = 0.8f, Boost = 0.0f, Ease = 0.26f, Push = 0.03f, Yield = 110.0f },
-            AiLevel.Hard => new AiSkill { Corner = 1.0f, Straight = 1.2f, Spread = 0.015f, Slips = 0.35f, Reaction = 0.2f, Boost = 1.0f, Ease = 0.03f, Push = 0.02f },
-            _ => new AiSkill { Corner = 0.90f, Straight = 0.93f, Spread = 0.03f, Slips = 0.8f, Reaction = 0.45f, Boost = 0.5f, Ease = 0.12f, Push = 0.05f, Yield = 60.0f },
+            AiLevel.Easy => new AiSkill { Corner = 0.75f, Straight = 0.74f, Spread = 0.16f, Slips = 1.6f, Reaction = 0.8f, Boost = 0.0f, Ease = 0.20f, Push = 0.05f, Yield = 110.0f },
+            AiLevel.Hard => new AiSkill { Corner = 0.95f, Straight = 1.10f, Spread = 0.10f, Slips = 0.35f, Reaction = 0.2f, Boost = 1.0f, Ease = 0.04f, Push = 0.02f },
+            _ => new AiSkill { Corner = 0.88f, Straight = 0.92f, Spread = 0.12f, Slips = 0.8f, Reaction = 0.45f, Boost = 0.6f, Ease = 0.12f, Push = 0.05f, Yield = 60.0f },
         };
     }
 }
