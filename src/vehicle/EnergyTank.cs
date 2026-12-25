@@ -50,8 +50,8 @@ namespace HoverRacer
         }
 
         /// <summary>
-        /// One physics tick. allowed: boosting makes sense here (not held on the line,
-        /// braking or off the road). pushing: the craft is on the ground, so the boost does something.
+        /// One physics tick. allowed: boosting makes sense here (not held on the line
+        /// or braking). pushing: the craft is on the ground, so the boost does something.
         /// fast: at or over fast_share of the car's full speed, however it got there.
         /// </summary>
         public void Step(EnergyTuning e, bool pressed, bool allowed, bool pushing, bool fast, float dt)

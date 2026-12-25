@@ -11,6 +11,7 @@ namespace HoverRacer
         public float BoostTime = 4.0f;
         public float Push = 16.0f;
         public float ExtraTopSpeed = 12.5f;
+        public float OffRoadPush = 0.35f;
         public float MinStart = 0.1f;
         public float RefillTime = 40.0f;
         public float SlideGain1 = 0.067f;
@@ -26,6 +27,7 @@ namespace HoverRacer
             BoostTime = Mathf.Max(0.1f, Get("boost_time", BoostTime));
             Push = Mathf.Max(0.0f, Get("push", Push));
             ExtraTopSpeed = Mathf.Clamp(Get("extra_top_speed", ExtraTopSpeed), 0.0f, 40.0f);
+            OffRoadPush = Mathf.Clamp(Get("offroad_push", OffRoadPush), 0.0f, 1.0f);
             MinStart = Mathf.Clamp(Get("min_start", MinStart), 0.0f, 1.0f);
             RefillTime = Mathf.Max(0.0f, Get("refill_time", RefillTime));
             FastShare = Mathf.Clamp(Get("fast_share", FastShare), 0.1f, 1.5f);
