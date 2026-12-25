@@ -1,0 +1,36 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
+// QA: replays one throw in the real game, with the real lap timer, prints where the car is and saves pictures at pics=0.5,1.0
+public partial class Play : Node
+{
+    class Hand : CarControls { public override void Update(HoverCraft c, double d) { Throttle = 1; Brake = 0; Steer = 0; Drift = Boost = false; } }
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    Main _m; HoverCraft _c; TrackPath _p; double _t = -1, _next; bool _go; List<double> _pics; int _w;
+    object Get(string n) => typeof(Main).GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+    public override void _Ready()
+    {
+        ProcessPriority = 100; foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        _pics = S("pics", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(q => double.Parse(q, CultureInfo.InvariantCulture)).ToList();
+        _m = new Main { Name = "Main" }; AddChild(_m); SceneryDetail.Level = 0.5f; ((MainMenu)Get("_menu")).Show(MainMenu.Screen.Hidden); _m.SetCar(Array.Find(CarProfile.All, q => q.Id == S("car", CarProfile.All[1].Id))); _m.SetMode((int)F("mode", 5));
+        _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)Get("_track"); _m.GetNode<Hud>("Hud").ToggleHelp();
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (!_go)
+        {
+            if (++_w < 30 || ((StartCountdown)Get("_countdown")).Counting) return; _go = true; _t = 0; _c.Controls = new Hand();
+            int i = _p.Wrap((int)F("m", 0)); var l = (LapTimer)Get("_lapTimer"); int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= i) cp++;
+            foreach (var (f, x) in new (string, object)[] { ("_nextCheckpoint", cp % _p.Checkpoints.Length), ("_lastCheckpoint", cp - 1), ("_safeIndex", i), ("_index", i) }) typeof(LapTimer).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(l, x);
+            float side = F("side", 1), an = Mathf.DegToRad(F("angle", 45)); Vector3 r = _p.Rights[i] * side, t = _p.Tangents[i]; r.Y = t.Y = 0; Vector3 dir = A.ContainsKey("yaw") ? t.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(F("yaw", 0))) : t.Normalized() * Mathf.Cos(an) + r.Normalized() * Mathf.Sin(an);
+            Vector3 at = _p.Points[i] + Vector3.Up * 1.3f; if (F("off", 0) > 0) { at = _p.Points[i] + _p.Rights[i] * side * (_p.HalfWidth(i) + F("off", 0)); var h = _m.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 60, at + Vector3.Down * 60, 3)); GD.Print("start on " + (h.Count > 0 ? ((Node)h["collider"]).Name : "nothing")); if (h.Count > 0) at = (Vector3)h["position"] + Vector3.Up * 1.4f; }
+            if (A.ContainsKey("x")) { at = new Vector3(F("x", 0), 0, F("z", 0)); dir = (new Vector3(F("tx", 0), 0, F("tz", 0)) - at).Normalized(); var h = _m.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 150, at, 1)); at = (Vector3)h["position"] + Vector3.Up * 1.4f; }
+            _c.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), at); _c.LinearVelocity = dir * F("kmh", 100) / 3.6f; _c.AngularVelocity = Vector3.Zero; _c.ResetPhysicsInterpolation(); return;
+        }
+        _t += d; if (_t >= _next) { _next += F("every", 0.25f); var l = (LapTimer)Get("_lapTimer"); Vector3 p = _c.GlobalPosition; var up = _c.GetWorld3D().DirectSpaceState; var q = PhysicsRayQueryParameters3D.Create(p, p + Vector3.Up * 90, 1); q.HitBackFaces = true; var hu = up.IntersectRay(q); var hd = up.IntersectRay(PhysicsRayQueryParameters3D.Create(p, p + Vector3.Down * 90, 1));
+            GD.Print(FormattableString.Invariant($"{_t:0.00}s ({p.X:0.0}, {p.Y:0.0}, {p.Z:0.0}) {_c.SpeedKmh:0} km/h rays {_c.GroundedRays} over: {(hu.Count > 0 ? ((Node)hu["collider"]).Name + " +" + (((Vector3)hu["position"]).Y - p.Y).ToString("0.0") : "-")} below: {(hd.Count > 0 ? ((Node)hd["collider"]).Name + " -" + (p.Y - ((Vector3)hd["position"]).Y).ToString("0.0") : "NOTHING")} m{l.Index} {l.LastEvent} [{l.OffReason}]")); }
+        if (_t > F("secs", 8)) GetTree().Quit();
+    }
+    public override void _Process(double d)
+    {
+        if (_go && _pics.Count > 0 && _t >= _pics[0]) { RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SavePng(S("out", ".") + $"/{S("tag", "p")}-{_pics[0]:0.00}.png"); _pics.RemoveAt(0); }
+    }
+}

@@ -1,0 +1,31 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
+// QA: one car at a time in the real game with its own lap timer: thrown off the road at samples from..to, both sides. Counts the game's put-backs and why.
+public partial class One : Node
+{
+    class Hand : CarControls { public override void Update(HoverCraft c, double d) { Throttle = 1; Brake = 0; Steer = 0; Drift = Boost = false; } }
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    Main _m; HoverCraft _c; TrackPath _p; LapTimer _l; int _w, _k = -1; double _t; readonly List<(int i, int side, float ang, float v)> _todo = new(); readonly SortedDictionary<string, int> _why = new(); readonly List<string> _log = new(); Vector3 _last, _firm; bool _set;
+    static readonly BindingFlags B = BindingFlags.NonPublic | BindingFlags.Instance; object Get(string n) => typeof(Main).GetField(n, B).GetValue(_m); void Put(string f, object x) => typeof(LapTimer).GetField(f, B).SetValue(_l, x);
+    public override void _Ready()
+    {
+        ProcessPriority = 100; foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)Get("_menu")).Show(MainMenu.Screen.Hidden); _m.SetCar(Array.Find(CarProfile.All, q => q.Id == S("car", CarProfile.All[1].Id))); _m.SetMode((int)F("mode", 6));
+        _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)Get("_track");
+        for (int i = (int)F("from", 0); i < Math.Min(_p.Count, (int)F("to", 1e6f)); i += (int)F("step", 12)) foreach (int s in new[] { -1, 1 }) foreach (float a in new[] { 25f, 55f }) foreach (float v in new[] { 100f, 180f }) _todo.Add((i, s, a, v));
+    }
+    void Next()
+    {
+        if (++_k >= _todo.Count) { GD.Print($"ONE {_p.Name} {_c.Profile.Name}: {_todo.Count} throws"); foreach (var w in _why) GD.Print($"  {w.Value,4}  {w.Key}"); foreach (var l in _log) GD.Print("  " + l); GetTree().Quit(); _k = int.MaxValue / 2; return; }
+        var q = _todo[_k]; int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= q.i) cp++; _l = (LapTimer)Get("_lapTimer"); _l.Restart(q.i); _l.StartClock(); Put("_nextCheckpoint", cp % _p.Checkpoints.Length); Put("_lastCheckpoint", cp - 1); Put("_safeIndex", q.i); Put("_index", q.i);
+        Vector3 r = _p.Rights[q.i] * q.side, t = _p.Tangents[q.i]; r.Y = t.Y = 0; Vector3 dir = t.Normalized() * Mathf.Cos(Mathf.DegToRad(q.ang)) + r.Normalized() * Mathf.Sin(Mathf.DegToRad(q.ang));
+        _c.Controls = new Hand(); _c.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), _p.Points[q.i] + Vector3.Up * 1.3f); _c.LinearVelocity = dir * q.v / 3.6f; _c.AngularVelocity = Vector3.Zero; _t = 0; _last = _c.GlobalPosition; typeof(LapTimer).GetProperty("LastEvent").SetValue(_l, ""); typeof(LapTimer).GetProperty("OffReason").SetValue(_l, "");
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_k >= int.MaxValue / 4) return;
+        if (_k < 0) { if (++_w > 30 && !((StartCountdown)Get("_countdown")).Counting) Next(); return; }
+        _t += d; string e = _l.LastEvent ?? "";
+        if (e.Contains("ack") || _t > F("secs", 4)) { string why = e == "" ? "still driving" : e.StartsWith("Under") ? e : $"{e} [{(_l.OffReason ?? "").Split('(')[0]}]"; _why[why] = _why.GetValueOrDefault(why) + 1; var q = _todo[_k]; if (e.StartsWith("Under")) _log.Add(FormattableString.Invariant($"UNDER near ({_last.X:0.0}, {_last.Y:0.0}, {_last.Z:0.0}) after {_t:0.00}s, firm at ({_firm.X:0.0}, {_firm.Y:0.0}, {_firm.Z:0.0}) <- m{q.i} side {q.side} angle {q.ang} at {q.v}")); Next(); return; }
+        _last = _c.GlobalPosition; if (_c.GroundedRays >= 3) _firm = _last;
+    }
+}
