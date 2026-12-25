@@ -112,6 +112,12 @@ and car, in
 file to start it fresh. If a track's shape changes in a new version of the game,
 its old best and ghost are left out and it starts fresh too.
 
+## The finish
+
+Cross the line for the last time and the race is over for you: the results come up, and your car drives
+itself on round the track behind them. The others can't bump it. In a network race the rest carry on until
+everyone is home.
+
 ## AI racers
 Races can be filled up with AI racers: Vesper, Rook, Juno, Pike, Tansy, Brick and Dot, each with its own
 colour, car and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route).
@@ -321,8 +327,10 @@ leaves you slow.
   arrow and the start line in red. Not shown on the open floor.
   `[hud]` map_opacity.
 - **Energy bar:** under the minimap. Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills
-  by itself, faster from slides and at 90% of the car's full speed or more (the cyan mark inside the speed
-  gauge; arrows run along the bar meanwhile); the numbers are in `[energy]` in craft.cfg.
+  by itself, faster at 90% of the car's full speed or more (the cyan mark inside the speed
+  gauge; arrows run along the bar meanwhile). Slides give none. A full bar runs with colour, beats and
+  says FULL, with the same colours either side of the car, because energy that comes in then is wasted; it stays lit until
+  you boost. The numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
   graphics card took to draw the last frame) beside it. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).

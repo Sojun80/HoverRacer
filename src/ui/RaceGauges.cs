@@ -8,7 +8,8 @@ namespace HoverRacer
     /// Colour zones along each one let you read the range at a glance. On the
     /// speed gauge, pink marks the momentum built above your normal top speed
     /// and a white tick marks your current top speed. The cyan notch inside it is the
-    /// speed that fills the energy bar, with a cyan band while it does. On the power gauge,
+    /// speed that fills the energy bar, with a cyan band while it does. While the bar is full, bands of
+    /// running colour beat inside both gauges. On the power gauge,
     /// orange past 100% is a boost firing, and the charge level of a drift
     /// shows in the jets' colours (orange, then pink). Size and see-through
     /// amount come from [hud] in craft.cfg.
@@ -47,6 +48,7 @@ namespace HoverRacer
 
         private float _power;
         private float _filling; // 0 to 1, fades the energy band in and out
+        private readonly FullGlow _full = new FullGlow();
 
         public override void _Process(double delta)
         {
@@ -59,6 +61,7 @@ namespace HoverRacer
                 }
 
                 _filling = Mathf.MoveToward(_filling, Craft.Energy.FillingFast ? 1.0f : 0.0f, (float)delta / 0.15f);
+                _full.Update(Craft.Energy.Full, (float)delta);
                 _power = Mathf.Lerp(_power, target, 1.0f - Mathf.Exp(-10.0f * (float)delta));
             }
 
@@ -151,6 +154,11 @@ namespace HoverRacer
                 OutlinedText(font, sp + new Vector2(-170.0f, 68.0f), "ENERGY +", 150.0f, 16, new Color(Energy, _filling), HorizontalAlignment.Right);
             }
 
+            if (_full.Lit > 0.0f)
+            {
+                OutlinedText(font, sp + new Vector2(-170.0f, 72.0f), "ENERGY FULL", 150.0f, 20, new Color(_full.At(0.9f).Lerp(Colors.White, 0.5f), _full.Lit), HorizontalAlignment.Right);
+            }
+
             // --- Power, right. Zones: cyan to 70%, green to 100%, orange past 100% (boost).
             float power = Mathf.Clamp(_power, 0.0f, MaxPower);
             (float from, float to, Color col)[] pzones = { (0.0f, 0.7f, PowerLow), (0.7f, 1.0f, PowerHigh), (1.0f, MaxPower, Boost) };
@@ -174,12 +182,39 @@ namespace HoverRacer
                 ArcR(c, r - w - 6.0f * SizeScale, 0.0f, level == 2 ? 1.0f : 0.5f, 6.0f * SizeScale, new Color(level == 2 ? Charge2 : Charge1, Mathf.Min(1.0f, a + 0.2f)));
             }
 
+            // A full energy bar: running colour inside both gauges, where the eye already is, until some
+            // is spent. On the right it makes way for the drift charge.
+            if (_full.Lit > 0.0f)
+            {
+                DrawFull(c, r - w - 7.0f * SizeScale, false);
+                if (level == 0) DrawFull(c, r - w - 7.0f * SizeScale, true);
+            }
+
             Vector2 pp = c + DirR(0.36f) * (r + w + 26.0f);
             bool boosting = Craft.IsBoosting;
             OutlinedText(font, pp + new Vector2(20.0f, 0.0f), $"{power * 100.0f:0}%", 150.0f, 30, boosting ? Boost : Text, HorizontalAlignment.Left);
             string label = boosting ? "BOOST" : (level == 2 ? "DRIFT 2" : (level == 1 ? "DRIFT 1" : "POWER"));
             Color labelColor = boosting ? Boost : (level == 2 ? Charge2 : (level == 1 ? Charge1 : Text));
             OutlinedText(font, pp + new Vector2(20.0f, 24.0f), label, 150.0f, 16, labelColor, HorizontalAlignment.Left);
+        }
+
+        private void DrawFull(Vector2 c, float r, bool right)
+        {
+            const int slices = 22;
+            void Arc(float from, float to, float width, Color color)
+            {
+                if (right) ArcR(c, r, from, to, width * SizeScale, color);
+                else ArcL(c, r, from, to, width * SizeScale, color);
+            }
+
+            Arc(0.0f, 1.0f, 20.0f, new Color(0.0f, 0.0f, 0.04f, 0.5f * _full.Lit));
+            Arc(0.0f, 1.0f, 12.0f + 8.0f * _full.Pulse, new Color(_full.At(0.5f), 0.35f * _full.Lit));
+            for (int k = 0; k < slices; k++)
+            {
+                float from = k / (float)slices, to = (k + 1.0f) / slices;
+                Color color = _full.At(0.5f * (from + to));
+                Arc(from, Mathf.Min(1.0f, to + 0.004f), 9.0f, new Color(color, _full.Lit));
+            }
         }
 
         private static Vector2 DirL(float t)

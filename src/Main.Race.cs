@@ -9,7 +9,7 @@ namespace HoverRacer
     /// </summary>
     public partial class Main
     {
-        private const double ResultsAfter = 2.5; // seconds from your finish to the results screen
+        private const double ResultsAfter = 1.5; // seconds from your finish to the results screen
 
         private Race _race;
         private double _sinceFinish;

@@ -1,0 +1,39 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Reflection;
+// The end of a race: godot --headless --path . res://FIN.tscn --fixed-fps 120 -- mode=1 cars=4 laps=1 after=20
+// A stand-in drives to the line. From there the throttle, the steering and the boost are held down as a person would:
+// the results must come up, the car must drive on by itself, and none of those keys may do anything to it.
+public partial class Fin : Node
+{
+    readonly Dictionary<string, float> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? v : d;
+    Main _m; MainMenu _menu; Race _r; Racer _me; double _t, _since = -1, _menuAt = -1, _best, _still; int _bad, _backs, _next, _from; float _far; bool _done; Vector3 _was;
+    void Say(bool ok, string s) { if (!ok) _bad++; GD.Print($"{(ok ? "ok  " : "FAIL")} {s}"); }
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = float.Parse(k[1], System.Globalization.CultureInfo.InvariantCulture); }
+        ProcessMode = ProcessModeEnum.Always; ProcessPhysicsPriority = 10; _m = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable }; AddChild(_m);
+        _menu = (MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+        _m.StartSoloRace((int)F("mode", 1), (int)F("laps", 1), (int)F("cars", 4), AiLevel.Medium, true); _menu.Show(MainMenu.Screen.Hidden); GetTree().Paused = false; _r = _m.CurrentRace; _me = _r.Player;
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_done) return; _t += d; HoverCraft c = _me.Craft;
+        if (_since < 0)
+        {
+            if (!_me.Finished) { if (_r.Started && c.Controls is PlayerControls) c.Controls = new ComputerDriver(_r, _me); if (_t > F("secs", 200)) { Say(false, "never finished"); End(); } return; }
+            _since = 0; _best = _me.BestLap; _from = _me.Laps.Index; _was = c.GlobalPosition; GD.Print($"over the line at {c.SpeedKmh:0} km/h, driven now by {c.Controls.GetType().Name}, race over {_r.Over}");
+            foreach (var a in new[] { InputSetup.Throttle, InputSetup.SteerLeft, InputSetup.Boost, InputSetup.Drift }) Input.ActionPress(a);
+        }
+        _since += d; Vector3 p = c.GlobalPosition; float step = p.DistanceTo(_was); _was = p; if (step > 8) { _backs++; GD.Print($"     put back {_since:0.0} s after the finish: {_me.Laps.LastEvent}"); } else _far += step;
+        _still = c.SpeedKmh < 15 ? _still + d : 0;
+        if (_menuAt < 0 && _menu.Current == MainMenu.Screen.Results) { _menuAt = _since; GD.Print($"     results {_menuAt:0.0} s after the line"); }
+        if (_since >= _next) { GD.Print($"     {_next,3} s: {_menu.Current}, {c.SpeedKmh:0} km/h, sample {_me.Laps.Index}, steer {c.Controls.Steer:0.00}, boosting {c.Energy.Boosting}, paused {GetTree().Paused}"); _next += 4; }
+        if (_since < F("after", 20)) return;
+        Say(_menuAt >= 0 && _menu.Current == MainMenu.Screen.Results, "the results are up and stay up");
+        Say(c.Controls is not PlayerControls && !c.Energy.Boosting, "the player's keys do nothing to the car");
+        Say(_far > 15 * _since && _still < 2, $"the car drove on by itself: {_far:0} m in {_since:0} s, put back {_backs} times");
+        Say(_me.BestLap == _best && _me.Finished, "the result didn't change afterwards");
+        foreach (var a in new[] { InputSetup.Throttle, InputSetup.SteerLeft, InputSetup.Boost, InputSetup.Drift }) Input.ActionRelease(a);
+        _m.Rematch(); Say(c.Controls is PlayerControls, "racing again: the player drives again"); End();
+    }
+    void End() { _done = true; GD.Print(_bad == 0 ? "FIN all good" : $"FIN {_bad} FAILED"); GameAudio.QuitGame(GetTree()); }
+}

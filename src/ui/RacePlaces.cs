@@ -10,7 +10,7 @@ namespace HoverRacer
     /// </summary>
     public partial class RacePlaces : Control
     {
-        private const double PopTime = 0.7, FinishTime = 2.6;
+        private const double PopTime = 0.7, FinishTime = 1.6;
         private static readonly Color Ink = new Color(0.95f, 0.97f, 1.0f);
         private static readonly Color Gold = new Color(1.0f, 0.85f, 0.2f);
         private static readonly Color Lost = new Color(1.0f, 0.45f, 0.35f);

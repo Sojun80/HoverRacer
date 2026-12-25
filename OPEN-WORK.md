@@ -9,6 +9,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | --- | --- | --- |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 | A car put back on the road in a race comes back as a ghost until it's up to speed | `cloud/ghost-put-back` | The release session to merge it |
+| The finish (results, the car drives itself on), no energy from slides, a full energy bar that shows | `cloud/finish-and-energy` | The next build |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.

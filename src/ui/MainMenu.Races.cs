@@ -571,6 +571,7 @@ namespace HoverRacer
             }
 
             _openedAt = Time.GetTicksMsec();
+            _picked = false;
             if (screen == Screen.Results)
             {
                 _tableShown = "";
@@ -585,8 +586,22 @@ namespace HoverRacer
         /// </summary>
         private bool TooSoon(InputEvent e)
         {
-            return (Current == Screen.Results || Current == Screen.Lobby) && Time.GetTicksMsec() - _openedAt < 1000 && e.IsActionPressed("ui_accept", true);
+            if (Current is not (Screen.Results or Screen.Lobby) || !e.IsActionPressed("ui_accept", true))
+            {
+                return false;
+            }
+
+            // Over the line many people are still tapping the boost button, and the first row here is RACE AGAIN:
+            // the taps don't count until there has been a short pause in them.
+            ulong now = Time.GetTicksMsec(), since = now - _lastAccept;
+            _lastAccept = now;
+            bool soon = now - _openedAt < 1000 || (Current == Screen.Results && since < 700 && !_picked);
+            _picked |= !soon;
+            return soon;
         }
+
+        private ulong _lastAccept;
+        private bool _picked; // a press has counted since this screen opened, so later ones may follow quickly
 
         /// <summary>Left and right on a choice row. True if it was one.</summary>
         private bool StepChoice(InputEvent e)
