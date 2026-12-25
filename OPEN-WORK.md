@@ -1,17 +1,13 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 12.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 13.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Laps that have to go by the alternate route (ALT LAPS) | `cloud/alternate-laps` | The next build |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
-| A car put back on the road in a race comes back as a ghost until it's up to speed | `cloud/ghost-put-back` | The release session to merge it |
-| The finish (results, the car drives itself on), no energy from slides, a full energy bar that shows | `cloud/finish-and-energy` | The next build |
-| Redbark Hollow out of bounds: getting lost cars back into play | `cloud/forest-bounds` | The merge for the next build |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.
@@ -21,7 +17,7 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 | What | Branch | Waits for |
 | --- | --- | --- |
 
-Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10. Solid redwoods, the loading screen and Exit Game (pull request 6), and the Icefall Pass ski resort (pull request 7) in build 11. Build 12 (cloud side): no trap beside the hollow log, solid-looking log ends, a put-back for a car that tries to drive but goes nowhere, and LICENSES.txt in the zip.
+Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10. Solid redwoods, the loading screen and Exit Game (pull request 6), and the Icefall Pass ski resort (pull request 7) in build 11. Build 12 (cloud side): no trap beside the hollow log, solid-looking log ends, a put-back for a car that tries to drive but goes nowhere, and LICENSES.txt in the zip. Build 13 (cloud side): the loading screen looks inside logs and tunnels, marks/hitches.log, put-backs in a race come back as a ghost, the finish (results, the car drives on), no slide energy and a full energy bar that glows, ways back into play on Redbark Hollow, and laps that have to go by the alternate route.
 
 ## Free, and a good fit for Claude Code on a Windows PC
 
