@@ -347,11 +347,12 @@ leaves you slow.
 - **Minimap (middle of the left edge):** the track with your car as an
   arrow and the start line in red. Not shown on the open floor.
   `[hud]` map_opacity.
-- **Energy bar:** under the minimap. Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills
-  by itself, faster at 90% of the car's full speed or more (the cyan mark inside the speed
-  gauge; arrows run along the bar meanwhile). Slides give none. A full bar runs with colour, beats and
-  says FULL, with the same colours either side of the car, because energy that comes in then is wasted; it stays lit until
-  you boost. The numbers are in `[energy]` in craft.cfg.
+- **Energy bar:** the curve under the car, between the bottoms of the two gauges. It fills from left to right,
+  with a notch at every quarter; the white line near the left end is the least that starts a boost.
+  Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills by itself, faster at 90% of the car's
+  full speed or more (the cyan mark inside the speed gauge; arrows run along the bar meanwhile). Slides give
+  none. A full bar runs with colour, beats and says FULL, and the colours carry on up both sides of the car,
+  because energy that comes in then is wasted; it stays lit until you boost. The numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
   graphics card took to draw the last frame) beside it. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).
