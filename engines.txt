@@ -1,0 +1,19 @@
+Engine sounds, all 11 cars, make by make from small to big.
+Each: standing still, pulling away, top speed, boost, off the throttle. Engine only, no wind or music.
+
+Varrow
+0:00.0  Magpie O (small)
+0:08.2  Kingfisher (medium)
+0:16.3  Magpie Offset (medium)
+0:24.5  Magpie X2 (big)
+
+Ilumeen
+0:33.2  Swift (small)
+0:41.4  Lyrebird (medium)
+0:49.5  Condor (big)
+
+Drumlok
+0:58.3  Kestrel (small)
+1:06.4  Magpie U (small)
+1:14.6  Magpie (medium)
+1:22.7  Osprey (big)
