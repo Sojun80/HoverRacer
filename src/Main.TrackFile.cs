@@ -22,15 +22,15 @@ namespace HoverRacer
 
         /// <summary>
         /// Lays the track again whenever its file is saved, and starts from the line. With a mistake in the
-        /// file the track stays as it was, and the screen says which line is wrong. Never during a race.
+        /// file the track stays as it was, and the screen says which line is wrong. Never during a race. Returns what happened, if anything did.
         /// </summary>
-        private void CheckTrackFile(double delta)
+        public string WatchTrackFile(double delta)
         {
             _trackCheckTimer -= delta;
-            if (_trackCheckTimer > 0.0 || _race != null || IsLoading || FileOf(_mode) is not string name) return;
+            if (_trackCheckTimer > 0.0 || _race != null || IsLoading || FileOf(_mode) is not string name) return "";
             _trackCheckTimer = TuningCheckInterval;
             ulong modified = FileAccess.GetModifiedTime(TrackFiles.PathOf(name));
-            if (modified == 0 || modified == _trackModifiedTime) return;
+            if (modified == 0 || modified == _trackModifiedTime) return "";
             _trackModifiedTime = modified;
             IReadOnlyList<string> errors = TrackFiles.Read(name).Errors;
             if (errors.Count == 0)
@@ -39,12 +39,13 @@ namespace HoverRacer
                 int mode = _mode;
                 _mode = -1;
                 SetMode(mode);
-                return;
+                return "The track was laid again from its file";
             }
 
             string message = $"tracks/{name}{TrackFile.Extension} {errors[0]}{(errors.Count > 1 ? $" (and {errors.Count - 1} more)" : "")}";
             _hud.ShowStatus(message, true);
             foreach (string error in errors) GD.Print($"tracks/{name}{TrackFile.Extension} {error}");
+            return message;
         }
     }
 }

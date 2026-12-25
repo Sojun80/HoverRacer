@@ -1,6 +1,8 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace HoverRacer
 {
@@ -828,12 +830,12 @@ void fragment() {
             };
         }
 
-        private static void AddBoxes(Node3D parent, string name, List<Transform3D> transforms, List<Color> colors, Material material)
+        private static void AddBoxes(Node3D parent, string name, List<Transform3D> transforms, List<Color> colors, Material material, [CallerMemberName] string by = "", [CallerFilePath] string file = "")
         {
-            AddMulti(parent, name, new BoxMesh { Size = Vector3.One }, transforms, colors, material);
+            AddMulti(parent, name, new BoxMesh { Size = Vector3.One }, transforms, colors, material, by, file);
         }
 
-        private static void AddMulti(Node3D parent, string name, Mesh mesh, List<Transform3D> transforms, List<Color> colors, Material material)
+        private static void AddMulti(Node3D parent, string name, Mesh mesh, List<Transform3D> transforms, List<Color> colors, Material material, [CallerMemberName] string by = "", [CallerFilePath] string file = "")
         {
             var multi = new MultiMesh
             {
@@ -848,7 +850,9 @@ void fragment() {
                 multi.SetInstanceColor(i, colors[i]);
             }
 
-            parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = multi, MaterialOverride = material, CastShadow = Off });
+            var node = new MultiMeshInstance3D { Name = name, Multimesh = multi, MaterialOverride = material, CastShadow = Off };
+            parent.AddChild(node);
+            SceneryNotes.Add(node, name, transforms.ToArray(), new[] { SceneryNotes.Number(file, by) });
         }
     }
 }

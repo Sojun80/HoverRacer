@@ -11,7 +11,7 @@ namespace HoverRacer
     /// </summary>
     public partial class MainMenu : CanvasLayer
     {
-        public enum Screen { Hidden, Title, Tracks, Pause, Race, Network, Find, Lobby, Loading, RacePause, Results }
+        public enum Screen { Hidden, Title, Tracks, Pause, Race, Network, Find, Lobby, Loading, RacePause, Results, Viewer }
 
         /// <summary>A track in the time trial list. Mode is Main's mode number, or -1 for a locked slot.</summary>
         public readonly struct TrackEntry
@@ -91,7 +91,10 @@ namespace HoverRacer
             AddButton(_title, "EXIT GAME", "", ExitGame);
             AddGap(_title, 10);
             AddHeading(_title, "DEVELOPER", 16, new Color(1, 1, 1, 0.55f));
-            AddButton(_title, "TEST SPACE   ·   pillars and turn poles", "", () => StartMode(0));
+            HBoxContainer tools = AddPair(_title);
+            AddButton(tools, "TEST SPACE", "", () => StartMode(0));
+            AddButton(tools, "MAP VIEWER", "", () => OpenViewer(Screen.Title));
+            JoinPair(tools);
             AddGap(_title, 10);
             if (GraphicsQuality.SliderEnabled) _detailButtons.Add(AddButton(_title, "", "", () => StepDetail(1, true)));
             AddVolumeRows(_title);
@@ -110,7 +113,10 @@ namespace HoverRacer
             AddGap(_pause, 10);
             AddButton(_pause, "RESUME", "", Resume);
             AddButton(_pause, "RESTART   ·   back to the start line", "", () => { Game.RestartRun(); Resume(); });
-            AddButton(_pause, "CHOOSE TRACK", "", () => ShowTracks(Screen.Pause));
+            HBoxContainer places = AddPair(_pause);
+            AddButton(places, "CHOOSE TRACK", "", () => ShowTracks(Screen.Pause));
+            AddButton(places, "MAP VIEWER", "", () => OpenViewer(Screen.Pause));
+            JoinPair(places);
             AddButton(_pause, "MAIN MENU", "", () => Show(Screen.Title));
             AddButton(_pause, "EXIT GAME", "", ExitGame);
             AddGap(_pause, 18);
@@ -148,7 +154,7 @@ namespace HoverRacer
             OpenRaceScreen(screen);
             Current = screen;
             GameAudio.MenuOpened();
-            _root.Visible = screen != Screen.Hidden;
+            _root.Visible = screen != Screen.Hidden && screen != Screen.Viewer;
             _loadingBack.Visible = screen == Screen.Loading;
             _title.Visible = screen == Screen.Title;
             _trackList.Visible = screen == Screen.Tracks;
@@ -309,6 +315,7 @@ namespace HoverRacer
 
         public override void _Input(InputEvent e)
         {
+            if (Current == Screen.Viewer) return; // it reads its own keys
             if (Current != Screen.Hidden && (TooSoon(e) || StepChoice(e)))
             {
                 GetViewport().SetInputAsHandled();

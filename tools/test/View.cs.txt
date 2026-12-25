@@ -1,0 +1,114 @@
+using Godot;
+using HoverRacer;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+
+/// <summary>
+/// Tries the map viewer through the real menus and mouse: map=4 spots=SAMPLE,SAMPLE (a for the alternate route)
+/// out=FOLDER/ pause (open it from the pause menu) clip (also try the clipboard, and put back the text that was there).
+/// Needs a window.
+/// </summary>
+public partial class View : Node
+{
+    private readonly Dictionary<string, string> _args = new();
+    private Main _main;
+    private MainMenu _menu;
+    private string S(string k, string d) => _args.GetValueOrDefault(k, d);
+
+    private async System.Threading.Tasks.Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+    private static IEnumerable<Button> Buttons(Node n)
+    {
+        foreach (Node c in n.GetChildren()) { if (c is Button b && b.IsVisibleInTree()) yield return b; foreach (Button d in Buttons(c)) yield return d; }
+    }
+
+    private void Mouse(Vector2 from, Vector2 to)
+    {
+        // Straight into the window, without moving the real pointer.
+        void Send(InputEvent e) => GetViewport().PushInput(e, true);
+        Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = from });
+        Send(new InputEventMouseMotion { Position = to });
+        Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = to });
+    }
+
+    private async System.Threading.Tasks.Task Open()
+    {
+        Button b = Buttons(_menu).First(x => x.Text.StartsWith("MAP VIEWER"));
+        b.EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(20);
+    }
+
+    private async System.Threading.Tasks.Task Snap(string name)
+    {
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng(S("out", "") + name + ".png");
+    }
+
+    public override async void _Ready()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+        foreach (string a in OS.GetCmdlineUserArgs()) { string[] k = a.Split('=', 2); _args[k[0]] = k.Length > 1 ? k[1] : ""; }
+        _main = new Main { Name = "Main", ProcessMode = ProcessModeEnum.Pausable };
+        AddChild(_main);
+        _menu = (MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_main);
+        int map = int.Parse(S("map", "3"));
+        await Frames(8);
+        if (S("menus", "x") != "x") await Snap("title");
+        if (map != 3) _main.SetMode(map);
+        if (_args.ContainsKey("pause")) { _menu.Show(MainMenu.Screen.Hidden); await Frames(10); _menu.Show(MainMenu.Screen.Pause); await Frames(3); await Snap("pause"); }
+        await Open();
+        MapViewer v = _menu.Viewer;
+        TrackPath t = _main.CurrentTrack;
+        string before = $"{_main.CurrentMode} {_main.World.GetChildCount()} {t.Points[5]}";
+        Vector2 view = GetViewport().GetVisibleRect().Size;
+        foreach (string spot in S("spots", "100").Split(','))
+        {
+            TrackPath road = spot[0] == 'a' ? t.Branch : t;
+            int i = int.Parse(spot.TrimStart('a'));
+            v.LookFrom(road.Point(i - 14) + Vector3.Up * 14.0f, road.Point(i + 6) + road.Rights[road.Wrap(i)] * 8.0f);
+            await Frames(6);
+            ulong start = Time.GetTicksMsec();
+            Mouse(view * new Vector2(0.30f, 0.35f), view * new Vector2(0.70f, 0.75f));
+            GD.Print($"\n--- box at {spot}, {Time.GetTicksMsec() - start} ms\n{v.Text()}");
+            await Frames(3);
+            await Snap($"box{map}_{spot}");
+            MapItem one = v.Area?.Items.FirstOrDefault(q => !q.Fine && !q.Merged);
+            if (one != null && !v.Eye.IsPositionBehind(one.Middle))
+            {
+                Vector2 p = v.Eye.UnprojectPosition(one.Middle);
+                Mouse(p, p);
+                GD.Print($"--- click on a {one.Kind}: got {(v.Area == null ? "nothing" : string.Join(", ", v.Area.Items.Select(q => q.Kind)))}\n{v.Text()}");
+            }
+        }
+
+        v.Above();
+        await Frames(6);
+        Mouse(view * new Vector2(0.35f, 0.3f), view * new Vector2(0.65f, 0.7f));
+        GD.Print($"\n--- from above\n{v.Text()}");
+        await Frames(3);
+        await Snap($"above{map}");
+        v.Shoot();
+        await Frames(8);
+        GD.Print("picture: " + (v.Area?.Picture ?? "none") + ", exists " + FileAccess.FileExists(SpotMarker.FolderPath + "/" + v.Area?.Picture));
+        if (_args.ContainsKey("clip") && DisplayServer.ClipboardHas() && !DisplayServer.ClipboardHasImage())
+        {
+            string old = DisplayServer.ClipboardGet();
+            v.Copy();
+            bool same = DisplayServer.ClipboardGet().Replace("\r", "") == v.Text();
+            DisplayServer.ClipboardSet(old);
+            GD.Print("clipboard holds the text: " + same);
+        }
+
+        GD.Print("changed nothing: " + (before == $"{_main.CurrentMode} {_main.World.GetChildCount()} {t.Points[5]}"));
+        foreach (Key k in new[] { Key.Pagedown }) GetViewport().PushInput(new InputEventKey { PhysicalKeycode = k, Keycode = k, Pressed = true }, true);
+        for (int n = 0; n < 900 && _menu.Viewer == null; n++) await Frames(1);
+        await Frames(60);
+        GD.Print($"page down: now map {_main.CurrentMode} {_main.CurrentTrack?.Name}, viewer {_menu.Viewer != null}, paused {GetTree().Paused}");
+        GetViewport().PushInput(new InputEventKey { PhysicalKeycode = Key.Escape, Keycode = Key.Escape, Pressed = true }, true);
+        await Frames(5);
+        GD.Print($"escape: screen {_menu.Current}, viewer {_menu.Viewer != null}, camera {GetViewport().GetCamera3D()?.Name}");
+        GetTree().Quit();
+    }
+}

@@ -1,6 +1,8 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace HoverRacer
 {
@@ -135,7 +137,7 @@ namespace HoverRacer
             public Material Material;
             public float From, Range, Square, Grow, ShadowFrom;
             public bool Shadow, Thin;
-            public readonly Dictionary<(int, int), List<(Transform3D at, Color custom)>> Squares = new Dictionary<(int, int), List<(Transform3D, Color)>>();
+            public readonly Dictionary<(int, int), List<(Transform3D at, Color custom, int by)>> Squares = new Dictionary<(int, int), List<(Transform3D, Color, int)>>();
         }
 
         /// <summary>The render layer small pieces are on. The rear-view mirror leaves it out, which halves their cost.</summary>
@@ -158,16 +160,16 @@ namespace HoverRacer
             _groups[name] = new Group { Name = name, Mesh = mesh, Material = material ?? _material, From = from, Range = range, Shadow = shadow, Thin = thin, Square = square, Grow = grow, ShadowFrom = shadowFrom };
         }
 
-        public void Add(string name, Transform3D at, Color tint, float number = 0.0f)
+        public void Add(string name, Transform3D at, Color tint, float number = 0.0f, [CallerMemberName] string by = "", [CallerFilePath] string file = "")
         {
             Group g = _groups[name];
             var key = (Mathf.FloorToInt(at.Origin.X / g.Square), Mathf.FloorToInt(at.Origin.Z / g.Square));
             if (!g.Squares.TryGetValue(key, out var list))
             {
-                g.Squares[key] = list = new List<(Transform3D, Color)>();
+                g.Squares[key] = list = new List<(Transform3D, Color, int)>();
             }
 
-            list.Add((at, new Color(tint, number)));
+            list.Add((at, new Color(tint, number), SceneryNotes.Number(file, by)));
         }
 
         public int Count(string name)
@@ -184,7 +186,7 @@ namespace HoverRacer
             {
                 foreach (var square in g.Squares)
                 {
-                    List<(Transform3D at, Color custom)> list = square.Value;
+                    List<(Transform3D at, Color custom, int by)> list = square.Value;
                     for (int i = list.Count - 1; g.Thin && i > 0; i--)
                     {
                         int k = random.Next(i + 1); // so that a part of them is spread evenly
@@ -201,6 +203,7 @@ namespace HoverRacer
                     var node = new MultiMeshInstance3D { Name = $"{g.Name}_{square.Key.Item1}_{square.Key.Item2}", Multimesh = multi, MaterialOverride = g.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = g.Grow };
                     if (g.Range > 0.0f && g.Range <= 300.0f) node.Layers = SmallLayer; // left out of the mirror
                     set.AddChild(node);
+                    SceneryNotes.Add(node, g.Name, list.Select(p => p.at).ToArray(), list.Select(p => p.by).ToArray(), true);
                     set.Crowd(node, list.Count, g.From, g.Range, g.Thin, g.Shadow, g.ShadowFrom);
                 }
             }

@@ -20,6 +20,7 @@ namespace HoverRacer
 
         public static Node3D Build(TrackPath path)
         {
+            SceneryNotes.Clear();
             var root = new Node3D { Name = "Track_" + path.Name.Replace(" ", "") };
             var surfaces = new DetailSet { Name = "Surfaces" }; // swaps the road's plain looks for the fine ones above PLAIN
             if (path.Coast)

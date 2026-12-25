@@ -38,6 +38,10 @@ namespace HoverRacer
         private Node3D _world;
         private int _mode = -1;
         private TrackPath _track;
+        /// <summary>The map being driven or looked at: its number, its track (null in the test space) and all that stands on it.</summary>
+        public int CurrentMode => _mode;
+        public TrackPath CurrentTrack => _track;
+        public Node3D World => _world;
         private LapTimer _lapTimer;
         private string _tuningPath;
         private Hud _hud;
@@ -431,7 +435,7 @@ namespace HoverRacer
             }
 
             CheckTuningFile(delta);
-            CheckTrackFile(delta);
+            WatchTrackFile(delta);
         }
 
         /// <summary>Hot reload: reload the tuning file whenever it changes on disk.</summary>

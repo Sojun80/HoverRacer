@@ -153,7 +153,10 @@ namespace HoverRacer
                     foreach (Vector3 v in faces) solid.Add(t * v);
                 }
 
-                root.AddChild(new MultiMeshInstance3D { Name = "Scenery_" + name, Multimesh = many, MaterialOverride = Plain(color) });
+                var node = new MultiMeshInstance3D { Name = "Scenery_" + name, Multimesh = many, MaterialOverride = Plain(color) };
+                root.AddChild(node);
+                bool first = mesh == parts[0].Item1; // the other parts are the same things again
+                SceneryNotes.Add(node, first ? name : null, first ? places.Select(p => p.TranslatedLocal(at)).ToArray() : null, first ? new[] { SceneryNotes.Number("src/track/TrackProps.cs", nameof(Plant)) } : null);
             }
         }
     }

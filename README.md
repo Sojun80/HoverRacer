@@ -396,6 +396,26 @@ hover can't hold its height in the oval's banked turns or on the figure
   boosted jump lands on road. You need about 150 km/h to clear the jump;
   come up short and you're put back at the last checkpoint.
 
+### Map viewer
+
+MAP VIEWER, in the main menu and in the pause menu, looks round a map with a free camera. It is for pointing at things: it changes
+nothing, and it isn't there during a race. Drag a box over road, ground or scenery, or click one thing, and it lights up.
+COPY puts about 15 lines on the clipboard for an AI: the map, where along which road, the size, what the road does there, the scenery by
+name, and the file and line or method it all comes from. Paste them into the chat and write what you'd like after "Suggestion:".
+SAVE PICTURE saves the view with the area lit up in the marks folder, beside the F9 marks.
+
+| In the viewer | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| Look round | Hold the right mouse button | Right stick |
+| Move, down and up, faster | W A S D, Q and E, Shift | Left stick, triggers, LB and RB |
+| Nearer, further | Wheel | |
+| Pick one thing | Click it | A, with it in the middle |
+| Pick an area | Drag a box | Hold A and pull the box with the right stick |
+| Copy, picture | C, F9 | X, Y |
+| From straight above and back | T | Back / View |
+| Another map | Page up, page down | D-pad left, right |
+| Leave | Esc | B |
+
 The top right shows the lap, current lap time, last lap and best lap.
 Checkpoints aren't marked on the track, but each one still has to be driven
 through. Leave the road for a second and you're put back at the last

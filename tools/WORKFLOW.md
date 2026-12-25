@@ -147,5 +147,5 @@ player skip it once when it's needed.
   two different builds tell each other so.
 - A new track works by itself once it is in `Main.RaceTracks`. A new car works once it is in `CarProfile.All`.
 - Tests: `NR.tscn` races copies of the game in real time (role=host / role=find / role=join at=IP:PORT),
-  `badline.py` adds delay and lost packets between them, `MT.tscn` presses the real menu buttons
+  `badline.py` adds delay and lost packets between them, `MT.tscn` presses the real menu buttons (`VIEW.tscn` tries the map viewer)
   from a script, `RP.tscn` takes pictures of the race screens.

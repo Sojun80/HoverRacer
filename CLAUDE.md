@@ -43,6 +43,9 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
   `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow).
 - `src/race/`: laps, grid, places, countdown. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).
 - `src/ui/`: menus and HUD. `src/ghost/`: best laps and ghosts. `src/audio/`: sound. `src/detail/`: the DETAIL steps.
+- `src/viewer/`: the map viewer. Sojun picks an area there and pastes its text into the chat, ending in "Suggestion:". The text names
+  the track file line or C# method to change. `m` are metres along the named route; a sample is 2 m. New scenery added through
+  `CoastKit`, `ForestCrowd`, `DetailKit` or `CityScenery.AddMulti` gets its name and method noted by itself (`SceneryNotes`).
 - `src/Main.cs`, `Main.Race.cs`: put it all together.
 - `tools/test/`: test scenes as `.cs.txt`, so they never ship. `tools/marks/show_mark.py` reads a mark, the zip the
   game saves when Sojun presses F9 at a spot where something was wrong.
