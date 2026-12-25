@@ -304,7 +304,7 @@ namespace HoverRacer
 
         private static TrackPath MakeTrack(int mode)
         {
-            TrackPath track = FileOf(mode) != null ? TrackFiles.Make(FileOf(mode), mode == 1 ? TrackDefinitions.Oval : TrackDefinitions.MissingTrack, out _) : (mode == 2 ? TrackDefinitions.Figure8() : (mode == 4 ? TrackDefinitions.RivieraKeys() : (mode == 5 ? TrackDefinitions.IcefallPass() : (mode == 6 ? TrackDefinitions.RedbarkHollow() : TrackDefinitions.MidnightSkyway()))));
+            TrackPath track = FileOf(mode) != null ? TrackFiles.Make(FileOf(mode), mode == 1 ? TrackDefinitions.Oval : (mode == 6 ? TrackDefinitions.RedbarkHollow : TrackDefinitions.MissingTrack), out _) : (mode == 2 ? TrackDefinitions.Figure8() : (mode == 4 ? TrackDefinitions.RivieraKeys() : (mode == 5 ? TrackDefinitions.IcefallPass() : (mode == 6 ? TrackDefinitions.RedbarkHollow() : TrackDefinitions.MidnightSkyway()))));
             track.Lift(TrackLift);
             return track;
         }

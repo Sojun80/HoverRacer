@@ -1,0 +1,163 @@
+# Redbark Hollow (map 6): a clockwise lap through a forest of giant redwoods.
+# The woods, ferns, light, fences, signs and lamps place themselves along this road, in C# (src/track/forest/).
+track Redbark Hollow
+look forest
+walls 1.6
+width 26
+height 40 curve 60
+
+section Mill                        # the sawmill straight
+straight 150
+  mark mill from Home+60 to end-30  # the yard: ForestProps.Sawmill
+  width 24 from start to end
+section Sweep                       # into the trees
+right 60 r150 bank 6 ease 35
+  height 41 at start curve 80
+  width 20 from start to end
+  giant right at 50%-24 out 13 radius 3.4
+  giant right at 50%+30 out 16 radius 3.0
+  checkpoint at end
+straight 120
+  width 18 from start to end
+section Weave1                      # four linked slides, all uphill
+left 75 r70 bank 8 ease 17
+  height 52 at start curve 80
+  giant left at 50% out 14 radius 3.4
+  checkpoint at end
+straight 34
+section Weave2
+right 100 r62 bank 8 ease 17
+  giant right at 50%-12 out 13 radius 3.0
+  giant right at 50%+26 out 15 radius 3.5
+  checkpoint at end
+straight 34
+section Weave3
+left 100 r62 bank 8 ease 17
+  giant left at 50% out 14 radius 3.6
+  checkpoint at end
+straight 34
+section Weave4
+right 85 r70 bank 8 ease 17
+  height 70 at end curve 100
+  giant right at 50%+8 out 13 radius 3.2
+  checkpoint at end
+section Log                         # through a hollow log
+straight 140
+  mark log from 40 to 94            # the tree the road runs through: ForestScenery
+  width 16 from start to 40
+section LongRight
+right 95 r120 bank 6 ease 30
+  width 22 from Log+100 to end
+  height 73 at end-40 curve 90
+  giant right at 50% out 15 radius 3.6
+  checkpoint at end
+section View
+straight 120
+  width 30 from start to end
+  checkpoint at end-20
+section Fork                        # the High Walk leaves here
+straight 70
+section Creek1                      # down to the creek, four bends with water on the road
+left 55 r80 bank 6 ease 22
+  height 72 at Fork+74 curve 80
+  mark creek from end to Creek4.end+20
+  width 20 from Fork+20 to Creek2
+straight 45
+section Creek2
+right 135 r58 bank 8 ease 22
+  height 37 at end-6 curve 110
+  giant right at 50% out 15 radius 3.6
+  checkpoint at end
+straight 75
+  mark ford1 at end-36            # stones and spray where the creek crosses
+section Creek3
+left 115 r55 bank 7 ease 22
+  height 34 at 40 curve 80
+  giant left at 50% out 14 radius 3.2
+  checkpoint at end
+straight 90
+  mark ford2 at end-46
+section Creek4
+right 120 r60 bank 8 ease 22
+  # All the water on the road. Keep this order, or saved best times start over.
+  water from Creek3-44 to Creek3-28              # a ford under the High Walk
+  water from Creek4-54 to Creek4-38              # and another
+  water from Creek2+46 to Creek3-99 left 5 wide 8
+  water from 40 to end-20 right 5.5 wide 7
+  height 35 at start curve 70
+  giant right at 50% out 16 radius 3.4
+section Rise
+straight ?
+  width 29 from start to end-35
+  height 49 at end-84 curve 80
+section Join                        # the High Walk comes back
+straight 70
+  checkpoint at 10
+  width 24 from start to end
+section Hairpin1
+left 140 r36 bank 9 ease 26 brake
+  height 52 at start curve 60
+  height 60 at end curve 60
+  giant left at 50% out 13 radius 3.0
+  checkpoint at end
+straight 120
+  width 17 from start to 50
+  width 24 from end-40 to end
+section Hairpin2
+right 165 r38 bank 9 ease 26 brake
+  height 76 at start curve 60
+  height 82 at end+15 curve 60
+  giant right at 50% out 14 radius 3.2
+  checkpoint at end
+section RunUp
+straight 170
+  width 18 from start to 60
+section Gully                       # the jump: the forest cuts a gully under it
+jump 36 bare flight 170 speed 130 runup Hairpin2.end+6
+  width 21 from RunUp+60 to start
+  height 90 at start-60 curve 60
+  height 99 at start curve 0
+  width 30 from start to end-2
+  height 94 at end curve 0
+section Down                        # the long drop back to the mill
+straight 194
+  width 28 from Gully.end-2 to Gully.end+60
+  width 21 from Gully.end+60 to end
+  checkpoint at Gully.end+60
+  height 68 at Gully.end+190 curve 100
+left 40 r110 bank 6 ease 26
+  checkpoint at end
+straight ?
+  height 46 at 30 curve 110
+  width 27 from end-50 to end
+section Pond                        # one long slide round the mill pond
+right 125 r48 bank 10 ease 32
+  mark pond here                    # the water, jetty and reeds: ForestScenery
+  height 40 at start curve 60
+  checkpoint at end
+section Home
+straight 236
+  width 26 from start to end+10
+  height 40 at end-40 curve 60
+
+# A narrow wooden road that stays up in the treetops and crosses over the creek road twice.
+alternate The_High_Walk from Fork to Join-20 width 13 raised
+height 72
+right 22 r130
+straight 30
+left 45 r48 bank 6 ease 18
+straight ?
+  height 66 at end curve 60
+section Bend1
+right 120 r48 bank 7 ease 20
+straight 36
+left 90 r48 bank 6 ease 16
+  height 63 at end curve 60
+straight ?
+section Bend2
+right ? r48 bank 7 ease 20
+straight 50
+  height 50 at end-20 curve 80
+right 18 r130
+straight 6
+  height 50

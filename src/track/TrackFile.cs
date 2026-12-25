@@ -33,6 +33,8 @@ namespace HoverRacer
         /// <summary>The track file this road came from ("tracks/oval.track"), or null for one laid out in C#.</summary>
         public string File;
         public readonly List<TrackSource> Source = new List<TrackSource>();
+        /// <summary>The lines under the steps (width, height, giant...) and the stretch each is about, for the map viewer.</summary>
+        public readonly List<(int From, int To, int Line, string Word, string Text)> Details = new List<(int, int, int, string, string)>();
         public readonly List<TrackRoof> Roofs = new List<TrackRoof>();
         public readonly List<TrackProp> Props = new List<TrackProp>();
 
@@ -96,18 +98,19 @@ namespace HoverRacer
         private float _walls = 4.0f, _start = float.NaN; // the height of the start line
         private int _checkpoints;
         private bool _raised;
+        private bool _forest;    // look forest: the redwoods of Redbark Hollow instead of a plain floor
 
         // The options each kind of line takes. * after one means it stands alone, with no value.
         private const string StepOptions = "up down curve bank ease width tunnel* brake* quiet*";
         private static readonly Dictionary<string, string> Words = new Dictionary<string, string>
         {
-            ["track"] = "", ["walls"] = "", ["checkpoints"] = "", ["banking"] = "", ["section"] = "",
-            ["alternate"] = "from to width out",
+            ["track"] = "", ["walls"] = "", ["checkpoints"] = "", ["banking"] = "", ["look"] = "", ["section"] = "",
+            ["alternate"] = "from to width out raised*",
             ["straight"] = StepOptions, ["left"] = StepOptions, ["right"] = StepOptions,
             ["jump"] = "drop kick ramp landing up down runup flight speed bare* width",
             ["tunnel"] = StepOptions + " from to here* high",
-            ["width"] = "at over", ["height"] = "at curve", ["checkpoint"] = "at",
-            ["wall"] = "from to here*", ["pad"] = "at long wide left right",
+            ["width"] = "at over from to", ["height"] = "at curve", ["checkpoint"] = "at",
+            ["wall"] = "from to here*", ["mark"] = "at from to here*", ["giant"] = "at left* right* out radius", ["pad"] = "at long wide left right",
             ["water"] = "from to wide left right here*", ["sand"] = "from to wide left right here*", ["ice"] = "from to wide left right here*",
             ["scenery"] = "from to left* right* out every here*",
         };
@@ -165,7 +168,7 @@ namespace HoverRacer
                 else e.Rest.Add(words[k]);
             }
 
-            int most = e.Word is "track" ? 99 : (e.Word is "wall" ? 2 : (e.Word is "pad" or "checkpoint" or "water" or "sand" or "ice" ? 0 : 1));
+            int most = e.Word is "track" ? 99 : (e.Word is "wall" ? 2 : (e.Word is "giant" or "pad" or "checkpoint" or "water" or "sand" or "ice" ? 0 : 1));
             if (e.Rest.Count > most)
             {
                 Error(number, $"\"{e.Rest[most]}\" doesn't belong here. After \"{e.Word}\" you can use: {(takes == "" ? "one value" : takes.Replace("*", "").Replace(" ", ", "))}.");
@@ -186,6 +189,10 @@ namespace HoverRacer
                 case "banking":
                     if (e.Rest.Count == 1 && e.Rest[0] == "raised") _raised = true;
                     else Error(e.Line, "the only other kind of banking is: banking raised");
+                    break;
+                case "look":
+                    if (e.Rest.Count == 1 && e.Rest[0] == "forest") _forest = true;
+                    else Error(e.Line, "the only other look so far is: look forest. Leave the line out for a plain one.");
                     break;
                 case "section":
                     if (e.Rest.Count != 1 || !e.Rest[0].All(c => char.IsLetterOrDigit(c) || c == '_') || char.IsDigit(e.Rest[0][0]) || e.Rest[0].ToLowerInvariant() is "start" or "end")
@@ -275,8 +282,9 @@ namespace HoverRacer
         /// </summary>
         private float Place(Entry e, string text, Road road, int step)
         {
-            float from = step >= 0 ? road.Steps[step].From : 0.0f, to = step >= 0 ? road.Steps[step].To : 0.0f;
-            if (text.EndsWith('%')) return Mathf.Lerp(from, to, Number(e, text[..^1], "%", -100.0f, 200.0f) / 100.0f);
+            float from = step >= 0 ? Start(road.Steps[step]) : 0.0f, to = step >= 0 ? End(road.Steps[step]) : 0.0f;
+            int percent = text.IndexOf('%');
+            if (percent > 0) return Mathf.Lerp(from, to, Number(e, text[..percent], "%", -100.0f, 200.0f) / 100.0f) + (percent + 1 < text.Length ? Number(e, text[(percent + 1)..], text, -5000.0f, 5000.0f) : 0.0f);
             if (char.IsDigit(text[0]) || text[0] is '-' or '+' or '.') return from + Number(e, text, "a place", -5000.0f, 5000.0f);
             int sign = text.IndexOfAny(new[] { '+', '-' });
             string name = (sign < 0 ? text : text[..sign]).ToLowerInvariant();
@@ -291,7 +299,11 @@ namespace HoverRacer
                 return 0.0f;
             }
 
-            return (end ? road.Steps[s.last].To : road.Steps[s.first].From) + extra;
+            return (end ? End(road.Steps[s.last]) : Start(road.Steps[s.first])) + extra;
         }
+
+        // A jump starts and ends at a whole sample, where the road really stops and goes on.
+        private static float Start(Step s) => s.Jump ? Sample(s.From) * TrackPath.Step : s.From;
+        private static float End(Step s) => s.Jump ? Start(s) + s.Length : s.To;
     }
 }

@@ -24,7 +24,7 @@ public partial class Check : Node3D
     {
         foreach (string a in OS.GetCmdlineUserArgs()) { string[] k = a.Split('=', 2); _args[k[0]] = k.Length > 1 ? k[1] : ""; }
         int mode = int.Parse(_args.GetValueOrDefault("mode", "7"));
-        string name = mode == 1 ? "oval" : (mode == 7 ? TrackFiles.Asked : "");
+        string name = mode == 1 ? "oval" : mode == 6 && !TrackFiles.FromCode ? "redbark" : (mode == 7 ? TrackFiles.Asked : "");
         if (name != "")
         {
             string at = TrackFiles.PathOf(name);
@@ -86,18 +86,64 @@ public partial class Check : Node3D
             GD.Print($"JUMP {l.Lip} {l.Land} {l.RunUp} {Math.Min(l.FlightEnd + 10, _path.Count - 1)}");
         }
 
-        // The oval is laid out in C# too, so the two can be compared: under 0.05 m its saved times still count.
-        if (_path.File == "tracks/oval.track")
-        {
-            float[] one = GhostStore.LayoutOf(TrackFiles.Read("oval").Track), two = GhostStore.LayoutOf(TrackDefinitions.Oval());
-            GD.Print(one.Length == two.Length ? F($"CHECK same road as in C#, to {one.Zip(two, (a, b) => Mathf.Abs(a - b)).Max():0.0000} m") : "CHECK a different length from the one in C#");
-        }
+        // The oval and Redbark Hollow are laid out in C# too, so the two can be compared: under 0.05 m the saved times still count.
+        Func<TrackPath> code = _path.File == "tracks/oval.track" ? TrackDefinitions.Oval : (_path.File == "tracks/redbark.track" ? TrackDefinitions.RedbarkHollow : null);
+        if (code != null) Same(TrackFiles.Read(_path.File[7..^6]).Track, code());
 
         if (_path.Branch != null) GD.Print("BRANCH");
         foreach (string p in _problems) GD.Print("CHECK problem, " + p);
         if (_problems.Count == 0) GD.Print("CHECK no problems in its shape, walls or roofs");
         if (_args.TryGetValue("picture", out string file)) await Picture(file);
         GetTree().Quit();
+    }
+
+    /// <summary>Compares a road from a file with the one its C# lays: by layout, as the saved times do, then number by number.</summary>
+    private static void Same(TrackPath file, TrackPath code)
+    {
+        float[] one = GhostStore.LayoutOf(file), two = GhostStore.LayoutOf(code);
+        bool times = one.Length == two.Length && one.Zip(two, (a, b) => Mathf.Abs(a - b)).Max() < 0.05f;
+        GD.Print(one.Length == two.Length ? F($"CHECK same road as in C#, to {one.Zip(two, (a, b) => Mathf.Abs(a - b)).Max():0.0000} m{(times ? ": saved times still count" : ": saved times start over")}") : "CHECK a different length from the one in C#");
+        foreach ((string route, TrackPath a, TrackPath b) in new[] { ("main", file, code), ("alternate", file.Branch, code.Branch) })
+        {
+            if (a == null || b == null) { if (a != b) GD.Print($"CHECK only one of the two has the {route} route"); continue; }
+            void Numbers(string what, IEnumerable<float> x, IEnumerable<float> y, float slack)
+            {
+                float[] p = x.ToArray(), q = y.ToArray();
+                if (p.Length != q.Length) { GD.Print($"CHECK differs from C#, {route} {what}: {p.Length} and {q.Length} of them"); return; }
+                int worst = Enumerable.Range(0, p.Length).MaxBy(i => Mathf.Abs(p[i] - q[i])), many = Enumerable.Range(0, p.Length).Count(i => Mathf.Abs(p[i] - q[i]) > slack);
+                if (many > 0) GD.Print(F($"CHECK differs from C#, {route} {what}: at {many} places, most at {worst * 2} m, {p[worst]:0.0000} and {q[worst]:0.0000}"));
+            }
+
+            void Lists<T>(string what, IEnumerable<T> x, IEnumerable<T> y)
+            {
+                string Say(T t) => typeof(T).IsPrimitive ? $"{t}" : string.Join(" ", typeof(T).GetFields().Select(f => $"{f.Name}={f.GetValue(t)}"));
+                string[] p = x.Select(Say).ToArray(), q = y.Select(Say).ToArray();
+                foreach (string s in p.Except(q)) GD.Print($"CHECK differs from C#, {route} {what}, only in the file: {s}");
+                foreach (string s in q.Except(p)) GD.Print($"CHECK differs from C#, {route} {what}, only in C#: {s}");
+                if (!p.SequenceEqual(q) && !p.Except(q).Any() && !q.Except(p).Any()) GD.Print($"CHECK differs from C#, {route} {what}: the order");
+            }
+
+            Numbers("points (x)", a.Points.Select(p => p.X), b.Points.Select(p => p.X), 0.0005f);
+            Numbers("points (height)", a.Points.Select(p => p.Y), b.Points.Select(p => p.Y), 0.0005f);
+            Numbers("points (z)", a.Points.Select(p => p.Z), b.Points.Select(p => p.Z), 0.0005f);
+            Numbers("widths", a.Widths, b.Widths, 0.0005f);
+            Numbers("left edges", a.LeftEdge, b.LeftEdge, 0.0005f);
+            Numbers("banks", a.Banks, b.Banks, 0.00005f);
+            Numbers("left walls", a.LeftWalls, b.LeftWalls, 0.0005f);
+            Numbers("right walls", a.RightWalls, b.RightWalls, 0.0005f);
+            Numbers("gaps", a.Gap.Select(g => g ? 1.0f : 0.0f), b.Gap.Select(g => g ? 1.0f : 0.0f), 0.5f);
+            Numbers("places", new float[] { a.BranchFrom, a.BranchTo, a.SplitMain, a.MeetMain }, new float[] { b.BranchFrom, b.BranchTo, b.SplitMain, b.MeetMain }, 0.0f);
+            Lists("checkpoints", a.Checkpoints, b.Checkpoints);
+            Lists("pads", a.Pads, b.Pads);
+            Lists("patches", a.Patches, b.Patches);
+            Lists("corners", a.Corners, b.Corners);
+            Lists("brake boards", a.BrakeBoards, b.BrakeBoards);
+            Lists("jumps", a.Ledges, b.Ledges);
+            Lists("giants", a.Woods.Giants, b.Woods.Giants);
+            Lists("marks", new[] { a.Woods }, new[] { b.Woods });
+            string Kind(TrackPath t) => $"forest {t.Forest}, off road {t.OffRoad}, falls back {t.FallPutsBack}, open {t.Open}, coast {t.Coast}, snow {t.Snow}, walls at sharp turns {t.WallSharpTurns}, name {t.Name}";
+            if (Kind(a) != Kind(b)) GD.Print($"CHECK differs from C#, {route} kind: {Kind(a)} / {Kind(b)}");
+        }
     }
 
     private static bool Missing(TrackPath road, int i) => road.Gap[road.Wrap(i)] || road.Gap[road.Wrap(i + 1)];

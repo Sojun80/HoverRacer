@@ -225,6 +225,27 @@ namespace HoverRacer
             return all + (kinds.Count > most ? $", and {kinds.Count - most} more kinds" : "");
         }
 
+        /// <summary>The width, height, giant and other lines that act on a stretch. A width or height is also set by the lines before and after it.</summary>
+        private static string Shaped(Stretch a)
+        {
+            int n = a.Road.Count;
+            var lines = new SortedDictionary<int, string>();
+            foreach (var d in a.Road.Details)
+            {
+                int slack = d.Word == "giant" ? 6 : 1; // beside a bend the nearest sample is a little off
+                if (new[] { -n, 0, n }.Any(by => d.From + by - slack <= a.To && d.To + by + slack >= a.From)) lines[d.Line] = d.Text;
+            }
+
+            foreach (string word in new[] { "width", "height" })
+            {
+                var all = a.Road.Details.Where(d => d.Word == word).ToList();
+                if (all.Any(d => d.To <= a.From)) { var d = all.Where(q => q.To <= a.From).MaxBy(q => q.To); lines[d.Line] = d.Text; }
+                if (word == "height" && all.Any(d => d.From >= a.To)) { var d = all.Where(q => q.From >= a.To).MinBy(q => q.From); lines[d.Line] = d.Text; }
+            }
+
+            return string.Join("; ", lines.Take(10).Select(l => $"line {l.Key}: {l.Value}")) + (lines.Count > 10 ? $"; and {lines.Count - 10} more" : "");
+        }
+
         /// <summary>Where to change it: the lines of the track file or the C# method, for the road and for the scenery.</summary>
         private static IEnumerable<string> Sources(List<Stretch> along, TrackPath track, List<MapItem> items)
         {
@@ -238,8 +259,17 @@ namespace HoverRacer
                     if (lines.Count == 0 || lines[^1].Line != s.Line) lines.Add(s);
                 }
 
-                string Say(TrackSource s) => $"line {s.Line}{(s.Section != "" ? $" (section {s.Section})" : "")}: {s.Text}";
+                string Say(TrackSource s)
+                {
+                    // Places in the file count from the start of a step, so say how far into it the area lies.
+                    int k = a.Road.Source.FindIndex(q => q.Line == s.Line), end = k + 1 < a.Road.Source.Count ? a.Road.Source[k + 1].From : a.Road.Count, from = Mathf.PosMod(a.From, a.Road.Count), to = Mathf.PosMod(a.To, a.Road.Count);
+                    int first = from >= s.From && from < end ? from - s.From : 0, last = to >= s.From && to < end ? to - s.From : end - s.From;
+                    return $"line {s.Line} ({(s.Section != "" ? $"section {s.Section}, " : "")}{(first == last ? $"at {first * 2}" : $"{first * 2} to {last * 2}")} of its {(end - s.From) * 2} m): {s.Text}";
+                }
+
                 yield return $"Road laid by: {track.File}, {string.Join("; ", lines.Take(4).Select(Say))}{(lines.Count > 4 ? $"; and on to line {lines[^1].Line}" : "")}";
+                string shaped = Shaped(a);
+                if (shaped != "") yield return "Also there, in the same file: " + shaped;
             }
 
             string folder = track == null ? "src/Main.cs" : (track.Coast ? "src/track/coast/" : (track.Snow ? "src/track/snow/" : (track.Forest ? "src/track/forest/" : (track.NightCity ? "src/track/City*.cs" : "src/track/"))));

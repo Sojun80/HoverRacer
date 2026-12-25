@@ -5,6 +5,7 @@ namespace HoverRacer
     public static partial class TrackDefinitions
     {
         /// <summary>
+        /// Not driven any more: the game uses tracks/redbark.track, and this stays only to compare with (-- laid=code) until Sojun has driven that.
         /// Redbark Hollow: a clockwise lap through a forest of giant redwoods. In order: the
         /// sawmill straight, a sweep into the trees, the Weave (four linked slides, left, right,
         /// left, right, all uphill), a drive through a hollow log and a long right to the fork.

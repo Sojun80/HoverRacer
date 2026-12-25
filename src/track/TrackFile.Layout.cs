@@ -13,6 +13,7 @@ namespace HoverRacer
         private const float TopSpeed = 83.0f;    // m/s, for how far a fast car flies
         private const float Closed = 1.0f;       // metres: a gap in the loop smaller than this is no gap
         private const float RoofHeight = 9.0f;
+        private float _startCurve = -1.0f;       // metres the road is rounded over at the start line, or -1 to suit
 
         private void Lay(string name)
         {
@@ -23,6 +24,7 @@ namespace HoverRacer
             if (Errors.Count > 0) return;
             path.File = name;
             if (_alternate != null) LayAlternate(path, b);
+            if (_forest && Errors.Count == 0) CheckForest(path);
             Track = path;
         }
 
@@ -106,9 +108,10 @@ namespace HoverRacer
 
             if (open.Count == 2)
             {
-                if (!Solve(open[0], open[1], out float a, out float b)) { Error(open[1].At.Line, $"this straight points the same way as the ? on line {open[0].At.Line}, so together they can't lead back to {goal}. Give one a length and put the ? on a straight that points another way."); return null; }
-                open[0].Length = guess + a;
-                open[1].Length = guess + b;
+                if (!Solve(open[0], open[1], out _, out _)) { Error(open[1].At.Line, $"this straight points the same way as the ? on line {open[0].At.Line}, so together they can't lead back to {goal}. Give one a length and put the ? on a straight that points another way."); return null; }
+                // The same way the tracks in C# do it, so that a track moved from there comes out the same to the millimetre.
+                Vector2 lengths = TrackPathBuilder.SolveLengths((x, y) => Build(s => s == open[0] ? x : (s == open[1] ? y : s.Length)).Position, target);
+                (open[0].Length, open[1].Length) = (lengths.X, lengths.Y);
                 foreach (Step s in open)
                 {
                     if (s.Length < 1.0f) Error(s.At.Line, FormattableString.Invariant($"this ? would have to be {s.Length:0} m long to lead back to {goal}. Make another straight that points the same way {1.0f - s.Length:0} m shorter, or one that points the opposite way that much longer."));
@@ -153,7 +156,7 @@ namespace HoverRacer
         private TrackPath Finish(Road road, TrackPathBuilder b, (float start, float end)? heights, string name)
         {
             float total = road.Total;
-            float Here(int step) => step >= 0 ? road.Steps[step].To : 0.0f;
+            float Here(int step) => step >= 0 ? End(road.Steps[step]) : 0.0f;
             float At(Entry e, int step) => e.Has("at") ? Place(e, e.Options["at"], road, step) : Here(step);
             (float from, float to) Range(Entry e, int step) => (
                 e.Has("from") ? Place(e, e.Options["from"], road, step) : (step >= 0 ? road.Steps[step].From : 0.0f),
@@ -161,7 +164,10 @@ namespace HoverRacer
 
             foreach ((Entry e, int step) in road.Extras)
             {
-                if (e.Word == "height" && step < 0 && !e.Has("at")) _start = Value(e, -50.0f, 500.0f, "a height in metres");
+                if (e.Word != "height" || step >= 0 || e.Has("at")) continue;
+                float high = Value(e, -50.0f, 500.0f, "a height in metres");
+                if (heights == null) (_start, _startCurve) = (high, Option(e, "curve", -1.0f, 0.0f, 400.0f));
+                else heights = (high, heights.Value.end); // the alternate route's own height where it leaves
             }
 
             // High enough for the low edge of a banked turn to stay out of the ground.
@@ -231,12 +237,17 @@ namespace HoverRacer
                 if (s.At.Has("brake")) path.BrakeBoards.Add(Sample(s.From));
             }
 
+            path.Forest = _forest;
+            path.OffRoad = _forest && !road.Alternate;
+            foreach (TrackLedge l in path.Ledges) (path.Woods.Lip, path.Woods.Land) = (l.Lip, l.Land); // the forest cuts its gully there
             Jumps(road, path);
             var checkpoints = new List<int> { 0 };
             foreach ((Entry e, int step) in road.Extras)
             {
-                float right = e.Word == "scenery" ? 0.0f : Option(e, "right", 0.0f) - Option(e, "left", 0.0f);
+                float right = e.Word is "scenery" or "giant" ? 0.0f : Option(e, "right", 0.0f) - Option(e, "left", 0.0f);
                 (float from, float to) = Range(e, step);
+                if (e.Has("at") || (!e.Has("from") && !e.Has("here") && e.Word is "width" or "height" or "pad" or "checkpoint")) from = to = At(e, step);
+                path.Details.Add((Sample(from), Sample(to + (e.Word == "width" ? Option(e, "over", e.Has("from") ? 0.0f : WidthEase) : 0.0f)), e.Line, e.Word, e.Text));
                 switch (e.Word)
                 {
                     case "checkpoint":
@@ -251,8 +262,16 @@ namespace HoverRacer
                     case "water" or "sand" or "ice":
                         path.Patches.Add(new RoadPatch { From = Sample(from), To = Sample(to), Centre = right, Width = Option(e, "wide", 0.0f, 0.0f, 40.0f), Water = e.Word == "water", Ice = e.Word == "ice" });
                         break;
+                    case "giant":
+                        if (e.Has("left") == e.Has("right")) Error(e.Line, "say which side the giant stands on, such as: giant left at 50% out 14 radius 3.4");
+                        path.Woods.Giants.Add(new ForestGiant { At = Sample(e.Has("at") ? At(e, step) : (from + to) * 0.5f), Side = e.Has("left") ? -1 : 1, Out = Option(e, "out", 14.0f, 4.0f, 60.0f), Radius = Option(e, "radius", 3.2f, 1.0f, 6.0f) });
+                        break;
+                    case "mark":
+                        Mark(e, path, Sample(from), Sample(to), Sample(At(e, step)));
+                        break;
                     case "scenery":
                         string what = e.Rest.Count > 0 ? e.Rest[0].ToLowerInvariant() : "";
+                        if (_forest) Error(e.Line, "the forest plants itself. By hand you can add: giant left at 50% out 14 radius 3.4");
                         if (!TrackProps.Names.Contains(what)) Error(e.Line, $"there is no scenery called \"{what}\". There is: {string.Join(", ", TrackProps.Names)}.");
                         path.Props.Add(new TrackProp { Name = what, From = Sample(from), To = Sample(to), Side = e.Has("left") == e.Has("right") ? 0 : (e.Has("left") ? -1 : 1), Out = Option(e, "out", 14.0f, 2.0f, 200.0f), Every = Option(e, "every", 12.0f, 3.0f, 500.0f) });
                         break;
@@ -263,6 +282,36 @@ namespace HoverRacer
             if (checkpoints.Count > 1 && checkpoints.Count < 4) Error(road.Extras.First(x => x.entry.Word == "checkpoint").entry.Line, "with so few checkpoints most of the lap could be cut. Add more, or leave them all out to have them spread evenly.");
             if (checkpoints.Count > 1) path.Checkpoints = checkpoints.Distinct().ToArray();
             return path;
+        }
+
+        private void CheckForest(TrackPath path)
+        {
+            ForestMarks w = path.Woods;
+            var missing = new List<string>();
+            if (path.Branch == null) missing.Add("an alternate route (it becomes the wooden deck)");
+            if (path.Ledges.Count != 1) missing.Add("one jump (it becomes the gully)");
+            if (w.LogTo == 0) missing.Add("mark log");
+            if (w.PondEnd == 0) missing.Add("mark pond");
+            if (w.Mill.From == 0) missing.Add("mark mill");
+            if (w.Creek.To == 0 || w.Creek.Ford1 == 0 || w.Creek.Ford2 == 0) missing.Add("mark creek, ford1 and ford2");
+            if (missing.Count > 0) Error(1, $"look forest still needs: {string.Join("; ", missing)}.");
+        }
+
+        /// <summary>A place for one of the large things of the forest that are still built in C# (src/track/forest/), named so that they stay where they belong.</summary>
+        private void Mark(Entry e, TrackPath path, int from, int to, int at)
+        {
+            ForestMarks w = path.Woods;
+            if (!_forest || path.Open) { Error(e.Line, "a mark goes on the main road of a track with: look forest"); return; }
+            switch (e.Rest.Count > 0 ? e.Rest[0].ToLowerInvariant() : "")
+            {
+                case "log": (w.LogFrom, w.LogTo) = (from, to); break;
+                case "pond": (w.Pond, w.PondEnd) = (from, to); break;
+                case "mill": w.Mill = (from, to); break;
+                case "creek": w.Creek = (from, w.Creek.Ford1, w.Creek.Ford2, to); break;
+                case "ford1": w.Creek = (w.Creek.From, at, w.Creek.Ford2, w.Creek.To); break;
+                case "ford2": w.Creek = (w.Creek.From, w.Creek.Ford1, at, w.Creek.To); break;
+                default: Error(e.Line, "there is no mark called that. There is: log, pond, mill, creek, ford1, ford2."); break;
+            }
         }
 
         private static int Sample(float metres) => Mathf.RoundToInt(metres / TrackPath.Step);
@@ -327,9 +376,16 @@ namespace HoverRacer
                 if (p.s < -0.5f || p.s > road.Total + 0.5f) Error(p.line, FormattableString.Invariant($"this needs road at {p.s:0} m, and the road runs from 0 to {road.Total:0} m. Move it, or the jump, away from the start line."));
             }
 
+            // The alternate route's own height where it joins, a little past its end like the main road's.
+            if (fixedEnds != null && points.Any(p => !float.IsNaN(p.set) && p.s > road.Total - 0.5f))
+            {
+                fixedEnds = (start, points.First(p => !float.IsNaN(p.set) && p.s > road.Total - 0.5f).set);
+                points.RemoveAll(p => p.s > road.Total - 0.5f);
+            }
+
             if (points.Count == 0 && fixedEnds == null && start == 0.0f) return; // flat
             // In order along the road; of two in one place, the one written first.
-            var keys = new List<(float s, float h, float curve, int line)> { (0.0f, start, fixedEnds != null ? 10.0f : -1.0f, 0) };
+            var keys = new List<(float s, float h, float curve, int line)> { (0.0f, start, fixedEnds != null ? 10.0f : _startCurve, 0) };
             foreach (var p in points.OrderBy(p => p.s))
             {
                 var last = keys[^1];
@@ -377,7 +433,15 @@ namespace HoverRacer
             foreach ((Entry e, int step) in road.Extras)
             {
                 if (e.Word != "width" || (step < 0 && !e.Has("at"))) continue;
-                changes.Add((at(e, step), Value(e, 8.0f, 60.0f, "the width of the road in metres"), Option(e, "over", WidthEase, 2.0f, 1000.0f)));
+                float wide = Value(e, 8.0f, 60.0f, "the width of the road in metres");
+                if (e.Has("from") != e.Has("to") || (e.Has("from") && (e.Has("at") || e.Has("over")))) { Error(e.Line, "say either from and to, or at and over, such as: width 16 from start to end-20"); continue; }
+                if (e.Has("from"))
+                {
+                    float from = Place(e, e.Options["from"], road, step), to = Place(e, e.Options["to"], road, step);
+                    if (to < from) Error(e.Line, "this ends before it begins.");
+                    changes.Add((from, wide, to - from));
+                }
+                else changes.Add((at(e, step), wide, Option(e, "over", WidthEase, 2.0f, 1000.0f)));
             }
 
             if (changes.Count == 0) return;
@@ -386,7 +450,7 @@ namespace HoverRacer
             b.RoadWidth(Mathf.Min(0.0f, changes[0].s), now);
             for (int k = 0; k < changes.Count; k++)
             {
-                float room = (k + 1 < changes.Count ? changes[k + 1].s : road.Total) - changes[k].s; // an ease stops where the next one starts
+                float room = (k + 1 < changes.Count ? changes[k + 1].s : road.Total + 10.0f) - changes[k].s; // an ease stops where the next one starts
                 b.RoadWidth(changes[k].s, now);
                 now = changes[k].w;
                 b.RoadWidth(changes[k].s + Mathf.Clamp(changes[k].over, 0.0f, Mathf.Max(room, 2.0f)), now);
@@ -479,10 +543,12 @@ namespace HoverRacer
             TrackPathBuilder b = Shape(_alternate, start, startHeading, end, endHeading);
             if (Errors.Count > 0) return;
             TrackPath branch = Finish(_alternate, b, (path.Point(Sample(from)).Y, path.Point(Sample(to)).Y), _alternate.Name);
+            branch.FallPutsBack = e.Has("raised");
             if (Errors.Count > 0) return;
             try
             {
                 path.AttachBranch(branch);
+                if (_forest) (path.Woods.WalkFrom, path.Woods.WalkTo) = (path.SplitBranch + 3, path.MeetBranch - 3); // all of it a wooden deck
             }
             catch (ArgumentOutOfRangeException)
             {

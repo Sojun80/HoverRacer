@@ -26,6 +26,7 @@ bend (`ease 25` m in and out), `brake` marks a braking corner. `tunnel` puts a r
 | Line | Means |
 |---|---|
 | `width 16 at 20 over 40` | from 20 m into the step, narrowing over 40 m; stays until the next width |
+| `width 16 from start to end-20` | the same, said by where it starts and where it is all the way there. `to` may lie in another section |
 | `height 12 at end-30 curve 90` | the road is at 12 m there; slopes run straight between such points, rounded over `curve` metres |
 | `wall 8` · `wall left 0 from 10 to end` | all walls from here on · one stretch, open on the left. `here` = this whole step |
 | `pad at 30 left 3` | boost pad 3 m left of the middle (`long 16`, `wide 3.8`) |
@@ -33,16 +34,22 @@ bend (`ease 25` m in and out), `brake` marks a braking corner. `tunnel` puts a r
 | `checkpoint at 50%` | leave all of them out to have them spread evenly |
 | `tunnel from 10 to Hook.end` | a roof over any stretch (`high 9`) |
 | `scenery pines left out 12 every 14` | `pines`, `rocks`, `poles`, `arch`. Both sides unless you say one |
+| `giant left at 50%-24 out 13 radius 3.4` | only with `look forest`: a lone redwood in a corner cut, `out` metres past the road's edge |
+| `mark log from 40 to 94` | only with `look forest`: where a large thing built in C# stands. `log`, `pond`, `mill`, `creek` (from, to), `ford1`, `ford2` (at) |
 
-**Places:** `20` = metres from the step's start, `end-20`, `50%`, `Hook+10` and `Hook.end-10` from a section's ends.
+**Places:** `20` = metres from the step's start, `end-20`, `50%`, `50%-24`, `Hook+10` and `Hook.end-10` from a section's ends.
 Without a place, a `width`, `height`, `pad` or `checkpoint` is at the step's end; the others cover the step.
 
 **At the top:** `track My Name`, `width 24` (22), `walls 8` (4), `height 30` (4), `checkpoints 8`. What is in
 brackets is used when you say nothing. `section Hook` names the steps after it: one word, so "tighten the hook" is one line to find.
 
+**Looks:** `look forest` at the top gives Redbark Hollow's redwoods. The woods, ferns, light, fences and signs place themselves along the road
+(C#, `src/track/forest/`), so an edit also moves a few plants near it. It needs an alternate route (it becomes the wooden deck), one jump (the gully) and every mark.
+
 **Alternate route:** last in the file, `alternate Shortcut from Fork+60 to Join+110 width 12`, then its steps. It leaves
 to the right and comes back from the right: begin with `right 22 r120`, end with `right 14 r120` and `straight 6`, and
-give it its own `?`s. The main road has to be 28 m wide or more at both ends, and straight and unbanked for 100 m from each.
+give it its own `?`s. `raised` after the width: falling off puts the car back. `height 72` before its first step and `height 50` after its last
+set its own heights there, instead of the main road's. The main road has to be 28 m wide or more at both ends, and straight and unbanked for 100 m from each.
 
 **Good to know:** the lap starts pointing north. All right turns minus all left turns make 360. Heights add up to nothing,
 or the last stretch brings the road back by itself. Leave 64 m straight before the line for the grid. Follow the track

@@ -10,7 +10,7 @@ namespace HoverRacer
         private double _trackCheckTimer;
 
         /// <summary>The track file a map is made from, or null for a map laid out in C#.</summary>
-        private static string FileOf(int mode) => mode == 1 ? "oval" : (mode == FileMode ? TrackFiles.Asked : null);
+        private static string FileOf(int mode) => mode == 1 ? "oval" : (mode == 6 && !TrackFiles.FromCode ? "redbark" : (mode == FileMode ? TrackFiles.Asked : null));
 
         /// <summary>Straight to the track named when the game was started, if there was one.</summary>
         private void OpenAskedTrack()

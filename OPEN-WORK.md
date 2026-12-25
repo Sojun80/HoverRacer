@@ -21,6 +21,7 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 | Six new cars: Magpie O, Magpie U, Magpie X2, Lyrebird, Magpie, Magpie Offset (built on build 14 and the roadside) | `cc/flight` | Sojun to drive them, and the two above to be merged first |
 | Tracks as text files: a small track language, a checker (`tools/check-track.sh`), the oval moved to it, and one test track, Tumble Yard (built on the three above) | `cc/track-language` | Sojun to say if tracks should go this way |
 | A map viewer to pick an area and copy its description for an AI, from the main menu and the pause menu (built on the four above) | `cc/map-viewer` | Sojun to try it |
+| Redbark Hollow from a text file, `tracks/redbark.track`, the same road and scenery as before (built on the five above) | `cc/track-one` | Sojun to drive it. Then delete its C# (`TrackDefinitions.RedbarkHollow.cs`), the `-- laid=code` switch and the comparison in `Check.cs.txt`, and let the test scenes that call it read the file |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10. Solid redwoods, the loading screen and Exit Game (pull request 6), and the Icefall Pass ski resort (pull request 7) in build 11. Build 12 (cloud side): no trap beside the hollow log, solid-looking log ends, a put-back for a car that tries to drive but goes nowhere, and LICENSES.txt in the zip. Build 13 (cloud side): the loading screen looks inside logs and tunnels, marks/hitches.log, put-backs in a race come back as a ghost, the finish (results, the car drives on), no slide energy and a full energy bar that glows, ways back into play on Redbark Hollow, and laps that have to go by the alternate route.
 
@@ -58,7 +59,7 @@ alternate route are in it already. Each map also needs a word for its look (`loo
 and names for the places its scenery is tied to.
 
 - **Figure 8:** nothing for the road, except a jump whose flight crosses another road.
-- **Redbark Hollow (least of the big ones):** the lone giants (place, side, how far out, thickness), and the marks for the log, mill, creek and pond.
+- **Redbark Hollow:** moved. Still in C#, placed by `mark` lines: the log, mill, creek and pond. Woods, ferns, fences and signs follow the road by themselves.
 - **Icefall Pass:** the ice runs (floor and how far each wall curls, point by point), pads up a wall, and the marks for the lake, cave, village and stadium.
 - **Riviera Keys:** the sea, its 14 or so named places (hotel, tunnel, bridge), boulders, and the strips to slide onto beside open edges.
 - **Midnight Skyway:** buildings the road goes through, canyons, roofs, the tower and food court, and the strip beside the open bend. Left alone unless Sojun asks.

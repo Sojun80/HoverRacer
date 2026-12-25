@@ -38,7 +38,7 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
 - `src/vehicle/HoverCraft.cs` (and its partial files): the car's physics. `CarProfile.cs`, `CarHulls.cs`, `RaptorHulls.cs`, `FlightHulls*.cs`: the cars.
 - `src/input/CarControls.cs`: who drives a car. Car code reads `craft.Controls`, never `Input`.
 - `tracks/*.track`: tracks as text, one step per line, reloaded on save. Read `tracks/README.md` before editing one, and run
-  `tools/check-track.sh NAME` after. The oval is one; the other maps are still in C#. Read by `src/track/TrackFile*.cs`.
+  `tools/check-track.sh NAME` after. `oval` (map 1) and `redbark` (map 6) are in use; the other maps are still in C#. Read by `src/track/TrackFile*.cs`.
 - `src/track/TrackDefinitions*.cs`: track layouts as straights and arcs. `TrackPath.cs` builds the path,
   `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow).
 - `src/race/`: laps, grid, places, countdown. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).

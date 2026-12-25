@@ -13,6 +13,9 @@ namespace HoverRacer
         /// <summary>The track to load with "-- track=NAME", for one that isn't in the menu. Empty without it.</summary>
         public static readonly string Asked = OS.GetCmdlineUserArgs().Where(a => a.StartsWith("track=")).Select(a => a["track=".Length..]).FirstOrDefault() ?? "";
 
+        /// <summary>For tests, "-- laid=code": Redbark Hollow as its C# lays it, to compare with its file. The C# goes once Sojun has driven the file's.</summary>
+        public static readonly bool FromCode = OS.GetCmdlineUserArgs().Contains("laid=code");
+
         public static string PathOf(string name)
         {
             string file = "tracks/" + name + TrackFile.Extension;

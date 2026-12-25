@@ -60,7 +60,7 @@ namespace HoverRacer
                     break;
                 case MeshInstance3D one when one.Mesh != null && !Ground.Contains(own) && !(own == "" && Wide(one)):
                     Aabb box = one.GlobalTransform * one.Mesh.GetAabb();
-                    if (box.Size.X < 3000.0f) All.Add(new MapItem { Kind = name == "" ? "unnamed" : name, By = by, Mesh = one.Mesh, At = one.GlobalTransform, Box = box, Merged = Wide(one) });
+                    if (box.Size.X < 3000.0f) All.Add(new MapItem { Kind = own != "" ? own : (name == "" ? "unnamed thing" : $"unnamed thing in {name}"), By = by, Mesh = one.Mesh, At = one.GlobalTransform, Box = box, Merged = Wide(one) });
                     break;
             }
 

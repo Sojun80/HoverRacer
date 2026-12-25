@@ -421,7 +421,7 @@ Checkpoints aren't marked on the track, but each one still has to be driven
 through. Leave the road for a second and you're put back at the last
 checkpoint. Tracks are built from a list of straights and
 arcs in `src/track/TrackDefinitions.cs`, so they're easy to reshape.
-The oval is a text file, `tracks/oval.track`: change a number, save, and the running game lays it again. How to
+The oval and Redbark Hollow are text files, `tracks/oval.track` and `tracks/redbark.track`: change a number, save, and the running game lays the track again. How to
 write one is in `tracks/README.md`, and `tools/check-track.sh oval` checks it. `tracks/tumble.track` is a short test
 track that isn't in the menu; start the game with `-- track=tumble` to drive it. In the finished game, a file of the
 same name in a `tracks` folder beside the game is used instead of the built-in one; for a network race every PC needs the same files.

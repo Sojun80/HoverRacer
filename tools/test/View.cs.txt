@@ -8,7 +8,7 @@ using System.Reflection;
 /// <summary>
 /// Tries the map viewer through the real menus and mouse: map=4 spots=SAMPLE,SAMPLE (a for the alternate route)
 /// out=FOLDER/ pause (open it from the pause menu) clip (also try the clipboard, and put back the text that was there).
-/// Needs a window.
+/// count (list everything on the map, to compare two versions of it with -- laid=code). Needs a window.
 /// </summary>
 public partial class View : Node
 {
@@ -60,6 +60,12 @@ public partial class View : Node
         if (_args.ContainsKey("pause")) { _menu.Show(MainMenu.Screen.Hidden); await Frames(10); _menu.Show(MainMenu.Screen.Pause); await Frames(3); await Snap("pause"); }
         await Open();
         MapViewer v = _menu.Viewer;
+        if (_args.ContainsKey("count"))
+        {
+            foreach (var g in new MapItems(_main.World).All.GroupBy(i => i.Kind).OrderBy(g => g.Key, StringComparer.Ordinal))
+                GD.Print(FormattableString.Invariant($"COUNT {g.Key}: {g.Count()}, places add up to {g.Sum(i => (double)i.Middle.X):0.00} {g.Sum(i => (double)i.Middle.Y):0.00} {g.Sum(i => (double)i.Middle.Z):0.00}"));
+        }
+
         TrackPath t = _main.CurrentTrack;
         string before = $"{_main.CurrentMode} {_main.World.GetChildCount()} {t.Points[5]}";
         Vector2 view = GetViewport().GetVisibleRect().Size;
@@ -74,6 +80,7 @@ public partial class View : Node
             GD.Print($"\n--- box at {spot}, {Time.GetTicksMsec() - start} ms\n{v.Text()}");
             await Frames(3);
             await Snap($"box{map}_{spot}");
+            if (_args.ContainsKey("plain")) { v.Pick(null); foreach (Node n in v.GetChildren()) if (n is Control c) c.Visible = false; await Frames(3); await Snap($"plain{map}_{spot}"); foreach (Node n in v.GetChildren()) if (n is Control c) c.Visible = true; continue; }
             MapItem one = v.Area?.Items.FirstOrDefault(q => !q.Fine && !q.Merged);
             if (one != null && !v.Eye.IsPositionBehind(one.Middle))
             {
@@ -81,6 +88,28 @@ public partial class View : Node
                 Mouse(p, p);
                 GD.Print($"--- click on a {one.Kind}: got {(v.Area == null ? "nothing" : string.Join(", ", v.Area.Items.Select(q => q.Kind)))}\n{v.Text()}");
             }
+        }
+
+        if (_args.TryGetValue("edit", out string swap))
+        {
+            // The whole loop: change one line of the track file while the viewer is open, look, and change it back. edit=OLD>NEW
+            string file = ProjectSettings.GlobalizePath("res://" + t.File), was = System.IO.File.ReadAllText(file);
+            string[] pair = swap.Replace("_", " ").Split('>');
+            GD.Print($"--- edit: \"{pair[0]}\" is in the file {was.Split(pair[0]).Length - 1} times");
+            Transform3D eye = v.Eye.GlobalTransform;
+            foreach (string now in new[] { was.Replace(pair[0], pair[1]), was })
+            {
+                System.IO.File.WriteAllText(file, now);
+                TrackPath before2 = _main.CurrentTrack;
+                for (int k = 0; k < 1500 && _main.CurrentTrack == before2; k++) await Frames(1);
+                await Frames(60);
+                Mouse(view * new Vector2(0.30f, 0.35f), view * new Vector2(0.70f, 0.75f));
+                GD.Print($"--- after saving, camera moved {v.Eye.GlobalPosition.DistanceTo(eye.Origin):0.00} m, viewer open {_menu.Viewer == v}, paused {GetTree().Paused}\n{v.Text()}");
+                await Frames(3);
+                await Snap($"edit{map}_{(now == was ? "undone" : "done")}");
+            }
+
+            t = _main.CurrentTrack;
         }
 
         v.Above();
