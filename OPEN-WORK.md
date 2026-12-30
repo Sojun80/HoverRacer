@@ -1,7 +1,7 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-24, build 13.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-29, build 16.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
@@ -16,20 +16,14 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Build 14: FINAL LAP, the garage at the start of the High Line, the energy bar, a wider AI field, no way out of the sea tunnel, two new cars (Kestrel, Osprey) | `cc/build-14-fixes` | Sojun to merge |
-| Riviera Keys roadside: boulders that read as rock, grass that reads as grass (built on build 14) | `cc/roadside` | Sojun to drive it, and build 14 to be merged first |
-| Six new cars: Magpie O, Magpie U, Magpie X2, Lyrebird, Magpie, Magpie Offset (built on build 14 and the roadside) | `cc/flight` | Sojun to drive them, and the two above to be merged first |
-| Tracks as text files: a small track language, a checker (`tools/check-track.sh`), the oval moved to it, and one test track, Tumble Yard (built on the three above) | `cc/track-language` | Sojun to say if tracks should go this way |
-| A map viewer to pick an area and copy its description for an AI, from the main menu and the pause menu (built on the four above) | `cc/map-viewer` | Sojun to try it |
-| Redbark Hollow from a text file, `tracks/redbark.track`, the same road and scenery as before (built on the five above) | `cc/track-one` | Sojun to drive it. Then delete its C# (`TrackDefinitions.RedbarkHollow.cs`), the `-- laid=code` switch and the comparison in `Check.cs.txt`, and let the test scenes that call it read the file |
-| AI racers in all 11 cars, a new mix each race (built on the six above) | `cc/ai-cars` | Sojun to race them |
-| Rustfall Waste City, map 7: raised roads with open edges and three jumps (built on the seven above) | `cc/rustfall` | Sojun to drive it |
-| Three makes of engine (Varrow, Ilumeen, Drumlok) in three sizes, one for each car (built on the eight above). Clip of all 11: branch `cc/engines-demo` | `cc/engines` | Sojun to listen. `snow-sound` lets you hear the other cars; merged after this it uses the same engines |
-| Braking for a corner pays energy, a harder energy boost, and a bolder boost camera (built on the nine above) | `cc/brake-energy` | Sojun to drive it |
-| Rustfall Waste City rebuilt from a text file: real height, steel bowls, heavy machines, four short cuts, rails, and turn signs that show how hard a turn is (built on the ten above) | `cc/rustfall-rework` | Sojun to drive it. Next on it: an upside-down cylinder, planned for the flats at 3,700 to 4,060 m |
-| Signs of the three engine makers on every track, Drumlok's name on Rustfall's machines, and logos in the car menu (built on the eleven above) | `cc/brands` | Sojun to see it |
 
-Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10. Solid redwoods, the loading screen and Exit Game (pull request 6), and the Icefall Pass ski resort (pull request 7) in build 11. Build 12 (cloud side): no trap beside the hollow log, solid-looking log ends, a put-back for a car that tries to drive but goes nowhere, and LICENSES.txt in the zip. Build 13 (cloud side): the loading screen looks inside logs and tunnels, marks/hitches.log, put-backs in a race come back as a ghost, the finish (results, the car drives on), no slide energy and a full energy bar that glows, ways back into play on Redbark Hollow, and laps that have to go by the alternate route.
+Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10. Solid redwoods, the loading screen and Exit Game (pull request 6), and the Icefall Pass ski resort (pull request 7) in build 11. Build 12 (cloud side): no trap beside the hollow log, solid-looking log ends, a put-back for a car that tries to drive but goes nowhere, and LICENSES.txt in the zip. Build 13 (cloud side): the loading screen looks inside logs and tunnels, marks/hitches.log, put-backs in a race come back as a ghost, the finish (results, the car drives on), no slide energy and a full energy bar that glows, ways back into play on Redbark Hollow, and laps that have to go by the alternate route. Build 16 (Claude Code, all in one merge of `cc/brands`): FINAL LAP, the garage at the start of the High Line, the energy bar, a wider AI field and no way out of the sea tunnel; the Riviera Keys roadside; eight new cars, and AI racers in all 11; tracks as text files, a checker and the test track Tumble Yard; the map viewer; Redbark Hollow from a text file; Rustfall Waste City (map 7), rebuilt from a text file; three makes of engine and their signs; and braking that pays energy, with a harder boost. Builds 14 and 15 were never recorded on main.
+
+Left over from build 16:
+
+- **Redbark Hollow's old C#:** once the text file version has been driven, delete `TrackDefinitions.RedbarkHollow.cs`, the `-- laid=code` switch and the comparison in `Check.cs.txt`, and let the test scenes that call it read the file.
+- **Rustfall Waste City:** next is an upside-down cylinder, planned for the flats at 3,700 to 4,060 m.
+- **`snow-sound`** lets you hear the other cars. Merged now, it uses the new engines too. A clip of all 11 is on `cc/engines-demo`.
 
 ## Free, and a good fit for Claude Code on a Windows PC
 
