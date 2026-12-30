@@ -9,6 +9,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | --- | --- | --- |
 | Pipe Oval (map 9), a test track with pipes to drive upside down in | `cloud/rustfall-pipe` | Sojun to drive it |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
+| Build 18, on top of `cc/car-detail`: Rustfall's turn signs off the road, and tyres and wrecks that give way | `cloud/rustfall-props-mepqzj` | Sojun to drive it, then a merge decision |
 
 Busy files: `src/audio/GameAudio.cs` (snow-sound). `HoverCraft.cs`, `CraftTuning.cs`, `ComputerDriver.cs` and the
 Icefall Pass track file are free again now that build 5's branches are merged.

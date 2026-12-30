@@ -6,7 +6,7 @@ namespace HoverRacer
     /// <summary>
     /// The scrap itself: stacks of crushed cars, containers, pipes, tyres and wrecks on the ground beside the road,
     /// lamps and chimneys behind them, and drowned towers out in the flood. Always in the same places. None stands on a road or a short
-    /// cut, and those a car can reach are solid.
+    /// cut. Of those a car can reach, tyres and wrecks give way (LooseItems) and the rest is solid.
     /// </summary>
     public sealed class ScrapProps
     {
@@ -15,17 +15,21 @@ namespace HoverRacer
         private readonly Node3D _city;
         private readonly TrackPath _path;
         private readonly ScrapTerrain _land;
-        private readonly List<(Vector2 at, float room)> _taken;
+        private readonly List<(Vector2 at, float room)> _taken, _signs;
+        private readonly LooseItems _loose;
+        private LooseKind _tyre, _wreck;
         private readonly ForestCrowd _crowd = new ForestCrowd { Name = "Scrap", Square = 150.0f };
         private readonly List<Vector3> _solid = new List<Vector3>();
         private readonly RandomNumberGenerator _random = new RandomNumberGenerator { Seed = 77 };
 
-        public ScrapProps(Node3D city, TrackPath path, ScrapTerrain land, List<(Vector2 at, float room)> taken)
+        public ScrapProps(Node3D city, TrackPath path, ScrapTerrain land, List<(Vector2 at, float room)> taken, List<(Vector2 at, float room)> signs)
         {
             _city = city;
             _path = path;
             _land = land;
             _taken = taken;
+            _signs = signs;
+            _loose = new LooseItems(OnRoad, Lowest);
         }
 
         public void Place(Material paint, Material lit)
@@ -33,8 +37,16 @@ namespace HoverRacer
             for (int k = 0; k < 3; k++) _crowd.Small("Car stack " + (k + 1), Stack(k), paint, 0.0f, 2.0f, 900.0f, false);
             for (int k = 0; k < 2; k++) _crowd.Small("Containers " + (k + 1), Containers(k), paint, 0.0f, 2.0f, 1200.0f, false);
             _crowd.Small("Pipes", Pipes(), paint, 0.0f, 2.0f, 700.0f, false);
-            _crowd.Small("Tyres", Tyres(), paint, 0.0f, 2.0f, 420.0f, false);
-            _crowd.Small("Wreck", Wreck(), paint, 0.0f, 2.0f, 480.0f, false);
+            _tyre = new LooseKind
+            {
+                Name = "Tyres", Mesh = Tyre(), Material = paint, Half = TyreHigh * 0.5f, Shape = Round(TyreRadius, TyreHigh * 0.5f, 12), Middles = new[] { Vector3.Zero }, Radius = 0.75f,
+                Mass = 30.0f, Cost = 0.025f, Throw = 1.12f, Lift = 0.13f, Aside = 0.22f, Range = 420.0f,
+            };
+            _wreck = new LooseKind
+            {
+                Name = "Wreck", Mesh = Wreck(), Material = paint, Half = 0.55f, Shape = new BoxShape3D { Size = new Vector3(2.0f, 1.1f, 4.6f) }, Middles = new[] { new Vector3(0.0f, 0.0f, -1.6f), Vector3.Zero, new Vector3(0.0f, 0.0f, 1.6f) }, Radius = 1.05f,
+                Mass = 400.0f, Cost = 0.10f, Throw = 1.0f, Lift = 0.06f, Aside = 0.35f, Range = 480.0f,
+            };
             _crowd.Small("Scraps", Scraps(), paint, 0.125f, 2.0f, 170.0f, true);
             _crowd.Small("Chimney", Chimney(false), paint, 0.0f, 2.0f, 4000.0f, false);
             _crowd.Small("Chimney lamps", Chimney(true), lit, 0.0f, 2.0f, 4000.0f, false);
@@ -47,6 +59,8 @@ namespace HoverRacer
             FarOff();
             _crowd.Commit();
             _city.AddChild(_crowd);
+            _loose.Commit(SceneryNotes.Number("src/track/scrap/ScrapProps.cs", nameof(BesideRoad)));
+            _city.AddChild(_loose);
             SnowScenery.AddBody(_city, "ScrapBody", _solid, TrackBuilder.WallLayer, null, 0.05f);
         }
 
@@ -80,7 +94,7 @@ namespace HoverRacer
                         if (i % 40 == (side > 0 ? 0 : 20))
                         {
                             Vector3 p = At(9.0f);
-                            if (Free(p, 1.5f, 2.0f))
+                            if (Free(p, 1.5f, 2.0f) && !BySign(p, 1.5f))
                             {
                                 float turn = Mathf.Atan2(-s.Rights[i].X * side, -s.Rights[i].Z * side);
                                 Add("Lamp mast", p, turn, Colors.White);
@@ -140,6 +154,9 @@ namespace HoverRacer
             if (at.Y < _land.Water + 0.5f || _land.Normal(at.X, at.Z).Y < (solid ? 0.90f : 0.8f) || !Free(at, room, clear)) return;
             if (solid) Take(at, room);
             float shade = _random.RandfRange(0.72f, 1.12f);
+            if (BySign(at, room)) return;
+            if (name == "Tyres") { _loose.Add(_tyre, TyrePile(at, turn)); return; }
+            if (name == "Wreck") { _loose.Add(_wreck, new Transform3D(new Basis(Vector3.Up, turn), at + Vector3.Up * 0.55f)); return; }
             Add(name, at, turn, new Color(shade, shade, shade), scale);
             if (!solid) return;
             var rig = new ScrapRig { At = new Transform3D(new Basis(Vector3.Up, turn).Scaled(Vector3.One * scale), at) };
@@ -154,6 +171,53 @@ namespace HoverRacer
         }
 
         private void Take(Vector3 p, float room) { _taken.Add((new Vector2(p.X, p.Z), room)); }
+
+        /// <summary>True where a turn sign stands. Asked last, so that a sign that moves only clears its own spot and leaves all other scrap where it was.</summary>
+        private bool BySign(Vector3 at, float room)
+        {
+            foreach (var (other, wide) in _signs) if (new Vector2(at.X, at.Z).DistanceSquaredTo(other) < (room + wide) * (room + wide)) return true;
+            return false;
+        }
+
+        // ---- Tyres and wrecks that a car knocks about ------------------------------------------
+
+        private const float TyreRadius = 0.85f, TyreHigh = 0.62f;
+
+        /// <summary>Four on the ground and three on top of them, none inside another.</summary>
+        private static Transform3D[] TyrePile(Vector3 at, float turn)
+        {
+            var pile = new Transform3D[7];
+            for (int k = 0; k < 7; k++)
+            {
+                float a = turn + Mathf.Tau * k / 4.0f, out_ = k < 4 ? 1.23f : 0.06f * (k - 5);
+                pile[k] = new Transform3D(new Basis(Vector3.Up, a * 1.7f), at + new Vector3(Mathf.Cos(a) * out_, TyreHigh * 0.5f + (k < 4 ? 0.0f : (k - 3) * (TyreHigh + 0.02f)), Mathf.Sin(a) * out_));
+            }
+
+            return pile;
+        }
+
+        /// <summary>Whether a spot is on a road or short cut, and where beside it something could lie instead. In a bowl or where the road stands clear of the ground: nowhere.</summary>
+        private (bool on, Vector3? beside) OnRoad(Vector3 p)
+        {
+            foreach (ScrapTerrain.Strip s in _land.Strips)
+            {
+                for (int i = 0; i < s.Count; i++)
+                {
+                    Vector3 off = p - s.Points[i];
+                    if (Mathf.Abs(off.Y) > 4.0f || off.X * off.X + off.Z * off.Z > 900.0f) continue;
+                    Vector3 right = CoastKit.Flat(s.Rights[i]), ahead = right.Cross(Vector3.Up);
+                    float half = s.Road != null && s.Road.HasTube(i) ? Mathf.Max(s.Road.Tubes[i].HalfWidth(1), s.Road.Tubes[i].HalfWidth(-1)) : s.Half[i];
+                    if (Mathf.Abs(off.Dot(ahead)) > TrackPath.Step || Mathf.Abs(off.Dot(right)) > half + 0.8f) continue;
+                    if (s.Clear[i] || s.Road != null && (s.Road.HasTube(i) || s.Road.LeftWalls[i] != 0.0f || s.Road.RightWalls[i] != 0.0f)) return (true, null);
+                    Vector3 beside = s.Points[i] + right * (off.Dot(right) < 0.0f ? -1.0f : 1.0f) * (half + 4.0f);
+                    return (true, ScrapScenery.Near(_land, beside, 1.5f) || beside.Y < _land.Water + 0.5f ? null : beside);
+                }
+            }
+
+            return (false, null);
+        }
+
+        private float Lowest(Vector3 p) => Mathf.Max(_land.Height(p) - 2.5f, _land.Water - 1.2f);
 
         private bool Free(Vector3 at, float room, float clear)
         {
@@ -221,23 +285,32 @@ namespace HoverRacer
             return Done(rig);
         }
 
-        private static Mesh Tyres()
+        /// <summary>One tyre, lying flat, round its own middle.</summary>
+        private static Mesh Tyre()
         {
             var rig = new ScrapRig();
-            for (int k = 0; k < 7; k++)
+            rig.Wheel(Vector3.Down * TyreHigh * 0.5f, Vector3.Up * TyreHigh * 0.5f, TyreRadius, new Color(0.08f, 0.08f, 0.09f), new Color(0.03f, 0.03f, 0.03f), 12);
+            return Done(rig);
+        }
+
+        /// <summary>A solid drum of flat faces, which rolls. Not Godot's own cylinder: see ForestProps.Pillar for what that does.</summary>
+        private static Shape3D Round(float radius, float half, int faces)
+        {
+            var points = new Vector3[faces * 2];
+            for (int k = 0; k < faces; k++)
             {
-                float a = Mathf.Tau * k / 4.0f + 0.4f;
-                Vector3 at = k < 4 ? new Vector3(Mathf.Cos(a) * 0.95f, 0.0f, Mathf.Sin(a) * 0.95f) : new Vector3(Mathf.Cos(a) * 0.45f, 0.75f + 0.6f * (k - 4), Mathf.Sin(a) * 0.45f);
-                rig.Wheel(at, at + Vector3.Up * 0.62f, 0.85f, new Color(0.08f, 0.08f, 0.09f), new Color(0.03f, 0.03f, 0.03f), 10);
+                float a = Mathf.Tau * k / faces;
+                points[k] = new Vector3(Mathf.Cos(a) * radius, -half, Mathf.Sin(a) * radius);
+                points[k + faces] = new Vector3(Mathf.Cos(a) * radius, half, Mathf.Sin(a) * radius);
             }
 
-            return Done(rig);
+            return new ConvexPolygonShape3D { Points = points };
         }
 
         /// <summary>A hover car that didn't make it: a bent hull with its pods torn off.</summary>
         private static Mesh Wreck()
         {
-            var rig = new ScrapRig { At = new Transform3D(new Basis(new Vector3(0.2f, 0.0f, 1.0f).Normalized(), 0.22f), Vector3.Up * 0.5f) };
+            var rig = new ScrapRig { At = new Transform3D(new Basis(new Vector3(0.2f, 0.0f, 1.0f).Normalized(), 0.22f), Vector3.Down * 0.15f) };
             rig.Box(new Vector3(0.0f, 0.2f, 0.0f), new Vector3(1.9f, 0.8f, 4.6f), Paint(1));
             rig.Box(new Vector3(0.0f, 0.85f, 0.5f), new Vector3(1.3f, 0.7f, 1.9f), Dark);
             rig.Beam(new Vector3(0.9f, 0.3f, -1.4f), new Vector3(2.1f, 0.9f, -1.9f), 0.3f, Rust);

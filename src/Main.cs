@@ -62,6 +62,7 @@ namespace HoverRacer
         private MainMenu _menu;
         private GameAudio _audio;
         private readonly StartCountdown _countdown = new StartCountdown();
+        private LooseItems _loose; // what cars can knock about on this track, or nothing
         private StartLights _startLights;
         private LapBoard _lapBoard;
         private readonly GhostRace _ghost = new GhostRace { Name = "Ghost" };
@@ -235,6 +236,7 @@ namespace HoverRacer
         /// <summary>Hold the craft on the line and count 3, 2, 1, GO (time trial tracks only).</summary>
         private void BeginCountdown(bool quick)
         {
+            _loose?.PutBack();
             if (_lapTimer == null)
             {
                 _countdown.Stop();
@@ -268,6 +270,7 @@ namespace HoverRacer
             AddChild(_world);
             _lapTimer = null;
             _track = null;
+            _loose = null;
 
             Transform3D start;
             if (mode == 0)
@@ -286,6 +289,8 @@ namespace HoverRacer
 
                 Node3D circuit = TrackBuilder.Build(_track);
                 _world.AddChild(circuit);
+                _loose = circuit.FindChild("LooseItems", true, false) as LooseItems;
+                if (_loose != null) _loose.Struck += (craft, speed) => { if (craft == _craft) _audio.Knock(speed); };
                 _startLights = StartLights.Build(_track);
                 _world.AddChild(_startLights);
                 _lapBoard = LapBoard.Build(_track);

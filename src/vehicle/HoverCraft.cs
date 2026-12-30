@@ -128,6 +128,7 @@ namespace HoverRacer
             CollisionLayer = _puppet ? 0 : TrackBuilder.CarLayer; // its own layer, so no car hovers on top of another
             CollisionMask = _puppet ? 0 : TrackBuilder.RoadLayer | TrackBuilder.WallLayer; // bump into track walls too
             _startTransform = GlobalTransform;
+            AddToGroup(LooseItems.Cars);
 
             AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = HullSize } });
             BuildVisual();

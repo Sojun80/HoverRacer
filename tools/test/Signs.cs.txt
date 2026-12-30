@@ -1,0 +1,30 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Reflection;
+// For every turn sign on a map: does any part of it hang over a road, a rail, or stand in the ground?
+public partial class Signs : Node3D
+{
+    public override async void _Ready()
+    {
+        var m = new Main(); AddChild(m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m)).Show(MainMenu.Screen.Hidden);
+        { var a = OS.GetCmdlineUserArgs(); m.SetMode(a.Length > 0 && a[0].StartsWith("mode=") ? int.Parse(a[0][5..]) : 7); }; for (int i = 0; i < 8; i++) await ToSignal(GetTree(), "physics_frame");
+        var world = (Node3D)typeof(Main).GetField("_world", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m); var path = (TrackPath)typeof(Main).GetField("_track", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(m);
+        foreach (var road in path.Branch != null ? new[] { path, path.Branch } : new[] { path }) { int n = 0; foreach (var c in road.Corners) GD.Print($"CORNER {(road == path ? "main" : "alt")} {n++} {c.From}-{c.To} dir {c.Direction} sev {TurnSigns.Severity(road, c)} half {road.HalfWidth((c.From + c.To) / 2):0.0} tube {road.HasTube((c.From + c.To) / 2)} walls L{road.LeftWalls[road.Wrap((c.From+c.To)/2)]} R{road.RightWalls[road.Wrap((c.From+c.To)/2)]}"); }
+        int all = 0, bad = 0;
+        foreach (Node nd in world.FindChildren("TurnSigns*", "MeshInstance3D", true, false))
+        {
+            var f = ((MeshInstance3D)nd).Mesh.GetFaces();
+            var hits = new SortedDictionary<int, (float over, float y, string r)>();
+            for (int i = 0; i + 2 < f.Length; i += 3) for (int k = 0; k <= 4; k++) for (int l = 0; l <= 4 - k; l++)
+            {
+                Vector3 p = f[i] + (f[i + 1] - f[i]) * (k / 4f) + (f[i + 2] - f[i]) * (l / 4f); all++;
+                foreach (var road in path.Branch != null ? new[] { path, path.Branch } : new[] { path }) for (int s = 0; s < road.Count; s++)
+                {
+                    if (road.Gap[s]) continue; Vector3 o = p - road.Points[s]; if (o.LengthSquared() > 900) continue; if (Mathf.Abs(o.Dot(road.Tangents[s])) > 1.01f) continue;
+                    float x = o.Dot(road.Rights[s]), up = o.Dot(road.Ups[s]); float w = road.HalfWidth(s); if (Mathf.Abs(x) > w || up < -1.5f || up > 5.5f) continue;
+                    int key = s / 5 * 5 + (road == path ? 0 : 100000) + (x > 0 ? 1000000 : 0); float over = w - Mathf.Abs(x); if (!hits.TryGetValue(key, out var h) || h.over < over) hits[key] = (over, up, road == path ? "main" : "alt"); bad++;
+                }
+            }
+            foreach (var h in hits) GD.Print($"OVER {h.Value.r} sample {h.Key % 100000} {(h.Key >= 1000000 ? "right" : "left")} by {h.Value.over:0.0} m, {h.Value.y:0.0} up");
+        }
+        GD.Print($"points {all}, over a road {bad}"); GetTree().Quit();
+    }
+}

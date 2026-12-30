@@ -1,0 +1,48 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// Drives the car straight at every loose pile and wreck on Rustfall, at a speed, and says what became of the car and of them.
+public partial class Loose : Node3D
+{
+    static object F(object o, string n) => o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).GetValue(o);
+    async System.Threading.Tasks.Task Wait(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), "physics_frame"); }
+    async System.Threading.Tasks.Task Stress(HoverCraft car, LooseItems loose, List<object> items, Main m)
+    {
+        var cost = new double[2]; var wake = typeof(LooseItems).GetMethod("Wake", BindingFlags.NonPublic | BindingFlags.Instance);
+        for (int round = 0; round < 2; round++)
+        {
+            loose.PutBack(); if (round == 1) for (int i = 0; i < 70; i++) if (F(items[i], "Body") == null) wake.Invoke(loose, new[] { items[i] });
+            var sw = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 240; i++) { if (round == 1 && i % 60 == 0) foreach (Node n in loose.GetChildren()) if (n is RigidBody3D b) b.LinearVelocity += Vector3.Up * 9 + Vector3.Right * 14; await Wait(1); }
+            cost[round] = sw.Elapsed.TotalMilliseconds / 240; GD.Print($"STRESS {loose.Moving} moving: {cost[round]:0.00} ms a tick");
+        }
+        // Leave a few on the road, then drive off.
+        loose.PutBack(); var path = (TrackPath)F(m, "_track"); for (int i = 0; i < 21; i++) { wake.Invoke(loose, new[] { items[i] }); }
+        int k = 0; foreach (Node n in loose.GetChildren()) if (n is RigidBody3D b && !b.IsQueuedForDeletion()) { b.GlobalTransform = new Transform3D(Basis.Identity, path.Points[20 + k * 60] + Vector3.Up * 2 + path.Rights[20 + k * 60] * (k % 5 - 2) * 2); b.LinearVelocity = Vector3.Zero; k++; }
+        car.RequestTeleport(new Transform3D(Basis.Identity, path.Branch.Points[path.Branch.Count / 2] + Vector3.Up * 2)); await Wait(400); int on = items.Count(i => (bool)F(i, "OnRoad")); await Wait(900);
+        int still = items.Count(i => (bool)F(i, "OnRoad")), gone = items.Count(i => (bool)F(i, "Gone")); float near = items.Take(21).Where(i => !(bool)F(i, "Gone")).Min(i => { var p = ((Transform3D)F(i, "At")).Origin; float best = 99; for (int q = 0; q < path.Count; q++) best = Mathf.Min(best, new Vector2(path.Points[q].X - p.X, path.Points[q].Z - p.Z).Length() - path.HalfWidth(q)); return best; });
+        GD.Print($"TIDY on road {on}, after {still}, taken away {gone}, nearest to the road's edge {near:0.0} m"); GetTree().Quit();
+    }
+    public override async void _Ready()
+    {
+        float kmh = float.Parse(OS.GetCmdlineUserArgs()[0]); int every = int.Parse(OS.GetCmdlineUserArgs()[1]), skip = int.Parse(OS.GetCmdlineUserArgs()[2]);
+        var m = new Main(); AddChild(m); ((MainMenu)F(m, "_menu")).Show(MainMenu.Screen.Hidden); m.SetMode(7); await Wait(10);
+        var car = m.GetNode<HoverCraft>("HoverCraft"); var loose = (LooseItems)F(m, "_loose"); var world = (Node3D)F(m, "_world");
+        ((StartCountdown)F(m, "_countdown")).Stop(); car.Held = false; typeof(Main).GetField("_lapTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(m, null);
+        var items = ((System.Collections.IList)F(loose, "_items")).Cast<object>().ToList(); var piles = items.GroupBy(i => (int)F(i, "Pile")).ToList();
+        GD.Print($"LOOSE {items.Count} items, {piles.Count(p => p.Count() > 1)} tyre piles, {piles.Count(p => p.Count() == 1)} wrecks");
+        if (every == 0) { await Stress(car, loose, items, m); return; } if (kmh < 60) Input.ActionPress(InputSetup.Throttle, 0.5f); var space = GetWorld3D().DirectSpaceState; int most = 0; var wall = new List<string>();
+        foreach (var pile in piles.Where((p, i) => i % every == skip))
+        {
+            loose.PutBack(); var home = ((Transform3D)F(pile.First(), "Home")).Origin; bool wreck = pile.Count() == 1;
+            // from whichever side has open ground
+            Vector3 dir = Vector3.Zero; Vector3 start = default;
+            for (int k = 0; k < 12 && dir == Vector3.Zero; k++) { var d = Vector3.Forward.Rotated(Vector3.Up, k * 0.5236f); var from = home - d * 14 + Vector3.Up * 1; var h = space.IntersectRay(PhysicsRayQueryParameters3D.Create(from + Vector3.Up * 6, from + Vector3.Down * 6, 1)); if (h.Count == 0) continue; from = (Vector3)h["position"] + Vector3.Up * 1.3f; if (Mathf.Abs(from.Y - 1.3f - home.Y) > 1.8f || space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, home + Vector3.Up * 1.2f, 3)).Count > 0) continue; dir = d; start = from; }
+            if (dir == Vector3.Zero) { GD.Print("  no way to it"); continue; }
+            car.RequestTeleport(new Transform3D(Basis.LookingAt(dir, Vector3.Up), start)); await Wait(3); car.LinearVelocity = dir * kmh / 3.6f; await Wait(2);
+            float near = 99; Vector3 rel = default; float before = car.LinearVelocity.Length(), after = -1, tilt = 0; int ticks = 0;
+            for (int t = 0; t < 140; t++) { await Wait(1); most = Math.Max(most, loose.Moving); { var r = car.GlobalTransform.AffineInverse() * home; if (r.Length() < near) { near = r.Length(); rel = r; } } tilt = Mathf.Max(tilt, Mathf.RadToDeg(car.GlobalTransform.Basis.Y.AngleTo(Vector3.Up))); if (after < 0 && (car.GlobalPosition - home).Dot(dir) > 5) after = car.LinearVelocity.Length(); }
+            for (ticks = 0; ticks < 2400 && loose.Moving > 0; ticks++) await Wait(1);
+            var far = pile.Select(i => ((Transform3D)F(i, "At")).Origin.DistanceTo(((Transform3D)F(i, "Home")).Origin)).ToList(); int gone = pile.Count(i => (bool)F(i, "Gone")), road = pile.Count(i => (bool)F(i, "OnRoad"));
+            GD.Print($"  {(wreck ? "wreck" : "tyres")} at {home.X:0},{home.Z:0}: car {before * 3.6f:0} > {after * 3.6f:0} km/h, tilt {tilt:0}, moved {string.Join(" ", far.Select(x => x.ToString("0")))} m, still after {(140 + ticks) / 120f:0.0} s, gone {gone}, on road {road}, passed at {rel:0.0}, ground {((Vector3)space.IntersectRay(PhysicsRayQueryParameters3D.Create(home + Vector3.Up * 6, home + Vector3.Down * 9, 1))["position"]).Y - home.Y:0.0}");
+        }
+        GD.Print($"most moving {most}"); GetTree().Quit();
+    }
+}
