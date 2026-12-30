@@ -29,6 +29,19 @@ namespace HoverRacer
         /// <summary>Front-left, front-right, rear-left, rear-right.</summary>
         public Vector3[] Jets { get; init; }
         public float JetRadius { get; init; }
+        // Bank the Swift's whole assembly with the curved wing. The disc and
+        // halo use the same frame as the fan and its housing.
+        internal Vector3 JetMount(int jet, int detail)
+        {
+            return detail > 0 && this == CarHulls.Kite ? Jets[jet] + Vector3.Up * 0.062f : Jets[jet];
+        }
+
+        internal Basis JetOrientation(int jet, int detail)
+        {
+            if (detail == 0 || this != CarHulls.Kite) return CraftModel.JetBasis(jet);
+            float bank = jet < 2 ? 0.49f : 0.63f;
+            return new Basis(Vector3.Back, jet % 2 == 0 ? -bank : bank) * new Basis(Vector3.Right, 0.19f);
+        }
         public CarNozzle[] Nozzles { get; init; }
         public float TrailGap { get; init; } = 0.275f;
         internal HullBuilder Hull { get; init; }

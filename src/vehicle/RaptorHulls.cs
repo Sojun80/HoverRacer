@@ -61,6 +61,11 @@ namespace HoverRacer
         private static void Cockpit(MeshPart glass, float z, float y, Color tint)
         {
             glass.Side = 1;
+            if (glass.Detail > 0)
+            {
+                HullLoft.Bubble(glass, 0, z - 0.065f, y, 0.84f, 0.33f, 0.32f, tint, 0.06f);
+                return;
+            }
             Vector3[][] canopy =
             {
                 Box(0, y - 0.125f, z - 0.96f, 0.14f, 0.055f, 0.035f),
@@ -93,8 +98,8 @@ namespace HoverRacer
             for (int side = -1; side <= 1; side += 2)
             {
                 paint.Side = lines.Side = panels.Side = side;
-                Skin(paint, tub, false, (i, k) => k == 0 ? Coal : Belly);
-                Skin(paint, ski, true, (i, k) => k switch
+                HullLoft.Body(paint, tub, false, (i, k) => k == 0 ? Coal : Belly);
+                var shell = HullLoft.Body(paint, ski, true, (i, k) => k switch
                 {
                     0 or 1 or 7 => Sun,
                     2 or 6 => Honey,
@@ -105,8 +110,48 @@ namespace HoverRacer
                 Vector3 Stripe(int point, float t) => ski[1][point].Lerp(ski[2][point], t) + Vector3.Up * 0.004f;
                 foreach (float t in new[] { 0.27f, 0.54f })
                 {
-                    paint.Quad(Stripe(0, t + 0.18f), Stripe(1, t), Stripe(1, t + 0.12f),
-                        Stripe(0, t + 0.30f), Vector3.Up, Coal);
+                    if (shell == null)
+                    {
+                        paint.Quad(Stripe(0, t + 0.18f), Stripe(1, t), Stripe(1, t + 0.12f),
+                            Stripe(0, t + 0.30f), Vector3.Up, Coal);
+                        continue;
+                    }
+                    Vector3 Mark(float f, float offset)
+                    {
+                        return shell.At(1 + t + (1 - f) * 0.18f + offset, 0.06f + f * 0.88f) + Vector3.Up * 0.009f;
+                    }
+                    int count = 4 * paint.Detail;
+                    for (int j = 0; j < count; j++)
+                    {
+                        float a = (float)j / count, b = (float)(j + 1) / count;
+                        paint.Quad(Mark(a, 0), Mark(b, 0), Mark(b, 0.12f), Mark(a, 0.12f), Vector3.Up, Coal);
+                    }
+                }
+
+                HullDetail.Vent(paint, panels, V(0.94f, 0.43f, 1.11f), V(0.26f, 0, 0), V(0, 0.085f, 0.18f));
+                if (paint.Detail >= 2)
+                {
+                    HullDetail.Vent(paint, lines, V(0.94f, 0.34f, 0.135f), V(0.19f, 0, 0), V(0, 0, 0.165f));
+                    HullDetail.Rail(paint, shell.At(2, 0.98f), shell.At(3, 0.98f), Vector3.Up, 0.024f);
+                    HullDetail.Rail(paint, shell.At(2, 0.02f), shell.At(3, 0.02f), Vector3.Up, 0.024f);
+                    shell.Trim(lines, 1, 4, 2.42f, Vector3.Right, 0.028f);
+                    if (paint.Detail == 3)
+                    {
+                        HullDetail.Vent(paint, panels, V(0.98f, 0.332f, 1.66f), V(0.24f, 0, 0), V(0, -0.119f, 0));
+                    }
+                }
+
+                if (shell != null)
+                {
+                    int steps = 4 * paint.Detail;
+                    for (int j = 0; j < steps; j++)
+                    {
+                        float a = 2f * j / steps, b = 2f * (j + 1) / steps;
+                        Vector3 offset = (Vector3.Up + Vector3.Right) * 0.006f;
+                        lines.Quad(shell.At(5, a) + offset, shell.At(5, b) + offset,
+                            shell.At(4.82f, b) + offset, shell.At(4.82f, a) + offset, offset, Colors.White);
+                    }
+                    continue;
                 }
 
                 // A mint band wraps across the tail and down the outer chamfer.
@@ -155,7 +200,7 @@ namespace HoverRacer
             for (int side = -1; side <= 1; side += 2)
             {
                 paint.Side = lines.Side = panels.Side = side;
-                Skin(paint, delta, false, (i, k) => k switch
+                var deck = HullLoft.Body(paint, delta, false, (i, k) => k switch
                 {
                     0 => i < 3 ? Copper : Plum,
                     1 => Plum.Darkened(0.16f),
@@ -165,11 +210,20 @@ namespace HoverRacer
                     _ => Belly
                 });
                 // Recessed-looking strip on the bevel, clear of the four jet lights.
-                for (int i = 1; i <= 3; i++)
+                deck?.Trim(lines, 1, 4, 3.68f, V(1, 0.5f, -0.15f), 0.045f);
+                for (int i = 1; deck == null && i <= 3; i++)
                 {
                     Vector3 a = delta[i][3].Lerp(delta[i][4], 0.68f);
                     Vector3 b = delta[i + 1][3].Lerp(delta[i + 1][4], 0.68f);
                     Line(lines, a, b, V(1, 0.5f, -0.15f), 0.045f);
+                }
+
+                HullDetail.Vent(paint, panels, V(0.918f, 0.43f, 0.94f), V(0.204f, 0, 0), V(0, 0, 0.184f));
+                if (paint.Detail >= 2)
+                {
+                    HullDetail.Vent(paint, lines, V(1.301f, 0.72f, 1.39f), V(0, -0.18f, -0.11f), V(0, 0, 0.21f));
+                    HullDetail.Rail(paint, deck.At(2, 2.95f), deck.At(3, 2.95f), Vector3.Up, 0.033f);
+                    HullDetail.Rail(paint, deck.At(2, 2.05f), deck.At(3, 2.05f), Vector3.Up);
                 }
 
                 // Vertical knife fins. Leave the centre clear to see the whole turbine.

@@ -16,13 +16,22 @@ namespace HoverRacer
                 Box(0, 0.04f, 0.95f, 1.47f, 0.22f, 0.14f),
                 Box(0, 0.03f, 1.52f, 1.20f, 0.17f, 0.12f)
             };
-            Shell(paint, deck, Pearl, Blue, Iron);
+            if (paint.Detail == 0)
+            {
+                Shell(paint, deck, Pearl, Blue, Iron);
+            }
+            else
+            {
+                OverheadDeck(paint, panels);
+            }
             Canopy(glass, 0, -0.69f, 0.21f, 0.79f, 0.36f, 0.31f);
             Turbine(paint, 0, 0.82f, -0.055f, 1.63f, 0.435f, Blue, Gold);
+            HullDetail.Cowl(paint, panels, 0, 0.82f, 0.435f, 0.16f, 0.81f, Blue);
             Collar(paint, 0, 0.82f, 0.89f, 0.449f, 0.058f, Gold);
             Collar(paint, 0, 0.82f, 1.09f, 0.449f, 0.045f, Gold);
             for (int s = -1; s <= 1; s += 2)
             {
+                HullDetail.Vent(paint, panels, V(s * 1.02f, 0.26f, 0.21f), V(0.19f, 0, 0), V(0, 0, 0.27f));
                 Vector3 a = V(s * 0.59f, 0.24f, -0.29f);
                 Vector3 b = V(s * 0.37f, 0.69f, 0.14f);
                 Vector3 c = V(s * 0.59f, 0.24f, 0.61f);
@@ -34,9 +43,54 @@ namespace HoverRacer
                 Brace(paint, c, d, 0.048f, Gold);
                 Brace(paint, d, e, 0.048f, Gold);
                 Line(lines, V(s * 0.67f, 0.06f, 1.526f), V(s * 1.06f, 0.06f, 1.526f), Vector3.Back, 0.073f);
-                Line(panels, V(s * 1.32f, 0.266f, 0.85f), V(s * 1.27f, 0.266f, -0.56f), Vector3.Up, 0.035f);
+                if (paint.Detail == 0) Line(panels, V(s * 1.32f, 0.266f, 0.85f), V(s * 1.27f, 0.266f, -0.56f), Vector3.Up, 0.035f);
             }
             Hardware(paint, MagpieO, Gold, 0.19f, 0.30f);
+        }
+
+        // The O has a narrow prow flowing into two broad jet decks. Roll the
+        // blue shoulders under the white skin, then draw in behind the rear fans.
+        private static void OverheadDeck(MeshPart paint, MeshPart panels)
+        {
+            Vector3[] Deck(float z, float width, float crown, float top, float keel)
+            {
+                float h = top - keel;
+                return new[]
+                {
+                    V(0, crown, z), V(width * 0.27f, crown - h * 0.02f, z),
+                    V(width * 0.43f, top, z), V(width * 0.82f, top, z),
+                    V(width * 0.94f, top - h * 0.08f, z), V(width, top - h * 0.34f, z),
+                    V(width * 0.97f, top - h * 0.66f, z), V(width * 0.79f, keel, z),
+                    V(0, keel, z)
+                };
+            }
+            Vector3[][] deck =
+            {
+                Deck(-2.34f, 0.040f, 0.040f, 0.018f, -0.055f),
+                Deck(-1.88f, 0.355f, 0.158f, 0.10f, -0.11f),
+                Deck(-1.38f, 0.588f, 0.224f, 0.15f, -0.15f),
+                Deck(-0.89f, 1.161f, 0.276f, 0.224f, -0.182f),
+                Deck(-0.48f, 1.396f, 0.294f, 0.26f, -0.187f),
+                Deck( 0.16f, 1.435f, 0.284f, 0.26f, -0.199f),
+                Deck( 0.82f, 1.470f, 0.278f, 0.26f, -0.181f),
+                Deck( 1.23f, 1.397f, 0.246f, 0.231f, -0.154f),
+                Deck( 1.52f, 1.158f, 0.202f, 0.178f, -0.13f)
+            };
+            for (int side = -1; side <= 1; side += 2)
+            {
+                paint.Side = panels.Side = side;
+                var skin = HullLoft.Body(paint, deck, false, (i, k) => k switch
+                {
+                    0 => Pearl,
+                    1 => i < 3 ? Blue : Pearl.Darkened(0.08f),
+                    2 => Pearl,
+                    3 => Blue,
+                    4 => Blue.Darkened(0.1f),
+                    5 => Iron,
+                    _ => Black
+                });
+                skin.Trim(panels, 1, 7, 3.52f, V(0.3f, 1, 0), 0.036f);
+            }
         }
 
         // Move the two halves of an oval apart to leave long flat sides on the U's duct.
@@ -61,8 +115,21 @@ namespace HoverRacer
                 Box(0, 0.23f, 1.43f, 1.26f, 0.11f, 0.087f),
                 Box(0, 0.22f, 1.68f, 0.98f, 0.095f, 0.07f)
             };
+            if (paint.Detail > 0)
+            {
+                deck[0] = Box(0, 0.24f, -2.06f, 0.29f, 0.054f, 0.04f);
+                deck[1] = Box(0, 0.24f, -1.53f, 1.13f, 0.092f, 0.06f);
+            }
             Shell(paint, deck, Jade, Mint, Iron);
             Canopy(glass, 0, -0.12f, 0.34f, 1.19f, 0.56f, 0.193f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                HullDetail.Vent(paint, panels, V(side * 0.79f, 0.34f, 1.12f), V(0.254f, 0, 0), V(0, 0, 0.28f));
+                if (paint.Detail >= 2)
+                {
+                    HullDetail.Vent(paint, lines, V(side * 0.99f, 0.34f, 0.07f), V(0.17f, 0, 0), V(0, 0, 0.255f));
+                }
+            }
             Vector3[][] duct =
             {
                 Duct(-1.79f, 0.245f, 0.63f), Duct(-1.60f, 0.283f, 0.68f),
@@ -104,12 +171,15 @@ namespace HoverRacer
                 Box(0, 0.12f, 0.77f, 0.415f, 0.31f, 0.102f),
                 Box(0, 0.09f, 1.63f, 0.34f, 0.25f, 0.082f)
             };
+            HullDetail.Vent(paint, panels, V(0, 0.388f, 1.17f), V(0.22f, 0, 0), V(0, -0.033f, 0.31f));
             Shell(paint, chassis, Ember, Copper, Iron);
             Canopy(glass, 0, -0.30f, 0.40f, 0.84f, 0.29f, 0.275f);
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * 1.22f;
                 Turbine(paint, x, 0.25f, -1.51f, 1.75f, 0.52f, Iron, Gold);
+                HullDetail.Cowl(paint, panels, x, 0.25f, 0.52f, -1.07f, -0.085f, Iron);
+                HullDetail.Cowl(paint, panels, x, 0.25f, 0.52f, 0.16f, 1.31f, Ember);
                 Collar(paint, x, 0.25f, -1.20f, 0.555f, 0.086f, Ember);
                 Collar(paint, x, 0.25f, 0.04f, 0.56f, 0.073f, Steel);
                 Collar(paint, x, 0.25f, 1.43f, 0.55f, 0.072f, Ember);

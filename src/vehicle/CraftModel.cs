@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace HoverRacer
 {
     /// <summary>
-    /// The look of the player's craft, built as low-poly meshes in code: jets, engine
+    /// The look of the player's craft, built as tiered meshes in code: jets, engine
     /// glow, flames and trails for any CarShape, plus the first car's own hull (the
     /// Kingfisher: the pale arrowhead on dark, cyan-edged wings from the cover of the
     /// design plan). Other cars' hulls are in CarHulls.cs.
@@ -70,7 +70,7 @@ namespace HoverRacer
             _shape = shape;
             _flames = new MeshInstance3D[shape.Nozzles.Length];
             Name = "CraftModel";
-            BuildBody();
+            ApplyDetail(SceneryDetail.Level);
             BuildJets();
             BuildExhaust();
             for (int j = 0; j < 4; j++)
@@ -190,26 +190,75 @@ namespace HoverRacer
             return new Vector3(x, y + Sweep(x), Z(v));
         }
 
-        private void BuildBody()
+        private MeshInstance3D _hull;
+        private int _detail = -1;
+
+        public override void _EnterTree()
         {
-            var paint = new MeshPart();
-            var glass = new MeshPart();
-            var lines = new MeshPart();
-            var panels = new MeshPart();
+            SceneryDetail.Changed += ApplyDetail;
+            ApplyDetail(SceneryDetail.Level);
+        }
+
+        public override void _ExitTree()
+        {
+            SceneryDetail.Changed -= ApplyDetail;
+        }
+
+        private void ApplyDetail(float level)
+        {
+            // PLAIN and LOW use the original Build 16 hulls.
+            int detail = Mathf.Clamp(Mathf.RoundToInt(level * 4) - 1, 0, 3);
+            if (detail == _detail) return;
+            _detail = detail;
+
+            var paint = new MeshPart { Detail = detail };
+            var glass = new MeshPart { Detail = detail };
+            var lines = new MeshPart { Detail = detail };
+            var panels = new MeshPart { Detail = detail };
             _shape.Hull(paint, glass, lines, panels);
+            if (detail > 0)
+            {
+                paint.Side = lines.Side = panels.Side = 1;
+                HullDetail.Build(_shape, paint, lines, panels);
+            }
 
             Color accent = _shape.Accent;
             var paintMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.1f, Roughness = 0.62f };
             var glassMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.55f, Roughness = 0.14f };
             var lineMaterial = new StandardMaterial3D { AlbedoColor = accent * 0.25f, EmissionEnabled = true, Emission = accent, EmissionEnergyMultiplier = 1.25f };
-            _panelMaterial = new StandardMaterial3D { AlbedoColor = accent * 0.35f, EmissionEnabled = true, Emission = accent, Roughness = 0.35f };
+            _panelMaterial ??= new StandardMaterial3D { AlbedoColor = accent * 0.35f, EmissionEnabled = true, Emission = accent, Roughness = 0.35f };
 
             var mesh = new ArrayMesh();
             paint.AddTo(mesh, paintMaterial);
             glass.AddTo(mesh, glassMaterial);
             lines.AddTo(mesh, lineMaterial);
             panels.AddTo(mesh, _panelMaterial);
-            AddMesh("Hull", mesh, null, true);
+            if (_hull == null)
+            {
+                _hull = AddMesh("Hull", mesh, null, true);
+            }
+            else
+            {
+                // Keep race paint overrides, ghost visibility and live engine state.
+                TriangleCount += CountTriangles(mesh) - CountTriangles((ArrayMesh)_hull.Mesh);
+                _hull.Mesh = mesh;
+                for (int j = 0; j < _shape.Jets.Length; j++)
+                {
+                    PositionJet(j, GetNode<MeshInstance3D>($"Jet{j}"));
+                }
+            }
+
+            Finish(paintMaterial);
+            if (_hull.GetSurfaceOverrideMaterial(0) is StandardMaterial3D tinted) Finish(tinted);
+
+            void Finish(StandardMaterial3D material)
+            {
+                material.Roughness = detail == 0 ? 0.62f : 0.49f - 0.055f * detail;
+                material.Metallic = 0.1f + 0.055f * detail;
+                material.ClearcoatEnabled = detail >= 2;
+                material.Clearcoat = detail == 3 ? 0.55f : 0.28f;
+                material.ClearcoatRoughness = 0.22f;
+            }
         }
 
         internal static float WingTipZ => Z(200);
@@ -254,12 +303,17 @@ namespace HoverRacer
                     lines.Quad(wing[i] + lift, wing[j] + lift, inset[j] + lift, inset[i] + lift, up, Cyan);
                     lines.Quad(wing[i] + lift, wing[j] + lift, wing[j] - lift, wing[i] - lift, outward, Cyan);
 
-                    // Wing top, from the line in to the body's skirt.
+                    // Keep the swept wing below the lift fans.
                     Color tone = i % 2 == 0 ? Navy : Navy.Lerp(NavyDark, 0.35f);
                     paint.Quad(inset[i] + lift, inset[j] + lift, Low(skirt[j]), Low(skirt[i]), up, tone);
-
-                    // Body side wall.
-                    paint.Quad(body[i], body[j], Low(skirt[j]), Low(skirt[i]), Outward(body[i], body[j]) + up * 0.3f, PaleShade);
+                    if (paint.Detail == 0)
+                    {
+                        paint.Quad(body[i], body[j], Low(skirt[j]), Low(skirt[i]), Outward(body[i], body[j]) + up * 0.3f, PaleShade);
+                    }
+                    else
+                    {
+                        paint.Tri(Low(skirt[i]), Low(skirt[j]), lift, up, Navy);
+                    }
 
                     // Underside: out to a flat keel.
                     Vector3 k0 = keel[i], k1 = keel[j];
@@ -270,18 +324,48 @@ namespace HoverRacer
                 // Hover strip along the belly, seen on jumps.
                 lines.Quad(new Vector3(0.22f, -0.235f, -0.35f), new Vector3(0.34f, -0.235f, -0.35f), new Vector3(0.34f, -0.235f, 0.75f), new Vector3(0.22f, -0.235f, 0.75f), Vector3.Down, Cyan);
 
-                BuildDeck(paint, body);
-                BuildCanopy(glass, lines, paint);
+                if (paint.Detail == 0)
+                {
+                    BuildDeck(paint, body);
+                    BuildCanopy(glass, lines, paint);
+                }
+                else
+                {
+                    RoundedDeck(paint, glass, lines);
+                }
                 BuildPanels(panels, paint);
                 BuildTailBlock(paint);
             }
 
             paint.Side = 1;
+            HullDetail.Vent(paint, panels, new Vector3(0, 0.454f, 1.04f),
+                Vector3.Right * 0.20f, new Vector3(0, -0.033f, 0.19f));
             BuildNozzles(paint);
             BuildJetPods(paint);
         }
 
         /// <summary>The faceted top of the pale body (one half).</summary>
+        private static void RoundedDeck(MeshPart paint, MeshPart glass, MeshPart lines)
+        {
+            Vector3[][] shell =
+            {
+                HullKit.Half(-1.94f, 0.076f, 0.04f, 0.07f, 0.06f, 0.046f, 0.04f, 0.01f),
+                HullKit.Half(-1.19f, 0.221f, 0.20f, 0.18f, 0.34f, 0.091f, 0.27f, 0.01f),
+                HullKit.Half(-0.63f, 0.328f, 0.35f, 0.265f, 0.615f, 0.131f, 0.55f, 0.01f),
+                HullKit.Half( 0.08f, 0.42f, 0.47f, 0.34f, 1.18f, 0.199f, 1.05f, 0.01f),
+                HullKit.Half( 0.55f, 0.44f, 0.55f, 0.40f, 1.29f, 0.224f, 1.17f, 0.01f),
+                HullKit.Half( 1.01f, 0.39f, 0.48f, 0.36f, 1.03f, 0.185f, 0.9f, 0.01f),
+                HullKit.Half( 1.45f, 0.23f, 0.34f, 0.221f, 0.62f, 0.152f, 0.51f, 0.01f)
+            };
+            var skin = HullLoft.Body(paint, shell, false, (i, k) => k < 2 ? Pale : PaleShade);
+            skin.Trim(lines, 1, 4, 0.82f, Vector3.Up, 0.035f);
+            if (paint.Side == 1)
+            {
+                HullLoft.Bubble(glass, 0, -0.26f, 0.343f, 0.93f, 0.364f, 0.337f,
+                    new Color("#17405c"), 0.107f);
+            }
+        }
+
         private static void BuildDeck(MeshPart paint, Vector3[] b)
         {
             var up = Vector3.Up;
@@ -356,6 +440,9 @@ namespace HoverRacer
             glass.Tri(peak, tail, peakSide, up, glass1);
             glass.Tri(peakSide, tail, rear, up + Vector3.Back, glass2);
             glass.Tri(tail, rearMid, rear, Vector3.Back + up, glass2);
+            HullDetail.Rail(paint, peak, peakSide, up);
+            HullDetail.Rail(paint, peakSide, side, up + Vector3.Right);
+            HullDetail.Rail(paint, peakSide, rear, up + Vector3.Right);
 
             // Glowing trim round the base.
             Vector3 raise = new Vector3(0.0f, 0.018f, 0.0f);
@@ -378,6 +465,18 @@ namespace HoverRacer
             // The two bright flaps near the tail, raised off the deck like air brakes.
             Vector3 a = P(99.2f, 235.6f, 0.17f), b = P(112, 214.8f, 0.13f), c = P(76.8f, 203.6f, 0.23f), d = P(59.2f, 224.4f, 0.34f);
             panels.Quad(a, b, c, d, Vector3.Up, Cyan);
+            if (paint.Detail >= 2)
+            {
+                // Split the luminous brake panel along its two original triangles.
+                int ribs = paint.Detail == 3 ? 5 : 3;
+                for (int i = 1; i < ribs; i++)
+                {
+                    float t = (float)i / ribs;
+                    Vector3 bend = a.Lerp(c, t);
+                    HullDetail.Rail(paint, a.Lerp(b, t), bend, Vector3.Up, 0.015f);
+                    HullDetail.Rail(paint, bend, d.Lerp(c, t), Vector3.Up, 0.015f);
+                }
+            }
             var under = new Vector3(0.0f, -0.065f, 0.0f);
             paint.Quad(a + under, b + under, c + under, d + under, Vector3.Down, Dark);
             Vector3 centre = (a + b + c + d) * 0.25f;
@@ -407,7 +506,7 @@ namespace HoverRacer
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 c = new Vector3(NozzleCentre.X * side, NozzleCentre.Y, NozzleCentre.Z);
-                const int n = 8;
+                int n = paint.Sides(8);
                 for (int i = 0; i < n; i++)
                 {
                     Vector3 d0 = Around(i, n), d1 = Around(i + 1, n);
@@ -431,7 +530,7 @@ namespace HoverRacer
 
         private static void BuildJetPods(MeshPart paint)
         {
-            const int n = 12;
+            int n = paint.Sides(12);
             for (int j = 0; j < 4; j++)
             {
                 // A low blister: its open end faces up and back with the jet disc in it,
@@ -491,11 +590,17 @@ namespace HoverRacer
             {
                 _jetMaterials[j] = new StandardMaterial3D { EmissionEnabled = true, Roughness = 1.0f, MetallicSpecular = 0.1f } /* no sun glint, or an idle jet looks lit */;
                 _jetHaloMaterials[j] = GlowMaterial();
-                var t = new Transform3D(JetBasis(j), _shape.Jets[j]);
-                AddMesh($"Jet{j}", discMesh, _jetMaterials[j], false).Transform = t.TranslatedLocal(new Vector3(0.0f, 0.005f, 0.0f));
+                var discNode = AddMesh($"Jet{j}", discMesh, _jetMaterials[j], false);
                 _jetHalos[j] = AddMesh($"JetHalo{j}", haloMesh, _jetHaloMaterials[j], false);
-                _jetHalos[j].Transform = t.TranslatedLocal(new Vector3(0.0f, 0.06f, 0.0f));
+                PositionJet(j, discNode);
             }
+        }
+
+        private void PositionJet(int j, MeshInstance3D disc)
+        {
+            var t = new Transform3D(_shape.JetOrientation(j, _detail), _shape.JetMount(j, _detail));
+            disc.Transform = t.TranslatedLocal(new Vector3(0, 0.005f, 0));
+            _jetHalos[j].Transform = t.TranslatedLocal(new Vector3(0, 0.06f, 0));
         }
 
         private void BuildExhaust()
@@ -574,7 +679,7 @@ namespace HoverRacer
             part.Fade(bulge + d0 * radius, bulge + d1 * radius, tip, alpha * 0.7f, alpha * 0.7f, 0.0f);
         }
 
-        private MeshInstance3D AddMesh(string name, Mesh mesh, Material material, bool shadow)
+        private MeshInstance3D AddMesh(string name, ArrayMesh mesh, Material material, bool shadow)
         {
             var node = new MeshInstance3D
             {
@@ -584,12 +689,18 @@ namespace HoverRacer
                 CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             };
             AddChild(node);
+            TriangleCount += CountTriangles(mesh);
+            return node;
+        }
+
+        private static int CountTriangles(ArrayMesh mesh)
+        {
+            int count = 0;
             for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             {
-                TriangleCount += mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+                count += mesh.SurfaceGetArrayLen(s) / 3;
             }
-
-            return node;
+            return count;
         }
 
         /// <summary>Unlit, see-through, adds light to whatever is behind it.</summary>
@@ -650,7 +761,7 @@ namespace HoverRacer
         }
 
         /// <summary>
-        /// Collects flat-shaded triangles for one material. Every face is given a
+        /// Collects triangles for one material. Flat faces are given a
         /// rough outward direction and is flipped to match, so nothing ends up
         /// inside out, on either side of the mirror line.
         /// </summary>
@@ -658,10 +769,31 @@ namespace HoverRacer
         {
             /// <summary>1 = as given, -1 = mirrored to the left half.</summary>
             public int Side { get; set; } = 1;
+            public int Detail { get; init; }
+            public int Sides(int original) => original * (Detail + 1);
 
             private readonly List<Vector3> _points = new List<Vector3>();
             private readonly List<Vector3> _normals = new List<Vector3>();
             private readonly List<Color> _colors = new List<Color>();
+
+            // Loft grids run clockwise round the body and from nose to tail.
+            // Mirroring the grid also reverses its winding.
+            public void SmoothQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+                Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Color color)
+            {
+                Vector3 mirror = new Vector3(Side, 1, 1);
+                if (Side < 0)
+                {
+                    (b, d) = (d, b);
+                    (nb, nd) = (nd, nb);
+                }
+                Add(a * mirror, na * mirror, color);
+                Add(b * mirror, nb * mirror, color);
+                Add(c * mirror, nc * mirror, color);
+                Add(a * mirror, na * mirror, color);
+                Add(c * mirror, nc * mirror, color);
+                Add(d * mirror, nd * mirror, color);
+            }
 
             public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, Color color)
             {
@@ -676,7 +808,7 @@ namespace HoverRacer
                 c.X *= Side;
                 outward.X *= Side;
                 Vector3 normal = (b - a).Cross(c - a);
-                if (normal.LengthSquared() < 1e-9f)
+                if (normal.LengthSquared() < (Detail == 0 ? 1e-9f : 1e-13f))
                 {
                     return; // no area
                 }

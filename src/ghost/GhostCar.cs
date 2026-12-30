@@ -43,16 +43,34 @@ void fragment() {
         private static readonly StringName FadeName = "fade"; // kept, so no new name is made every frame
         private ShaderMaterial _material;
         private MeshInstance3D _hull;
+        private CarShape _shape;
+
+        public override void _EnterTree()
+        {
+            SceneryDetail.Changed += RefreshHull;
+            if (_hull != null) RefreshHull(SceneryDetail.Level);
+        }
+
+        public override void _ExitTree()
+        {
+            SceneryDetail.Changed -= RefreshHull;
+        }
+
+        private void RefreshHull(float level)
+        {
+            if (_shape != null) _hull.Mesh = HullMesh(_shape);
+        }
 
         public override void _Ready()
         {
+            _shape = Player.Profile.Shape;
             _material = new ShaderMaterial { Shader = new Shader { Code = Look } };
             _material.SetShaderParameter("body", new Color(1.0f, 0.72f, 0.22f));
             _material.SetShaderParameter("edge", new Color(1.0f, 0.95f, 0.7f));
             AddChild(_hull = new MeshInstance3D
             {
                 Name = "GhostHull",
-                Mesh = HullMesh(Player.Profile.Shape),
+                Mesh = HullMesh(_shape),
                 MaterialOverride = _material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
@@ -61,6 +79,7 @@ void fragment() {
 
         public void SetShape(CarShape shape)
         {
+            _shape = shape;
             _hull.Mesh = HullMesh(shape);
         }
 

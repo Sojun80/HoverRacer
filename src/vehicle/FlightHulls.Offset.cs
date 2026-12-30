@@ -67,6 +67,9 @@ namespace HoverRacer
             Shell(paint, pod, body, body.Darkened(0.21f), Iron);
             Canopy(glass, x, 0.065f, 0.546f, trim ? 0.87f : 0.60f, 0.212f, 0.21f);
             Turbine(paint, engine, 0.20f, -1.56f, 1.67f, 0.52f, trim ? Iron : Blue, Gold);
+            HullDetail.Cowl(paint, panels, engine, 0.20f, 0.52f, -1.32f, -0.01f, trim ? Iron : Blue);
+            HullDetail.Cowl(paint, panels, engine, 0.20f, 0.52f, 0.38f, 1.32f, trim ? Iron : Blue);
+            HullDetail.Vent(paint, lines, V(x, 0.441f, 1.31f), V(0.20f, 0, 0), V(0, -0.086f, 0.24f));
             Collar(paint, engine, 0.20f, 0.10f, 0.548f, 0.059f, Gold);
             Collar(paint, engine, 0.20f, 0.29f, 0.548f, 0.041f, Gold);
             for (int i = 0; i < 3; i++)
@@ -81,6 +84,7 @@ namespace HoverRacer
             if (trim)
             {
                 Turbine(paint, -1.36f, 0.13f, -0.78f, 1.25f, 0.27f, Gold, Iron);
+                HullDetail.Cowl(paint, panels, -1.36f, 0.13f, 0.27f, -0.58f, 0.255f, Gold);
                 Collar(paint, -1.36f, 0.13f, 0.35f, 0.28f, 0.05f, Iron);
                 Brace(paint, V(-0.68f, 0.18f, -0.73f), V(-1.20f, 0.18f, -0.40f), 0.054f, Gold);
                 Brace(paint, V(-0.68f, 0.18f, 0.41f), V(-1.20f, 0.18f, -0.40f), 0.042f, Gold);

@@ -85,13 +85,18 @@ namespace HoverRacer
         // Closed chamfered sections for fuselages. Every row runs clockwise from the roof.
         private static void Shell(MeshPart part, Vector3[][] rows, Color roof, Color bevel, Color flank)
         {
-            Skin(part, rows, true, (i, k) => k == 0 ? roof : (k == 1 || k == 7) ? bevel :
+            HullLoft.Body(part, rows, true, (i, k) => k == 0 ? roof : (k == 1 || k == 7) ? bevel :
                 (k == 2 || k == 6) ? flank : Black);
         }
 
         // A slim, faceted teardrop sunk into the deck. The base of the glass is below y.
         private static void Canopy(MeshPart glass, float x, float z, float y, float length, float width, float rise)
         {
+            if (glass.Detail > 0)
+            {
+                HullLoft.Bubble(glass, x, z, y, length, width, rise, Glass);
+                return;
+            }
             Vector3[][] rows =
             {
                 Ring(x, y - 0.055f, z - length, width * 0.30f, 0.078f, 10),
@@ -123,10 +128,10 @@ namespace HoverRacer
         {
             Vector3[][] rows =
             {
-                Ring(x, y, z - width, radius * 0.93f, radius * 0.93f, 16),
-                Ring(x, y, z - width * 0.76f, radius, radius, 16),
-                Ring(x, y, z + width * 0.76f, radius, radius, 16),
-                Ring(x, y, z + width, radius * 0.93f, radius * 0.93f, 16)
+                Ring(x, y, z - width, radius * 0.93f, radius * 0.93f, p.Sides(16)),
+                Ring(x, y, z - width * 0.76f, radius, radius, p.Sides(16)),
+                Ring(x, y, z + width * 0.76f, radius, radius, p.Sides(16)),
+                Ring(x, y, z + width, radius * 0.93f, radius * 0.93f, p.Sides(16))
             };
             Skin(p, rows, true, (i, k) => color, false, false);
         }
@@ -135,7 +140,7 @@ namespace HoverRacer
         private static void Turbine(MeshPart p, float x, float y, float front, float rear,
             float radius, Color housing, Color lip)
         {
-            const int count = 16;
+            int count = p.Sides(16);
             float r = radius;
             Vector3[] outer = Ring(x, y, front, r * 0.97f, r * 0.97f, count);
             Vector3[] bore = Ring(x, y, front, r * 0.82f, r * 0.82f, count);

@@ -575,6 +575,13 @@ and more scenery. HIGH adds shadows from the small scenery pieces and
 shading in corners. MAX adds a sharper shadow map
 and 4x anti-aliasing, and costs the most.
 
+Cars follow the same DETAIL row in the garage and on the track. PLAIN and
+LOW keep the Build 16 models. MEDIUM introduces curved bodies and canopies,
+rounded housings, lift fans, exhaust petals and cooling vents. HIGH and MAX
+sample the curves more finely. HIGH adds clearcoat and illuminated trim.
+MAX adds finer blades, hub lights and inner nozzle vanes.
+These changes are visual only and leave handling and collision unchanged.
+
 Above PLAIN, Riviera Keys and Midnight Skyway also get their finer road surfaces:
 tarmac, setts in the old town, a concrete bridge deck, tiled tunnels, and dark
 plates that pick up the neon in the city. Riviera Keys gets a

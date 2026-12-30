@@ -26,6 +26,7 @@ namespace HoverRacer
             };
             Shell(paint, spindle, Violet, Indigo, Iron);
             Canopy(glass, 0, -0.10f, 0.378f, 1.09f, 0.30f, 0.147f);
+            HullDetail.Vent(paint, panels, V(0, 0.373f, 1.336f), V(0.21f, 0, 0), V(0, -0.003f, 0.31f));
             Hardware(paint, Lyrebird, Indigo, 0.17f, 0);
         }
 
@@ -52,7 +53,7 @@ namespace HoverRacer
 
         private static void Halo(MeshPart paint, MeshPart light, float y, bool upper)
         {
-            const int steps = 40;
+            int steps = paint.Sides(40);
             Vector3[] start = HaloSection(0, y, upper);
             Vector3[] a = start;
             for (int i = 1; i <= steps; i++)
@@ -69,6 +70,21 @@ namespace HoverRacer
                     Color color = k == 0 ? top : k == 1 ? top.Darkened(0.12f) : top.Darkened(0.43f);
                     MeshPart part = lit ? light : paint;
                     part.Quad(a[k], a[j], b[j], b[k], normal, lit ? Colors.White : color);
+                }
+                if (paint.Detail > 0 && upper)
+                {
+                    // Segmented power rail follows the same ellipse as the halo.
+                    int segment = (i - 1) % (steps / 20);
+                    void Rail(MeshPart part, float from, float to, float lift, Color color)
+                    {
+                        Vector3 h = Vector3.Up * lift;
+                        part.Quad(a[0].Lerp(a[1], from) + h, a[0].Lerp(a[1], to) + h,
+                            b[0].Lerp(b[1], to) + h, b[0].Lerp(b[1], from) + h, Vector3.Up, color);
+                    }
+                    Rail(paint, 0.61f, 0.87f, 0.004f, Indigo);
+                    if (segment > 0) Rail(light, 0.69f, 0.78f, 0.008f, Colors.White);
+                    if (paint.Detail >= 2 && segment == 0) Rail(paint, 0.05f, 0.58f, 0.004f, Violet);
+                    if (paint.Detail == 3) Rail(paint, 0.13f, 0.20f, 0.008f, Pearl);
                 }
                 a = b;
             }

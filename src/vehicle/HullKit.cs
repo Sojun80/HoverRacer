@@ -5,8 +5,7 @@ using MeshPart = HoverRacer.CraftModel.MeshPart;
 namespace HoverRacer
 {
     /// <summary>
-    /// Building blocks for low-poly car hulls: skins over cross sections, flat wings and
-    /// fins with glowing edges, jet pods and exhausts. Everything is flat shaded.
+    /// Building blocks for car hulls, wings, fins, jet pods and exhausts.
     /// Parts on the right-hand side are mirrored by drawing them again with MeshPart.Side = -1.
     /// </summary>
     internal static class HullKit
@@ -117,15 +116,21 @@ namespace HoverRacer
         }
 
         /// <summary>The collar round one of the four corner jets, reaching down into the body.</summary>
-        public static void JetPod(MeshPart paint, int jet, Vector3 at, float radius, float depth, Color side, Color rim, Color inside)
+        public static void JetPod(MeshPart paint, int jet, Vector3 at, float radius, float depth,
+            Color side, Color rim, Color inside, Basis? wing = null)
         {
-            const int n = 10;
-            var t = new Transform3D(CraftModel.JetBasis(jet), at);
+            int n = paint.Sides(10);
+            var t = new Transform3D(wing ?? CraftModel.JetBasis(jet), at);
             for (int i = 0; i < n; i++)
             {
                 Vector3 d0 = Flat(i, n), d1 = Flat(i + 1, n), lip = new Vector3(0, 0.03f, 0), mid = d0 + d1;
                 Vector3 r0 = t * (d0 * radius * 1.24f), r1 = t * (d1 * radius * 1.24f);
                 Vector3 foot0 = r0 * new Vector3(1, 0, 1) + d0 * radius * 0.25f + Vector3.Up * (at.Y - depth), foot1 = r1 * new Vector3(1, 0, 1) + d1 * radius * 0.25f + Vector3.Up * (at.Y - depth);
+                if (wing.HasValue)
+                {
+                    foot0 = t * (d0 * radius * 1.41f - Vector3.Up * depth);
+                    foot1 = t * (d1 * radius * 1.41f - Vector3.Up * depth);
+                }
                 paint.Quad(r0, r1, foot1, foot0, mid + Vector3.Up * 0.3f, side);
                 paint.Quad(r0, r1, t * (d1 * radius * 1.1f + lip), t * (d0 * radius * 1.1f + lip), t.Basis * (mid + Vector3.Up), rim);
                 paint.Quad(t * (d0 * radius * 1.1f + lip), t * (d1 * radius * 1.1f + lip), t * (d1 * radius), t * (d0 * radius), t.Basis * (Vector3.Up - mid * 0.3f), inside);
@@ -136,6 +141,7 @@ namespace HoverRacer
         /// <summary>An exhaust: a tube flaring to a bright rim, dark inside. length is how far it runs forward.</summary>
         public static void Exhaust(MeshPart paint, CarNozzle nozzle, float length, int sides, Color skin, Color rim, Color inside, float plug = 0.0f)
         {
+            sides = paint.Sides(sides);
             Vector3 c = nozzle.Centre;
             float rx = nozzle.Radius * nozzle.Stretch.X, ry = nozzle.Radius * nozzle.Stretch.Y;
             Vector3[] At(float z, float s) => Ring(c.X, c.Y, c.Z + z, rx * s, ry * s, sides);
