@@ -305,7 +305,7 @@ namespace HoverRacer
         {
             SendAll(NetPacket.Make(NetMessage.Lobby, w =>
             {
-                w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); w.Write((byte)Options.AlternateLaps); w.Write((byte)Options.Computers); w.Write((byte)Options.Level); w.Write(Options.CatchUp); WriteLight(w); w.Write(Now != Phase.Lobby);
+                w.Write((byte)Options.Mode); w.Write((byte)Options.Laps); w.Write((byte)Options.AlternateLaps); w.Write((byte)Options.Computers); w.Write((byte)Options.Level); w.Write(Options.CatchUp); w.Write(Options.Obstacles); WriteLight(w); w.Write(Now != Phase.Lobby);
                 w.Write((byte)_players.Count);
                 foreach (NetPlayer p in _players)
                 {
@@ -379,7 +379,7 @@ namespace HoverRacer
             RaceGoingOn = false;
             Now = Phase.Loading;
             var grid = seats.Select(s => new Entrant(s.Name, s.Owner != MyId ? Driver.Remote : (s.Computer ? Driver.Computer : Driver.Player), s.Paint, s.Car, RemoteComputer: s.Computer && s.Owner != MyId)).ToList();
-            SetUpRace?.Invoke(new RaceSetup(mode, laps, grid) { Level = Options.Level, CatchUp = Options.CatchUp, Light = Options.Light, AlternateLaps = RaceSetup.FitAlternate(mode, laps, Options.AlternateLaps) }, _tuning);
+            SetUpRace?.Invoke(new RaceSetup(mode, laps, grid) { Level = Options.Level, CatchUp = Options.CatchUp, Obstacles = Options.Obstacles, Light = Options.Light, AlternateLaps = RaceSetup.FitAlternate(mode, laps, Options.AlternateLaps) }, _tuning);
         }
 
         /// <summary>This PC has the race loaded and its cars on the grid.</summary>
@@ -850,6 +850,7 @@ namespace HoverRacer
             Options.Computers = r.ReadByte();
             Options.Level = (AiLevel)Math.Min((int)r.ReadByte(), (int)AiLevel.Hard);
             Options.CatchUp = r.ReadBoolean();
+            Options.Obstacles = r.ReadBoolean();
             Options.Light = LightChoice.From(r.ReadByte(), r.ReadByte());
             bool racing = r.ReadBoolean();
             RaceGoingOn = racing && Now == Phase.Lobby;

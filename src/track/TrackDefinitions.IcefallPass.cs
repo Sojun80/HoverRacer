@@ -146,6 +146,7 @@ namespace HoverRacer
             path.Snowfields.Village = (At(m.End - 216.0f), At(m.Pines - 20.0f));
             path.Snowfields.Stadium = (At(m.Bowl - 20.0f), At(m.BowlEnd + 60.0f));
             path.Snowfields.Pines = (At(m.Pines - 60.0f), At(m.Hairpin2End + 80.0f));
+            path.Snowfields.Snowmen = new[] { (At(m.Pines - 122.0f), 4, 32.0f), (At(m.LakeEnd - 132.0f), 6, 54.0f) };
             AddGlacierCave(path, b, m, lake);
             return path;
         }

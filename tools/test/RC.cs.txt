@@ -14,7 +14,7 @@ public partial class RC : Node
         _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden);
         var grid = new List<Entrant>(); int n = (int)F("cars", 8);
         for (int i = 0; i < n; i++) grid.Add(new Entrant($"P{i + 1}", F("player", 1) > 0 && i == n - 1 ? Driver.Player : Driver.Computer, i, F("mix", 0) > 0 ? CarProfile.All[i % CarProfile.All.Length].Id : ""));
-        ulong t0 = Time.GetTicksMsec(); _r = _m.StartRace(new RaceSetup((int)F("mode", 1), (int)F("laps", 4), grid)); GD.Print($"set up in {Time.GetTicksMsec() - t0} ms");
+        ulong t0 = Time.GetTicksMsec(); _r = _m.StartRace(new RaceSetup((int)F("mode", 1), (int)F("laps", 4), grid) { Obstacles = F("men", 0) > 0 }); if (_m.FindChild("Snowmen", true, false) is Obstacles men) { int hits = 0; men.Struck += _ => { hits++; if (hits % 10 == 1) GD.Print($"snowmen hit so far {hits}"); }; } GD.Print($"set up in {Time.GetTicksMsec() - t0} ms");
         foreach (var c in _r.Racers) GD.Print($"{c.Name} {c.Craft.Profile.Name}: {c.Craft.Mass:0} kg, accel {c.Craft.Tuning.Acceleration:0}, top {c.Craft.BaseTopSpeed * 3.6f:0}, boost push {c.Craft.Tuning.Energy.Push:0}, nozzles {c.Craft.Model.FindChildren("Flame*", "", true, false).Count}");
         Hook();
     }

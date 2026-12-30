@@ -1,8 +1,9 @@
 using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
 // CAM: pictures. shot=name:x,y,z:x,y,z   |  at=name:m123:side:up:ahead (from beside the road, looking `ahead` metres on; back is minus)
+// men=SECONDS puts the snowmen out, as they are after that long; burst=NAME:FRAMES,... bursts one and takes the last view that many frames after; splash=NAME:AGE,... then takes the last view again with the HUD and snow on the screen of that age
 public partial class Cam : Node3D
 {
-    Main _m; readonly List<(string n, Vector3 a, Vector3 b)> _s = new(); int _k, _w; Camera3D _c; string _out = "/tmp";
+    Main _m; readonly List<(string n, Vector3 a, Vector3 b)> _s = new(); int _k, _w; Camera3D _c; string _out = "/tmp"; readonly List<(string n, float age)> _splash = new(); readonly List<(string n, int f)> _burst = new(); int _b, _bf; Obstacles _men; double _menAt = -1; int _sp; static readonly BindingFlags B = BindingFlags.NonPublic | BindingFlags.Instance;
     static float P(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     object Get(string n) => typeof(Main).GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
     public override void _Ready()
@@ -10,17 +11,28 @@ public partial class Cam : Node3D
         _m = new Main { Name = "Main" }; AddChild(_m); float lvl = 0.5f; ((MainMenu)Get("_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode(5); var p = (TrackPath)Get("_track");
         foreach (var a in OS.GetCmdlineUserArgs())
         {
-            var k = a.Split('=', 2); if (k[0] == "out") _out = k[1]; if (k[0] == "detail") lvl = P(k[1]);
+            var k = a.Split('=', 2); if (k[0] == "out") _out = k[1]; if (k[0] == "detail") lvl = P(k[1]); if (k[0] == "men") _menAt = P(k[1]); if (k[0] == "burst") foreach (var q in k[1].Split(',')) _burst.Add((q.Split(':')[0], int.Parse(q.Split(':')[1]))); if (k[0] == "splash") foreach (var q in k[1].Split(',')) _splash.Add((q.Split(':')[0], P(q.Split(':')[1])));
             if (k[0] == "shot") { var q = k[1].Split(':'); Vector3 V(string s) { var e = s.Split(',').Select(P).ToArray(); return new Vector3(e[0], e[1], e[2]); } _s.Add((q[0], V(q[1]), V(q[2]))); }
             if (k[0] == "at") { var q = k[1].Split(':'); var r = q[1][0] == 'a' ? p.Branch : p; int i = r.Wrap(int.Parse(q[1][1..])); float side = P(q[2]), up = P(q[3]), on = P(q[4]); Vector3 e = r.Points[i] + r.Rights[i] * side + Vector3.Up * up; Vector3 t = r.Points[r.Wrap(i + (int)(on / 2))] + Vector3.Up * (q.Length > 5 ? P(q[5]) : 2); if (q.Length > 6) t += r.Rights[i] * P(q[6]); _s.Add((q[0], e, t)); }
         }
-        SceneryDetail.Level = lvl; _c = new Camera3D { Fov = 75, Far = 4000, Near = 0.1f }; AddChild(_c);
+        SceneryDetail.Level = lvl; if (_menAt >= 0) { _men = (Obstacles)Get("_obstacles"); _men.Switch(true); } _c = new Camera3D { Fov = 75, Far = 4000, Near = 0.1f }; AddChild(_c);
         foreach (var l in _m.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)l).Visible = false; Aim();
     }
     void Aim() { if (_k >= _s.Count) return; _c.LookAtFromPosition(_s[_k].a, _s[_k].b, Vector3.Up); }
     public override void _Process(double d)
     {
         _c.Current = true; foreach (var l in _m.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)l).Visible = false;
+        if (_men != null) typeof(Obstacles).GetField("_own", B).SetValue(_men, _menAt);
+        if (_k >= _s.Count && _b < _burst.Count)
+        {
+            if (_bf++ == 0) { var one = ((System.Collections.IList)typeof(Snowmen).GetField("_all", B).GetValue(_men))[1]; var a = new object[] { one, _menAt, false }; var t = (Transform3D)typeof(Snowmen).GetMethod("Stand", B).Invoke(_men, a); one.GetType().GetField("Burst").SetValue(one, (int)Math.Floor((_menAt + (float)one.GetType().GetField("Late").GetValue(one)) / ((float)one.GetType().GetField("Side").GetValue(one) * 2 / (float)one.GetType().GetField("Speed").GetValue(one) + 1.0f))); ((SnowBurst[])typeof(Snowmen).GetField("_bursts", B).GetValue(_men))[0].Go(t, new Vector3(0, 0, -65), Colors.Red); }
+            if (_bf < _burst[_b].f) return; RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SaveJpg($"{_out}/{_burst[_b].n}.jpg", 0.85f); GD.Print("burst"); _b++; return;
+        }
+        if (_k >= _s.Count && _sp < _splash.Count)
+        {
+            var hud = _m.GetNode<Hud>("Hud"); hud.Visible = true; var snow = hud.GetNode<SnowOnScreen>("SnowOnScreen"); if (_w == 0) snow.Splash(); typeof(SnowOnScreen).GetField("_age", B).SetValue(snow, _splash[_sp].age); snow._Process(0); if (++_w < 3) return; _w = 0;
+            RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SaveJpg($"{_out}/{_splash[_sp].n}.jpg", 0.85f); GD.Print("splash " + _splash[_sp].n); _sp++; return;
+        }
         if (_k >= _s.Count) { GetTree().Quit(); return; }
         Aim(); if (++_w < (_k == 0 ? 6 : 2)) return; _w = 0;
         RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SaveJpg($"{_out}/{_s[_k].n}.jpg", 0.85f); GD.Print("shot " + _s[_k].n); _k++; Aim();

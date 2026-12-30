@@ -28,7 +28,7 @@ namespace HoverRacer
         // A race on this PC alone.
         private int _soloMode = 4, _soloLaps = RaceSetup.DefaultLaps, _soloAlternate = 1, _soloCars = RaceSetup.MaxCars;
         private AiLevel _level = AiLevel.Medium;
-        private bool _catchUp = true;
+        private bool _catchUp = true, _obstacles = true;
         private static readonly string[] Levels = { "EASY", "MEDIUM", "HARD" };
 
         // Between PCs.
@@ -56,6 +56,7 @@ namespace HoverRacer
 
             _level = (AiLevel)Mathf.Clamp(GameSettings.LoadNumber("race", "level", 1), 0, 2);
             _catchUp = GameSettings.LoadNumber("race", "catch_up", 1) > 0;
+            _obstacles = GameSettings.LoadNumber("race", "obstacles", 1) > 0;
 
             // Against AI racers.
             VBoxContainer solo = AddScreen(Screen.Race, "RACE", 44);
@@ -70,13 +71,14 @@ namespace HoverRacer
             AddChoice(solo, () => $"CARS   <  {_soloCars}  >", d => _soloCars = Round(_soloCars + d, 2, RaceSetup.MaxCars));
             AddChoice(solo, () => $"AI RACERS   <  {Levels[(int)_level]}  >", d => _level = (AiLevel)Round((int)_level + d, 0, 2));
             AddChoice(solo, () => CatchUpText(_catchUp), _ => _catchUp = !_catchUp);
+            AddChoice(solo, () => ObstacleText(_obstacles), _ => _obstacles = !_obstacles);
             AddCarRow(solo);
             AddGap(solo, 10);
             AddButton(solo, "START RACE", "", () =>
             {
                 GameSettings.SaveNumber("race", "track", _soloMode);
                 SaveLevel();
-                Game.Load(_soloMode, () => Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp, LightChoice.Load(), RaceSetup.FitAlternate(_soloMode, _soloLaps, _soloAlternate)));
+                Game.Load(_soloMode, () => Game.StartSoloRace(_soloMode, _soloLaps, _soloCars, _level, _catchUp, LightChoice.Load(), RaceSetup.FitAlternate(_soloMode, _soloLaps, _soloAlternate), _obstacles));
             });
             AddButton(solo, "BACK", "", () => Show(Screen.Title));
 
@@ -126,6 +128,7 @@ namespace HoverRacer
             _aiRows.Add(AddChoice(rivals, () => $"AI LEVEL   <  {Levels[(int)Options().Level]}  >", d => { Options().Level = _level = (AiLevel)Round((int)Options().Level + d, 0, 2); SaveLevel(); Game.Net.OptionsChanged(); }));
             foreach (HBoxContainer pair in new[] { light, laps, rivals }) JoinPair(pair);
             _aiRows.Add(AddChoice(lobby, () => CatchUpText(Options().CatchUp), _ => { Options().CatchUp = _catchUp = !Options().CatchUp; SaveLevel(); Game.Net.OptionsChanged(); }));
+            _hostRows.Add(AddChoice(lobby, () => ObstacleText(Options().Obstacles), _ => { Options().Obstacles = _obstacles = !Options().Obstacles; SaveLevel(); Game.Net.OptionsChanged(); }));
             AddChoice(lobby, () => $"YOUR COLOR   <  {CarPaint.Names[Game.Net.Players.FirstOrDefault(p => p.Id == Game.Net.MyId)?.Paint ?? _myPaint]}  >", d =>
             {
                 Game.Net.StepPaint(d);
@@ -291,12 +294,14 @@ namespace HoverRacer
             });
         }
 
+        private static string ObstacleText(bool on) => $"OBSTACLES   <  {(on ? "ON" : "OFF")}  >   ·   snowmen on Icefall Pass";
         private static string CatchUpText(bool on) => $"CATCH-UP   <  {(on ? "ON" : "OFF")}  >   ·   AI racers stay near you";
 
         private void SaveLevel()
         {
             GameSettings.SaveNumber("race", "level", (int)_level);
             GameSettings.SaveNumber("race", "catch_up", _catchUp ? 1 : 0);
+            GameSettings.SaveNumber("race", "obstacles", _obstacles ? 1 : 0);
         }
 
         // ---------------------------------------------------------------- showing
@@ -498,6 +503,7 @@ namespace HoverRacer
             SaveMe();
             Game.Net.Options.Level = _level;
             Game.Net.Options.CatchUp = _catchUp;
+            Game.Net.Options.Obstacles = _obstacles;
             Game.Net.Options.Light = LightChoice.Load();
             _networkNote.Text = Game.Net.Host(_myName, _myPaint, CarProfile.Current.Id);
             if (Game.Net.On)

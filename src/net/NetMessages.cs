@@ -50,6 +50,7 @@ namespace HoverRacer
         public int Computers = 4;
         public AiLevel Level = AiLevel.Medium;
         public bool CatchUp;           // AI racers only
+        public bool Obstacles = true;  // things that get in the way, like snowmen
         public LightChoice Light;      // time of day and fog, the same for everyone
     }
 

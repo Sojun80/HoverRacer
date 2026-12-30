@@ -197,6 +197,9 @@ Leave the road for a second and you're put back at the last checkpoint
 drive off it).
 Top left: FPS, then GPU (milliseconds the graphics card took per frame).
 Lap times show top right.
+In a race, snowmen cross the village street and the frozen lake (OBSTACLES in
+the race menu). DEBUG MODE in the main or pause menu puts them in a time
+trial too.
 
 TUNING (craft.cfg next to the .exe, saves apply live)
   Tighter drift turns ............ [jets] drift_turn_push

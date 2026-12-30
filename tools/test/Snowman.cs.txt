@@ -1,0 +1,41 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
+// SNOWMAN: Icefall Pass with DEBUG MODE's obstacles on: drives a car straight at each snowman (kmh=), checks what a hit costs, that it comes back, that a ghost goes through, and that a time trial without debug has none. shots=1 out=DIR saves pictures.
+public partial class Snowman : Node
+{
+    class Hand : CarControls { public float T = 1; public override void Update(HoverCraft c, double d) { Throttle = T; Brake = 0; Steer = 0; Drift = Boost = false; } }
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    Main _m; HoverCraft _c; TrackPath _p; Snowmen _s; int _n, _hits, _w, _stage; double _t; float _before, _after = -1; bool _hit; readonly List<string> _pics = new(); double _snap = -1;
+    static readonly BindingFlags B = BindingFlags.NonPublic | BindingFlags.Instance; object Get(object o, string n) => o.GetType().GetField(n, B).GetValue(o);
+    public override void _Ready()
+    {
+        ProcessPriority = 100; foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        _m = new Main { Name = "Main" }; AddChild(_m); SceneryDetail.Level = 0.5f; ((MainMenu)Get(_m, "_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode(5); _c = _m.GetNode<HoverCraft>("HoverCraft"); _p = (TrackPath)Get(_m, "_track"); _s = (Snowmen)Get(_m, "_obstacles");
+        if (!DebugMode.On && _s.On) GD.Print("WRONG: on in a time trial without debug"); _s.Switch(true); _s.Struck += c => { if (c == _c) { _hits++; _hit = true; } };
+        typeof(Main).GetField("_lapTimer", B).SetValue(_m, null); _m.GetNode<Hud>("Hud").ToggleHelp();
+    }
+    Transform3D? Where(int n) { var all = (System.Collections.IList)Get(_s, "_all"); if (n >= all.Count) return null; var a = new object[] { all[n], (double)typeof(Obstacles).GetField("_own", B).GetValue(_s), false }; var t = (Transform3D)typeof(Snowmen).GetMethod("Stand", B).Invoke(_s, a); return (bool)a[2] ? t : null; }
+    int Sample(int n) { var all = (System.Collections.IList)Get(_s, "_all"); var o = all[n]; return (int)o.GetType().GetField("Sample").GetValue(o) + Mathf.RoundToInt((float)o.GetType().GetField("Along").GetValue(o) / 2); }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_w < 40) return; _t += d; int count = ((System.Collections.IList)Get(_s, "_all")).Count; float v = F("kmh", 250) / 3.6f;
+        if (_stage == 0)
+        {
+            if (_n >= count) { GD.Print($"SNOWMAN {_n} aimed at, {_hits} hits"); GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit(); _stage = 9; return; }
+            var w = Where(_n); if (w == null) return; int i = _p.Wrap(Sample(_n) - 15); Vector3 to = w.Value.Origin + Vector3.Up * 1.2f + w.Value.Basis.Z.Normalized() * 3.3f * (30 / v); float side = (to - _p.Points[_p.Wrap(Sample(_n))]).Dot(_p.Rights[_p.Wrap(Sample(_n))]);
+            if (Mathf.Abs(side) > _p.HalfWidth(Sample(_n)) - 2) return; Vector3 from = _p.Points[i] + _p.Rights[i] * side + Vector3.Up * 1.3f, dir = (to - from).Normalized();
+            _c.Held = false; ((StartCountdown)Get(_m, "_countdown")).Stop(); _c.Controls = new Hand(); _c.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), from); _c.LinearVelocity = dir * v; _c.AngularVelocity = Vector3.Zero; _c.ResetPhysicsInterpolation(); _hit = false; _before = _c.SpeedKmh; _t = 0; _stage = 1; return;
+        }
+        if (_stage == 1)
+        {
+            if (!_hit) _before = _c.LinearVelocity.Length() * 3.6f; else { GD.Print($"snowman {_n} hit at {_before:0} km/h, now {_c.LinearVelocity.Length() * 3.6f:0} ({100 - 100 * _c.LinearVelocity.Length() * 3.6f / _before:0.0}% off), still there {Where(_n) != null}"); _stage = 2; _t = 0; if (_n == (int)F("pic", 5)) _snap = 0; return; }
+            if (_t > 1) { GD.Print($"snowman {_n} missed"); _stage = 2; _t = 9; }
+        }
+        if (_stage == 2 && _t > (_n == (int)F("pic", 5) ? 4 : 0.6)) { _n++; _stage = 0; }
+    }
+    int _pn; static readonly double[] When = { 0.0, 0.08, 0.25, 0.6 };
+    public override void _Process(double d)
+    {
+        if (!A.ContainsKey("shots")) return; if (_snap < 0 || _pn >= When.Length || _t < When[_pn] || _stage != 2) return;
+        RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SaveJpg($"{S("out", "/tmp")}/hit{_pn}.jpg", 0.88f); GD.Print("pic " + _pn); _pn++;
+    }
+}

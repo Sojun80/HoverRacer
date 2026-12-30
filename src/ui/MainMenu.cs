@@ -82,20 +82,21 @@ namespace HoverRacer
             _title.OffsetTop = 24.0f;
             AddHeading(_title, "HOVER RACER", 64, Accent);
             AddHeading(_title, "beta", 22, Pink);
-            AddGap(_title, 8);
+            AddGap(_title, 2);
             AddButton(_title, "TIME TRIAL", "Best lap on a track of your choice", () => ShowTracks(Screen.Title));
             AddButton(_title, "RACE   ·   against AI racers", "", () => Show(Screen.Race));
             AddButton(_title, "NETWORK RACE   ·   against other PCs", "", () => Show(Screen.Network));
             _titleCar = AddButton(_title, "", "", () => StepCar(1));
             AddButton(_title, "HERO MODE   ·   coming later", "", null);
             AddButton(_title, "EXIT GAME", "", ExitGame);
-            AddGap(_title, 10);
+            AddGap(_title, 2);
             AddHeading(_title, "DEVELOPER", 16, new Color(1, 1, 1, 0.55f));
             HBoxContainer tools = AddPair(_title);
             AddButton(tools, "TEST SPACE", "", () => StartMode(0));
             AddButton(tools, "MAP VIEWER", "", () => OpenViewer(Screen.Title));
             JoinPair(tools);
-            AddGap(_title, 10);
+            AddDebugRow(_title);
+            AddGap(_title, 2);
             if (GraphicsQuality.SliderEnabled) _detailButtons.Add(AddButton(_title, "", "", () => StepDetail(1, true)));
             AddVolumeRows(_title);
 
@@ -117,11 +118,14 @@ namespace HoverRacer
             AddButton(places, "CHOOSE TRACK", "", () => ShowTracks(Screen.Pause));
             AddButton(places, "MAP VIEWER", "", () => OpenViewer(Screen.Pause));
             JoinPair(places);
-            AddButton(_pause, "MAIN MENU", "", () => Show(Screen.Title));
-            AddButton(_pause, "EXIT GAME", "", ExitGame);
-            AddGap(_pause, 18);
+            HBoxContainer leave = AddPair(_pause);
+            AddButton(leave, "MAIN MENU", "", () => Show(Screen.Title));
+            AddButton(leave, "EXIT GAME", "", ExitGame);
+            JoinPair(leave);
+            AddGap(_pause, 12);
             _pauseEngine = AddButton(_pause, "", "", () => SwitchEngine(1));
             _pauseGhost = AddButton(_pause, "", "", SwitchGhost);
+            AddDebugRow(_pause);
             _pauseMarks = AddButton(_pause, "OPEN MARKS FOLDER   ·   F9 or right stick marks a spot", "", SpotMarker.OpenFolder);
             ShowGhost();
             if (GraphicsQuality.SliderEnabled)
@@ -216,6 +220,16 @@ namespace HoverRacer
             {
                 GetTree().Paused = true;
             }
+        }
+
+        /// <summary>DEBUG MODE: a time trial also has what only races have, so it can be tried alone.</summary>
+        private void AddDebugRow(Control parent)
+        {
+            AddChoice(parent, () => $"DEBUG MODE   <  {(DebugMode.On ? "ON" : "OFF")}  >   ·   snowmen in a time trial too", _ =>
+            {
+                DebugMode.On = !DebugMode.On;
+                Game.SwitchObstacles();
+            });
         }
 
         private Button _pauseGhost, _tracksGhost; // the ghost switch on the pause and track screens

@@ -63,6 +63,7 @@ namespace HoverRacer
         private GameAudio _audio;
         private readonly StartCountdown _countdown = new StartCountdown();
         private readonly StartBoost _startBoost = new StartBoost();
+        private Obstacles _obstacles; // what gets in the way on this track, or nothing
         private LooseItems _loose; // what cars can knock about on this track, or nothing
         private StartLights _startLights;
         private LapBoard _lapBoard;
@@ -238,6 +239,8 @@ namespace HoverRacer
         private void BeginCountdown(bool quick)
         {
             _loose?.PutBack();
+            _obstacles?.PutBack();
+            _hud.WipeSnow();
             _startBoost.Begin();
             if (_lapTimer == null)
             {
@@ -279,6 +282,7 @@ namespace HoverRacer
             _lapTimer = null;
             _track = null;
             _loose = null;
+            _obstacles = null;
 
             Transform3D start;
             if (mode == 0)
@@ -299,6 +303,14 @@ namespace HoverRacer
                 _world.AddChild(circuit);
                 _loose = circuit.FindChild("LooseItems", true, false) as LooseItems;
                 if (_loose != null) _loose.Struck += (craft, speed) => { if (craft == _craft) _audio.Knock(speed); };
+                foreach (Node node in circuit.FindChildren("*", "", true, false)) if (node is Obstacles found) _obstacles = found;
+                if (_obstacles != null)
+                {
+                    _obstacles.RaceClock = () => _race?.Clock;
+                    _obstacles.Struck += craft => { if (craft == _craft) _hud.Snow(); };
+                    SwitchObstacles();
+                }
+
                 _startLights = StartLights.Build(_track);
                 _world.AddChild(_startLights);
                 _lapBoard = LapBoard.Build(_track);

@@ -1,0 +1,21 @@
+using Godot; using HoverRacer; using System; using System.Linq; using System.Reflection;
+// MENUS: a picture of each menu screen in show=Title,Race,... (out=DIR), and presses the DEBUG MODE row to see that it switches the obstacles.
+public partial class Menus : Node
+{
+    Main _m; MainMenu _menu; string[] _show = { "Title", "Race", "Pause", "Lobby" }; string _out = "/tmp"; int _k, _w; static readonly BindingFlags B = BindingFlags.NonPublic | BindingFlags.Instance;
+    object Get(string n) => typeof(Main).GetField(n, B).GetValue(_m);
+    public override void _Ready()
+    {
+        ProcessMode = ProcessModeEnum.Always; foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); if (k[0] == "show") _show = k[1].Split(','); if (k[0] == "out") _out = k[1]; }
+        _m = new Main { Name = "Main" }; AddChild(_m); _menu = (MainMenu)Get("_menu"); _m.SetMode(5); var o = (Obstacles)Get("_obstacles"); GD.Print($"time trial, debug {DebugMode.On}: obstacles {o.On}");
+        var row = _menu.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text.StartsWith("DEBUG MODE") || b.Text == " " && false); row.EmitSignal(Button.SignalName.Pressed); GD.Print($"pressed: debug {DebugMode.On}, obstacles {o.On}, row '{row.Text}'"); row.EmitSignal(Button.SignalName.Pressed); GD.Print($"pressed: debug {DebugMode.On}, obstacles {o.On}");
+        _m.StartSoloRace(5, 2, 4, AiLevel.Medium, true, default, 1, true); GD.Print($"race with obstacles: {((Obstacles)Get("_obstacles")).On}"); _m.StartSoloRace(5, 2, 4, AiLevel.Medium, true); GD.Print($"race without: {((Obstacles)Get("_obstacles")).On}"); _m.EndRace(); GD.Print($"back in the time trial: {((Obstacles)Get("_obstacles")).On}");
+        ((Node3D)Get("_world")).Visible = false;
+    }
+    public override void _Process(double d)
+    {
+        if (DisplayServer.GetName() == "headless" || _k >= _show.Length) { GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit(); return; }
+        if (_w++ == 0) { _menu.Show(Enum.Parse<MainMenu.Screen>(_show[_k])); return; } if (_w < 5) return; _w = 0;
+        GetViewport().GetTexture().GetImage().SaveJpg($"{_out}/menu{_k}.jpg", 0.85f); GD.Print("menu " + _show[_k]); _k++;
+    }
+}

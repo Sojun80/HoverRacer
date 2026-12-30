@@ -86,6 +86,7 @@ namespace HoverRacer
             _resultsShown = false;
             _hud.SetRace(_race);
             _loose?.PutBack();
+            SwitchObstacles();
             _countdown.Stop();
             _startBoost.Begin();
             _startLights?.Show(0, false);
@@ -110,10 +111,16 @@ namespace HoverRacer
         }
 
         /// <summary>A race on this PC against AI racers, with the player on the last starting spot.</summary>
-        public void StartSoloRace(int mode, int laps, int cars, AiLevel level, bool catchUp, LightChoice light = default, int alternateLaps = 1)
+        public void StartSoloRace(int mode, int laps, int cars, AiLevel level, bool catchUp, LightChoice light = default, int alternateLaps = 1, bool obstacles = false)
         {
             var you = new[] { new Entrant("You", Driver.Player, 0, CarProfile.Current.Id) };
-            StartRace(new RaceSetup(mode, laps, AiRoster.FillGrid(you, cars)) { Level = level, CatchUp = catchUp, Light = light, AlternateLaps = alternateLaps });
+            StartRace(new RaceSetup(mode, laps, AiRoster.FillGrid(you, cars)) { Level = level, CatchUp = catchUp, Light = light, AlternateLaps = alternateLaps, Obstacles = obstacles });
+        }
+
+        /// <summary>Snowmen and the like: in a race when it was set up with them, in a time trial only in DEBUG MODE.</summary>
+        public void SwitchObstacles()
+        {
+            _obstacles?.Switch(_race != null ? _race.Setup.Obstacles : DebugMode.On);
         }
 
         /// <summary>The same race again, from the grid.</summary>
@@ -135,6 +142,8 @@ namespace HoverRacer
         private void CountDown()
         {
             _loose?.PutBack();
+            _obstacles?.PutBack();
+            _hud.WipeSnow();
             CraftTuning t = _craft.Tuning;
             _countdown.Begin(t.StartStepTime, t.StartGoTime, t.StartReadyTime);
             _startBoost.Begin();
@@ -162,6 +171,7 @@ namespace HoverRacer
             _ghost.Begin(MakeTrack(_mode), _lapTimer); // the track as defined: building it changed some walls
             _hud.SetWrongWay(false);
             _hud.SetRace(null);
+            SwitchObstacles();
             BeginCountdown(false);
         }
 

@@ -35,6 +35,8 @@ namespace HoverRacer
         public AiLevel Level { get; init; } = AiLevel.Medium;
         /// <summary>AI racers far ahead of the people ease off and ones far behind try harder. False = a straight race.</summary>
         public bool CatchUp { get; init; } = true;
+        /// <summary>Things that get in the way, on a track that has some (Obstacles).</summary>
+        public bool Obstacles { get; init; }
         /// <summary>Time of day and fog.</summary>
         public LightChoice Light { get; init; }
         /// <summary>How many of the laps have to go by the alternate route, on a track that has one. At most one less than the laps.</summary>

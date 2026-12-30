@@ -8,5 +8,6 @@ namespace HoverRacer
         public float LakeLevel;
         public int CaveFrom, CaveTo;        // the ice cave, on the alternate route
         public (int From, int To) Village, Stadium, Pines;
+        public (int Sample, int Count, float Spread)[] Snowmen; // where they cross, how many, over how many metres of road
     }
 }

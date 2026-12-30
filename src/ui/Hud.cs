@@ -38,10 +38,16 @@ namespace HoverRacer
         private double _statusTimer;
         private bool _measuring;
         private double _gpuSmooth;
+        private readonly SnowOnScreen _snow = new SnowOnScreen { Name = "SnowOnScreen" };
+
+        /// <summary>Snow over the screen, from running into a snowman.</summary>
+        public void Snow() { _snow.Splash(); }
+        public void WipeSnow() { _snow.Clear(); }
 
         public override void _Ready()
         {
             AddChild(new SpeedStreaks { Name = "SpeedStreaks", Craft = Craft }); // first, so everything else is drawn over it
+            AddChild(_snow);
 
             // Rear-view mirror across the top centre.
             _mirror = new RearMirror { Name = "RearMirror", Craft = Craft };

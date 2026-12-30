@@ -1,0 +1,381 @@
+using Godot;
+using System.Collections.Generic;
+
+namespace HoverRacer
+{
+    /// <summary>
+    /// Snowmen that waddle across the road at two spots on Icefall Pass: the village straight and the frozen lake. A car that
+    /// hits one bursts it, loses a little speed, and its driver gets snow on the screen (SnowOnScreen). A new one comes out of the
+    /// snow when that one's next crossing starts. Nobody hits them in the cave, so the alternate route is the way round the lake's.
+    /// </summary>
+    public partial class Snowmen : Obstacles
+    {
+        // How they walk and what a hit costs. Change these to tune them.
+        private const float Pace = 3.3f;           // m/s
+        private const float Wait = 1.0f;           // seconds at the roadside before turning back
+        private const float Past = 6.0f;           // metres past the road's edge where they turn round
+        private const float Cost = 0.10f;          // the share of its speed a car loses to one
+        private const float MostCost = 0.15f;      // and to several, within a second
+        private const float Wide = 0.95f, Tall = 3.6f; // how big they are to a car, before Size
+        private const float SignBefore = 150.0f;   // metres before the spot where the warning signs stand
+        private const float Rise = 1.0f;           // seconds a new one takes to come up out of the snow
+
+        private const int Across = 24;             // places across the road where the ground is felt
+        private static readonly Vector3 CarHalf = new Vector3(1.15f, 0.45f, 2.1f);
+        private static readonly Color[] Scarves = { new Color(0.90f, 0.10f, 0.12f), new Color(0.10f, 0.40f, 0.92f), new Color(1.0f, 0.62f, 0.05f), new Color(0.10f, 0.62f, 0.32f), new Color(0.70f, 0.20f, 0.80f) };
+
+        private sealed class One
+        {
+            public int Sample;
+            public float Along;         // metres past that sample
+            public float Side;          // half the length of its walk
+            public float Late;          // seconds into its walk at the start
+            public float Speed, Size, Step;
+            public Vector3[] Line;      // its way over, along the ground
+            public int Burst = -1;      // the crossing it was hit on
+        }
+
+        private readonly TrackPath _path;
+        private readonly List<One> _all = new List<One>();
+        private readonly List<HoverCraft> _cars = new List<HoverCraft>();
+        private readonly Dictionary<ulong, (float spent, double when)> _spent = new Dictionary<ulong, (float, double)>();
+        private readonly SnowBurst[] _bursts = new SnowBurst[6];
+        private MultiMesh _snow, _wool;
+        private int _tick, _next;
+
+        public Snowmen() { } // for the engine
+
+        /// <summary>`spots`: the sample they cross at, how many there are, and how many metres of road they are spread over.</summary>
+        public Snowmen(TrackPath path, params (int Sample, int Count, float Spread)[] spots)
+        {
+            Name = "Snowmen";
+            _path = path;
+            var random = new RandomNumberGenerator { Seed = 2026 };
+            foreach (var (sample, count, spread) in spots)
+            {
+                float side = path.HalfWidth(sample) + Past;
+                for (int n = 0; n < count; n++)
+                {
+                    float speed = Pace * random.RandfRange(0.85f, 1.2f);
+                    _all.Add(new One
+                    {
+                        Sample = sample, Along = ((n + 0.5f) / count - 0.5f) * spread, Side = side, Speed = speed, Size = random.RandfRange(1.30f, 1.55f), Step = random.RandfRange(8.5f, 10.5f),
+                        Late = (n * 0.382f % 1.0f) * 2.0f * (side * 2.0f / speed + Wait), // spread out over the width, whatever their number
+                    });
+                }
+
+                AddSigns(sample);
+            }
+        }
+
+        public override void _Ready()
+        {
+            _snow = Draw("Snow", Body(), true);
+            _wool = Draw("Wool", Wool(), false);
+            for (int n = 0; n < _all.Count; n++) _wool.SetInstanceColor(n, Scarves[n % Scarves.Length]);
+            for (int n = 0; n < _bursts.Length; n++) AddChild(_bursts[n] = new SnowBurst());
+            for (int n = 0; n < _all.Count; n++) Hide(n);
+            base._Ready();
+        }
+
+        private MultiMesh Draw(string name, Mesh mesh, bool shadow)
+        {
+            var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = _all.Count };
+            for (int n = 0; n < _all.Count; n++) multi.SetInstanceColor(n, Colors.White);
+            Aabb box = new Aabb(_path.Points[_all[0].Sample], Vector3.Zero);
+            foreach (One one in _all) box = box.Expand(_path.Points[one.Sample]);
+            AddChild(new MultiMeshInstance3D
+            {
+                Name = name, Multimesh = multi, MaterialOverride = CoastKit.Paint(), CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : CoastKit.Off,
+                CustomAabb = box.Grow(60.0f), PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off,
+            });
+            return multi;
+        }
+
+        public override void PutBack()
+        {
+            base.PutBack();
+            foreach (One one in _all) one.Burst = -1;
+            _spent.Clear();
+        }
+
+        // ---- Walking ------------------------------------------------------------
+
+        /// <summary>Where one is at time t: how far over (-1 to 1), which way it is going, which crossing this is, and seconds into it.</summary>
+        private static (float over, float way, int crossing, float since) Walk(One one, double t)
+        {
+            float length = one.Side * 2.0f / one.Speed + Wait;
+            double total = t + one.Late;
+            int crossing = (int)System.Math.Floor(total / length);
+            float since = (float)(total - crossing * (double)length), way = (crossing & 1) == 0 ? 1.0f : -1.0f;
+            return (way * Mathf.Min(since * one.Speed / one.Side - 1.0f, 1.0f), way, crossing, since);
+        }
+
+        /// <summary>Its foot on the ground at time t, standing up straight.</summary>
+        private Transform3D Stand(One one, double t, out bool there)
+        {
+            var (over, way, crossing, since) = Walk(one, t);
+            there = one.Line != null && one.Burst != crossing;
+            if (!there) return Transform3D.Identity;
+            float f = (over + 1.0f) * 0.5f * Across;
+            int k = Mathf.Clamp((int)f, 0, Across - 1);
+            Vector3 at = one.Line[k].Lerp(one.Line[k + 1], f - k), to = CoastKit.Flat(one.Line[Across] - one.Line[0]) * way;
+            float up = one.Burst == crossing - 1 && one.Burst >= 0 ? Mathf.SmoothStep(0.0f, 1.0f, since / Rise) : 1.0f; // a new one
+            return new Transform3D(new Basis(Vector3.Up.Cross(to), Vector3.Up, to).Scaled(Vector3.One * one.Size), at + Vector3.Down * (1.0f - up) * Tall * one.Size);
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!On) return;
+            double t = Now + Engine.GetPhysicsInterpolationFraction() / Engine.PhysicsTicksPerSecond;
+            for (int n = 0; n < _all.Count; n++)
+            {
+                One one = _all[n];
+                Transform3D stand = Stand(one, t, out bool there);
+                if (!there) { Hide(n); continue; }
+                // A waddle: it rocks from side to side, lifts a little with each step and turns its shoulders.
+                float step = Mathf.Sin((float)t * one.Step + n), other = Mathf.Cos((float)t * one.Step + n);
+                stand = stand * new Transform3D(new Basis(Vector3.Up, other * 0.16f) * new Basis(Vector3.Back, step * 0.17f), Vector3.Up * Mathf.Abs(step) * 0.14f);
+                _snow.SetInstanceTransform(n, stand);
+                _wool.SetInstanceTransform(n, stand);
+            }
+        }
+
+        private void Hide(int n)
+        {
+            var away = new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), _path.Points[_all[n].Sample]);
+            _snow.SetInstanceTransform(n, away);
+            _wool.SetInstanceTransform(n, away);
+        }
+
+        /// <summary>The way over as it can be driven on: road, edge and the snow beside it.</summary>
+        private void Feel(One one)
+        {
+            Transform3D at = _path.SpawnTransform(one.Sample + Mathf.RoundToInt(one.Along / TrackPath.Step), 0.0f);
+            Vector3 right = CoastKit.Flat(at.Basis.X);
+            var line = new Vector3[Across + 1];
+            for (int k = 0; k <= Across; k++)
+            {
+                Vector3 p = at.Origin + right * (one.Side * (2.0f * k / Across - 1.0f));
+                var ray = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 6.0f, p + Vector3.Down * 12.0f, TrackBuilder.RoadLayer);
+                ray.HitBackFaces = true;
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                line[k] = hit.Count > 0 ? (Vector3)hit["position"] : p;
+            }
+
+            one.Line = line;
+        }
+
+        // ---- Hits ---------------------------------------------------------------
+
+        protected override void Tick(float delta)
+        {
+            if (++_tick < 4) return; // the ground can't be felt before this
+            if (_all[0].Line == null) foreach (One one in _all) Feel(one);
+            if (_tick % 30 == 4)
+            {
+                _cars.Clear();
+                foreach (Node node in GetTree().GetNodesInGroup(LooseItems.Cars)) if (node is HoverCraft car) _cars.Add(car);
+            }
+
+            double now = Now;
+            foreach (One one in _all)
+            {
+                Transform3D stand = Stand(one, now, out bool there);
+                if (!there) continue;
+                foreach (HoverCraft car in _cars)
+                {
+                    if (!IsInstanceValid(car) || !car.IsInsideTree() || !car.Visible || car.IsSeeThrough || !Touches(stand, one.Size, car.GlobalTransform)) continue;
+                    one.Burst = Walk(one, now).crossing;
+                    Vector3 speed = car.LinearVelocity;
+                    _bursts[_next].Go(stand, speed, Scarves[_all.IndexOf(one) % Scarves.Length]);
+                    _next = (_next + 1) % _bursts.Length;
+                    Charge(car, now);
+                    Hit(car);
+                    break;
+                }
+            }
+        }
+
+        private static bool Touches(Transform3D stand, float size, Transform3D car)
+        {
+            if (stand.Origin.DistanceSquaredTo(car.Origin) > 100.0f) return false;
+            foreach (float up in new[] { 0.9f, 1.9f })
+            {
+                Vector3 local = car.Basis.Transposed() * (stand.Origin + Vector3.Up * up * size - car.Origin);
+                if ((local - local.Clamp(-CarHalf, CarHalf)).LengthSquared() < Wide * Wide * size * size * (up > 1.0f ? 0.6f : 1.0f)) return true;
+            }
+
+            return false;
+        }
+
+        private void Charge(HoverCraft car, double now)
+        {
+            if (car.IsPuppet) return; // its own PC takes its speed
+            ulong id = car.GetInstanceId();
+            var (spent, when) = _spent.GetValueOrDefault(id);
+            if (now - when > 1.0 || now < when) spent = 0.0f;
+            float cost = Mathf.Min(Cost, MostCost - spent);
+            _spent[id] = (spent + cost, now);
+            if (cost > 0.0f) car.Shove(-car.LinearVelocity * cost);
+        }
+
+        // ---- What they look like --------------------------------------------------
+
+        /// <summary>Three balls of snow, coal, a carrot and two sticks, facing +z.</summary>
+        private static Mesh Body()
+        {
+            var s = new Shape();
+            Color coal = new Color(0.07f, 0.07f, 0.09f), wood = new Color(0.33f, 0.21f, 0.12f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                s.Ball(new Vector3(side * 0.17f, 2.80f, 0.43f), Vector3.One * 0.14f, 6, 4, coal);
+                Vector3 shoulder = new Vector3(side * 0.62f, 2.02f, 0.05f), hand = new Vector3(side * 1.36f, 2.52f, 0.22f);
+                s.Bar(shoulder, hand, 0.10f, wood);
+                s.Bar(hand, hand + new Vector3(side * 0.26f, 0.10f, 0.02f), 0.07f, wood);
+                s.Bar(hand, hand + new Vector3(side * 0.05f, 0.28f, 0.05f), 0.07f, wood);
+            }
+
+            for (int k = 0; k < 3; k++) s.Ball(new Vector3(0, 1.62f + k * 0.26f, 0.68f - Mathf.Abs(k - 1) * 0.03f), Vector3.One * 0.14f, 6, 4, coal);
+            for (int k = -2; k <= 2; k++) s.Ball(new Vector3(k * 0.085f, 2.50f + k * k * 0.018f, 0.45f), Vector3.One * 0.075f, 5, 3, coal);
+            s.Tube(new Vector3(0, 2.66f, 0.42f), new Vector3(0, 2.62f, 1.02f), 0.10f, 0.015f, 7, new Color(1.0f, 0.45f, 0.06f));
+            s.Tube(new Vector3(0, 3.02f, 0), new Vector3(0, 3.08f, 0), 0.62f, 0.62f, 14, coal, true);
+            s.Tube(new Vector3(0, 3.06f, 0), new Vector3(0, 3.60f, 0), 0.37f, 0.41f, 12, coal, true);
+
+            // The snow itself is smooth and round, so not from the kit.
+            var round = new SphereMesh { Radius = 0.5f, Height = 1.0f, RadialSegments = 24, Rings = 12 };
+            var balls = new SurfaceTool();
+            balls.Begin(Mesh.PrimitiveType.Triangles);
+            foreach (var (up, wide, tall) in new[] { (0.82f, 2.0f, 1.76f), (1.88f, 1.42f, 1.26f), (2.68f, 0.98f, 0.98f) })
+            {
+                balls.AppendFrom(round, 0, new Transform3D(Basis.FromScale(new Vector3(wide, tall, wide)), Vector3.Up * up));
+            }
+
+            return balls.Commit(s.Done());
+        }
+
+        /// <summary>The scarf and the hat's band, white so each one's own colour shows.</summary>
+        private static Mesh Wool()
+        {
+            var s = new Shape();
+            s.Tube(new Vector3(0, 2.18f, 0), new Vector3(0, 2.42f, 0), 0.60f, 0.54f, 14, Colors.White, true);
+            s.Box(new Vector3(0.30f, 1.86f, 0.70f), new Vector3(0.26f, 0.78f, 0.10f), Colors.White);
+            s.Box(new Vector3(0.52f, 1.96f, 0.60f), new Vector3(0.24f, 0.58f, 0.10f), Colors.White);
+            s.Tube(new Vector3(0, 3.08f, 0), new Vector3(0, 3.21f, 0), 0.40f, 0.41f, 12, Colors.White);
+            return s.Done();
+        }
+
+        /// <summary>A yellow warning sign with a snowman on it, on both sides of the road well before a spot.</summary>
+        private void AddSigns(int sample)
+        {
+            int i = _path.Wrap(sample - Mathf.RoundToInt(SignBefore / TrackPath.Step));
+            var s = CoastKit.Begin();
+            Color yellow = new Color(1.0f, 0.80f, 0.05f), black = new Color(0.05f, 0.05f, 0.06f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Transform3D t = _path.SpawnTransform(i, 0.0f) * new Transform3D(Basis.Identity, new Vector3(side * (_path.HalfWidth(i) + 3.2f), 0.0f, 0.0f));
+                Vector3 P(float x, float y, float z) => t * new Vector3(x, y, z);
+                SnowScenery.AddBox(s, t * CoastKit.Box(new Vector3(0, 0.6f, -0.12f), new Vector3(0.22f, 5.0f, 0.22f)), new Color(0.55f, 0.58f, 0.62f));
+                void Diamond(float r, float z, Color c) => CoastKit.Quad(s, P(-r, 4.2f, z), P(0, 4.2f + r, z), P(r, 4.2f, z), P(0, 4.2f - r, z), c);
+                Diamond(2.05f, 0.0f, black);
+                Diamond(1.85f, 0.03f, yellow);
+                void Disc(float y, float r, float z, Color c)
+                {
+                    for (int k = 0; k < 14; k++)
+                    {
+                        float a = k * Mathf.Tau / 14.0f, b = (k + 1) * Mathf.Tau / 14.0f;
+                        CoastKit.Triangle(s, P(0, y, z), P(Mathf.Cos(a) * r, y + Mathf.Sin(a) * r, z), P(Mathf.Cos(b) * r, y + Mathf.Sin(b) * r, z), c, c, c);
+                    }
+                }
+
+                Disc(3.55f, 0.56f, 0.06f, black);
+                Disc(4.27f, 0.42f, 0.06f, black);
+                Disc(4.83f, 0.30f, 0.06f, black);
+                CoastKit.Quad(s, P(-0.38f, 5.02f, 0.06f), P(-0.38f, 5.10f, 0.06f), P(0.38f, 5.10f, 0.06f), P(0.38f, 5.02f, 0.06f), black);
+                CoastKit.Quad(s, P(-0.22f, 5.08f, 0.06f), P(-0.22f, 5.40f, 0.06f), P(0.22f, 5.40f, 0.06f), P(0.22f, 5.08f, 0.06f), black);
+            }
+
+            CoastKit.Show(this, "SnowmanSigns", s, CoastKit.Glow());
+        }
+    }
+
+    /// <summary>A snowman flying apart: a puff of loose snow, lumps, and its hat going its own way.</summary>
+    public partial class SnowBurst : Node3D
+    {
+        private CpuParticles3D _puff, _lumps;
+        private MeshInstance3D _hat;
+        private Vector3 _hatSpeed, _hatSpin;
+        private float _age = 99.0f;
+
+        public override void _Ready()
+        {
+            var soft = new GradientTexture2D { Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1.0f, 0.5f), Gradient = new Gradient { Offsets = new[] { 0.0f, 0.45f, 1.0f }, Colors = new[] { Colors.White, new Color(1, 1, 1, 0.55f), new Color(1, 1, 1, 0) } } };
+            var fade = new Gradient { Offsets = new[] { 0.0f, 0.35f, 1.0f }, Colors = new[] { new Color(0.96f, 0.98f, 1.0f, 0.85f), new Color(0.96f, 0.98f, 1.0f, 0.55f), new Color(0.96f, 0.98f, 1.0f, 0.0f) } };
+            var swell = new Curve();
+            swell.AddPoint(new Vector2(0.0f, 0.4f));
+            swell.AddPoint(new Vector2(1.0f, 1.0f));
+            _puff = Make(26, 1.1f, new QuadMesh { Size = Vector2.One * 2.6f, Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, VertexColorUseAsAlbedo = true, AlbedoTexture = soft } });
+            _puff.ColorRamp = fade;
+            _puff.ScaleAmountCurve = swell;
+            _puff.Gravity = Vector3.Down * 3.0f;
+            _puff.InitialVelocityMin = 2.0f;
+            _puff.InitialVelocityMax = 8.0f;
+            _lumps = Make(30, 1.5f, new SphereMesh { Radius = 0.17f, Height = 0.34f, RadialSegments = 7, Rings = 4, Material = new StandardMaterial3D { AlbedoColor = new Color(0.96f, 0.98f, 1.0f) } });
+            _lumps.Gravity = Vector3.Down * 16.0f;
+            _lumps.InitialVelocityMin = 5.0f;
+            _lumps.InitialVelocityMax = 13.0f;
+            _lumps.ScaleAmountMin = 0.5f;
+            _lumps.ScaleAmountMax = 1.7f;
+            var s = new Shape();
+            var coal = new Color(0.07f, 0.07f, 0.09f);
+            s.Tube(new Vector3(0, -0.28f, 0), new Vector3(0, -0.22f, 0), 0.62f, 0.62f, 12, coal, true);
+            s.Tube(new Vector3(0, -0.24f, 0), new Vector3(0, 0.30f, 0), 0.37f, 0.41f, 12, coal, true);
+            _hat = new MeshInstance3D { Name = "Hat", Mesh = s.Done(), MaterialOverride = CoastKit.Paint(), CastShadow = CoastKit.Off, TopLevel = true, Visible = false, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
+            AddChild(_hat);
+        }
+
+        private CpuParticles3D Make(int amount, float life, Mesh mesh)
+        {
+            var p = new CpuParticles3D
+            {
+                Amount = amount, Lifetime = life, OneShot = true, Explosiveness = 1.0f, Emitting = false, LocalCoords = false, Mesh = mesh, CastShadow = CoastKit.Off,
+                EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = 0.9f, Spread = 75.0f, Direction = Vector3.Up,
+            };
+            AddChild(p);
+            return p;
+        }
+
+        public void Go(Transform3D stand, Vector3 speed, Color scarf)
+        {
+            GlobalPosition = stand.Origin + Vector3.Up * 2.0f;
+            ResetPhysicsInterpolation();
+            // Thrown on ahead of the car, and up.
+            Vector3 on = speed * 0.32f;
+            foreach (CpuParticles3D p in new[] { _puff, _lumps })
+            {
+                p.Direction = (on + Vector3.Up * 7.0f).Normalized();
+                float push = on.Length() * (p == _puff ? 0.5f : 1.0f);
+                p.InitialVelocityMax = (p == _puff ? 8.0f : 13.0f) + push;
+                p.InitialVelocityMin = (p == _puff ? 2.0f : 5.0f) + push * 0.3f;
+                p.Restart();
+                p.Emitting = true;
+            }
+
+            _hat.GlobalTransform = new Transform3D(stand.Basis, stand.Origin + stand.Basis.Y * 3.3f);
+            _hatSpeed = speed * 0.45f + Vector3.Up * 11.0f;
+            _hatSpin = new Vector3(5.0f, 3.0f, 7.0f);
+            _hat.Visible = true;
+            _age = 0.0f;
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!_hat.Visible) return;
+            float dt = (float)delta;
+            _age += dt;
+            _hatSpeed += Vector3.Down * 18.0f * dt;
+            _hat.GlobalTransform = new Transform3D(Basis.FromEuler(_hatSpin * dt) * _hat.GlobalBasis, _hat.GlobalPosition + _hatSpeed * dt);
+            if (_age > 1.8f) _hat.Visible = false;
+        }
+    }
+}

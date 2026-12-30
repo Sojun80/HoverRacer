@@ -226,6 +226,11 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
   village, a ski jump, lodges, an ice rink and chalets. It's all in `SnowResort.cs`, placed by x and z on the map, so
   check it again if the road moves. The hill itself is `RaiseSkiHill` in `SnowTerrain.cs`; it stays 45 m clear of any road.
 
+**Snowmen** (`src/track/snow/Snowmen.cs`) waddle across the village straight and the frozen lake, with a yellow sign
+150 m before each spot. Hitting one costs 10% of your speed and throws snow over your screen for about three seconds
+(`src/ui/SnowOnScreen.cs`). They are obstacles (`src/race/Obstacles.cs`): in a race when OBSTACLES is on in the race
+menu, never in a time trial, unless DEBUG MODE is on (main menu under DEVELOPER, or the pause menu). The cave route has none.
+
 ## Pipe Oval: driving upside down
 
 A test track: a long oval with a pipe on each straight. At speed the pipe holds the car to its wall, so you can steer up the side,

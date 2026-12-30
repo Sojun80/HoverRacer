@@ -75,6 +75,7 @@ namespace HoverRacer
             CoastKit.Show(snow, "Boards", _boards, lit);
             CoastKit.Show(snow, "Structures", solid, painted, true);
             snow.AddChild(new Snowfall { Name = "Snowfall" });
+            if (path.Snowfields.Snowmen != null) snow.AddChild(new Snowmen(path, path.Snowfields.Snowmen));
         }
 
         private static float Wall(TrackPath path, int i, int side) { return side < 0 ? path.LeftWalls[path.Wrap(i)] : path.RightWalls[path.Wrap(i)]; }
