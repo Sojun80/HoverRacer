@@ -222,6 +222,15 @@ namespace HoverRacer
                 int j = path.Wrap(i + 1);
                 if (path.HasTube(i) || path.HasTube(j))
                 {
+                    if (path.HasTube(i) && path.Tubes[i].Unrolling && path.LeftWalls[i] >= 0.0f)
+                    {
+                        // Where a pipe lies flat and narrows to the road, it has the road's walls.
+                        Vector3 At(int k, int side) => path.TubePoint(k, side * path.Tubes[k].Reach(side));
+                        float w0 = v / 8.0f, w1 = (v + TrackPath.Step) / 8.0f;
+                        Quad(walls, wallFaces, At(i, -1), At(j, -1), At(j, -1) + path.Ups[j] * path.LeftWalls[j], At(i, -1) + path.Ups[i] * path.LeftWalls[i], path.Rights[i], path.Rights[j], w0, w1);
+                        Quad(walls, wallFaces, At(j, 1), At(i, 1), At(i, 1) + path.Ups[i] * path.RightWalls[i], At(j, 1) + path.Ups[j] * path.RightWalls[j], -path.Rights[j], -path.Rights[i], w1, w0);
+                    }
+
                     v += TrackPath.Step;
                     continue; // an ice run is a surface of its own (IceRun)
                 }

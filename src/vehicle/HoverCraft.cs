@@ -441,7 +441,7 @@ namespace HoverRacer
                 OffRoadShare = Mathf.Lerp(OffRoadShare, offRoadRays * share, surfaceBlend);
                 WaterShare = Mathf.Lerp(WaterShare, waterRays * share, surfaceBlend);
                 SandShare = Mathf.Lerp(SandShare, sandRays * share, surfaceBlend);
-                float asRun = pipeRays * (1.0f - PipeShare); // where a pipe opens or closes it still drives like a bowl
+                float asRun = FellFromPipe ? 0.0f : pipeRays * (1.0f - PipeShare); // where a pipe closes it still drives like a bowl
                 UpdateIce(iceRays + asRun, runRays + asRun, share, surfaceBlend);
             }
             SpeedKmh = linearVelocity.Length() * 3.6f;
@@ -799,7 +799,7 @@ namespace HoverRacer
                 float align = t.SlideAlign * (drift ? t.DriftAlignMultiplier : 1.0f);
                 float speedScale = Mathf.Clamp(planarSpeed / 10.0f, 0.0f, 1.0f);
                 targetYawRate -= align * slip * speedScale;
-                targetYawRate += FollowRun(t, fwd, groundNormal, drift) * speedScale + GuideNose(fwd, groundNormal, planarSpeed);
+                targetYawRate += FollowRun(t, fwd, groundNormal, drift) * speedScale + PipeNose(fwd, groundNormal, planarSpeed);
                 float missing = holdSlip - slip;
                 if (missing * holdSlip > 0.0f)
                 {
@@ -813,10 +813,12 @@ namespace HoverRacer
             }
 
             float blend = 1.0f - Mathf.Exp(-t.SteerResponse * dt);
-            float newYawRate = Mathf.Lerp(_yawRate, targetYawRate, blend);
+            float carried = _pipeBend * PipeShare; // the wall's own turn comes on top at once: nobody steered it
+            float newYawRate = Mathf.Lerp(_yawRate - _pipeCarried, targetYawRate, blend) + carried * (1.0f + t.AngularDamp * dt);
+            _pipeCarried = carried;
             AngularVelocity = angularVelocity + up * (newYawRate - _yawRate + kickYaw);
 
-            LinearVelocity = EaseOffCeiling(CarryAlong(t, LinearVelocity, groundNormal, dt), dt);
+            LinearVelocity = KeepOffEdge(GoWithPipe(CarryAlong(t, LinearVelocity, groundNormal, dt), groundNormal, dt), dt);
             Vector3 vEnd = LinearVelocity;
             Vector3 planarEnd = vEnd - groundNormal * vEnd.Dot(groundNormal);
             _prevPlanarSpeed = planarEnd.Length();
@@ -1091,7 +1093,7 @@ namespace HoverRacer
             float newYaw = Mathf.Lerp(yaw, targetYaw, blend);
 
             Vector3 tilt = angularVelocity - wayUp * yaw;
-            Vector3 level = up.Cross(wayUp) * t.JetAirLevel;
+            Vector3 level = FellFromPipe ? RollUpright(up, wayUp) : up.Cross(wayUp) * t.JetAirLevel;
             tilt = tilt.Lerp(level, 1.0f - Mathf.Exp(-6.0f * dt));
             AngularVelocity = tilt + wayUp * newYaw;
             _yawRate = newYaw;

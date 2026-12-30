@@ -63,9 +63,9 @@ places like the others, may run on into later sections, and needs `left` or `rig
 **Bowls** (with `look scrap`): `right 150 r85 bowl 112` curls the outer wall up to 112 degrees, on a floor 7 m to each side (`floor 7`). No bank or walls of its own. It needs
 60 m of road before it and 205 m after, turning nowhere else. Keep the road 36 m wide where it ends and only then narrow it: cars come down far out. A rail starting there would trap them outside.
 
-**Pipes** (any look but `scrap` for now): `pipe from 0 to end round 13 close 110 open 310`. `round` is the radius. The sides rise and shut over the first `close` metres. Over the last `open`
-a car on the ceiling is first eased down the wall (red marks), and then the ceiling opens. In between it holds a car at speed anywhere; one slower than about 100 km/h slides round to the bottom.
-It has no walls of its own to add, can't cross the start line or share road with a bowl. Example: [pipes.track](pipes.track). After a change: `tools/build.sh --check-only --test "PIPE mode=9"`.
+**Pipes** (any look but `scrap` for now): `pipe from 0 to end round 13 close 110 open 360 narrow 300`. `round` is the radius. The sides rise and shut over the first `close` metres. At the end
+the pipe unrolls into flat road over `open` metres, 77 m wide, which narrows to the road's own width over `narrow`. In between it holds a car at speed anywhere; one slower than about 100 km/h slides round to the bottom.
+Leave 40 m clear to the right of the unrolling part and 60 m to the left. It has no walls of its own to add, can't cross the start line or share road with a bowl. Example: [pipes.track](pipes.track). After a change: `tools/build.sh --check-only --test "PIPE mode=9"`.
 
 **Turn signs:** `signs` at the top (`look scrap` has them already). One yellow arrow = easy, two orange = tight, three red with BRAKE boards = a turn marked `brake`. They follow the turns by themselves.
 

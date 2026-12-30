@@ -234,11 +234,15 @@ menu, never in a time trial, unless DEBUG MODE is on (main menu under DEVELOPER,
 ## Pipe Oval: driving upside down
 
 A test track: a long oval with a pipe on each straight. At speed the pipe holds the car to its wall, so you can steer up the side,
-over the ceiling and down again, and the view rolls over with you. The amber lane is the bottom, the blue one the ceiling. The
-first pipe has boost pads along the ceiling, the second has them a quarter turn apart, all the way round. Below about 100 km/h
-the car slides round the wall to the bottom, right way up; it never drops off. Where the ceiling is about to end its marks turn
-red and the car is eased down the wall in time. The numbers are `pipe_hold_speed` and `pipe_hold` under `[surface]` and
-`pipe_roll` under `[camera]` in `craft.cfg`. AI racers keep to the lower part of the pipes for now.
+over the ceiling and down again, and the view rolls over with you. A bright amber stripe marks the bottom, arrows on the walls
+point down to it, and the ceiling's lane is blue. The first pipe has boost pads along the ceiling, the second has them a quarter
+turn apart, all the way round. Below about 100 km/h the car slides round the wall to the bottom, right way up; it never drops off.
+
+The end comes with a countdown: three red bands round the pipe 300 m before it, two at 200 m, one at 100 m. Then the pipe splits
+high on the right and unrolls to the left into one wide flat road, which narrows to the road's own width. Nothing steers the car
+down: straight on stays straight on along the piece of wall you're on, and from the ceiling you come out at the left. Drive over
+the edge and you fall; the car and the view roll upright on the way down. The numbers are `pipe_hold_speed` and `pipe_hold` under
+`[surface]` and `pipe_roll` under `[camera]` in `craft.cfg`. AI racers keep to the lower part of the pipes for now.
 
 ## Rustfall Waste City: heavy machines and steel bowls
 

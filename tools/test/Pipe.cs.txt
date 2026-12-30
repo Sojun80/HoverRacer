@@ -22,6 +22,7 @@ public partial class Pipe : Node3D
     private double _t, _out, _bottom;
     private float _low, _high, _slowest, _turned, _lastS, _edge, _view, _roll, _worstUp;
     private int _air;
+    private float _outer;
     private bool _set;
     private Vector3 _last;
 
@@ -89,6 +90,7 @@ public partial class Pipe : Node3D
         if (at.DistanceTo(_last) > 10.0f) _puts++;
         _last = at;
         bool inside = _path.InPipe(at, ref _near, out PipeSpot p);
+        _outer = Mathf.Max(_outer, Mathf.Abs((at - _path.Points[_path.Wrap(_near)]).Dot(_path.Rights[_path.Wrap(_near)])));
         float speed = _craft.LinearVelocity.Length();
         if (inside)
         {
@@ -109,13 +111,13 @@ public partial class Pipe : Node3D
         if (r.across != 0.0f && inside && p.Closed) way = p.Along.Rotated(p.Up, -Mathf.DegToRad(r.what == "in" ? Mathf.Clamp((Mathf.Pi * p.Curve - Mathf.PosMod(p.S, Mathf.Tau * p.Curve)) * 3.0f, -r.across, r.across) : r.across));
         float turn = nose.SignedAngleTo(way, _craft.GlobalBasis.Y), steer = Mathf.Clamp(-turn * 3.0f, -1.0f, 1.0f);
         if (r.slide && _t < 2.5) steer = _t < 1.3 ? 0.8f : -0.5f;
-        if (r.what == "hold" && _t < 0.3) steer = 0;
+        if (r.what == "hold") steer = 0; // hands off: nothing but the wall carries it
         Act(InputSetup.Throttle, r.what == "slow" ? 0.0f : 1.0f);
         Act(InputSetup.Drift, r.slide && _t < 2.3 ? 1.0f : 0.0f);
         Act(InputSetup.SteerLeft, Mathf.Max(0.0f, -steer));
         Act(InputSetup.SteerRight, Mathf.Max(0.0f, steer));
-        if (_args.ContainsKey("trace") && Engine.GetPhysicsFrames() % 12 == 0) GD.Print(FormattableString.Invariant($"  t{_t:0.0} m{_near} s {p.S:0.0} off {p.Off:0.00} limit {p.Limit:0.0} hold {p.Hold:0.00} v {speed:0} across {_craft.LinearVelocity.Dot(p.Across):0.0} rays {_craft.GroundedRays} run {_craft.RunShare:0.0} tilt {Mathf.RadToDeg(_craft.GlobalBasis.Y.AngleTo(_craft.WayUp)):0} slip {_craft.SlipAngleDeg:0} {_craft.SurfaceName}"));
-        bool end = r.what == "slow" ? _t > 14.0 || (_bottom > 0 && _t > _bottom + 2.0) : _near > _to + 25 || _t > 25.0;
+        if (_args.ContainsKey("trace") && Engine.GetPhysicsFrames() % 12 == 0) GD.Print(FormattableString.Invariant($"  t{_t:0.00} m{_near} x {(at - _path.Points[_path.Wrap(_near)]).Dot(_path.Rights[_path.Wrap(_near)]):0.0} above {(at - _path.Points[_path.Wrap(_near)]).Dot(_path.Ups[_path.Wrap(_near)]):0.0} bank {Mathf.RadToDeg(Mathf.Asin(_path.Rights[_path.Wrap(_near)].Y)):0} yy {_path.Points[_path.Wrap(_near)].Y:0.0} s {p.S:0.0} off {p.Off:0.00} lane {Mathf.RadToDeg(Mathf.Atan2(p.Along.Dot(_path.Rights[_path.Wrap(_near)]), p.Along.Dot(_path.Tangents[_path.Wrap(_near)]))):0.0} y {at.Y:0.0} up {p.Up.X:0.00} {p.Up.Y:0.00} {p.Up.Z:0.00} hold {p.Hold:0.00} v {speed:0} across {_craft.LinearVelocity.Dot(p.Across):0.0} rays {_craft.GroundedRays} run {_craft.RunShare:0.0} tilt {Mathf.RadToDeg(_craft.GlobalBasis.Y.AngleTo(_craft.WayUp)):0} slip {_craft.SlipAngleDeg:0} {_craft.SurfaceName}"));
+        bool end = r.what == "slow" ? _t > 14.0 || (_bottom > 0 && _t > _bottom + 2.0) : _near > _to + 14 || _t > 25.0;
         if (!end) return;
         Vector3 off = at - _path.Points[_path.Wrap(_near)];
         GD.Print(FormattableString.Invariant($"PIPE {r.what} from {r.turn:0} at {r.speed * 3.6f:0} km/h{(r.across != 0 ? $" heading {r.across:0}" : "")}: off the wall {_low:0.00} to {_high:0.00} m, {_air} ticks in the air, tilt {_worstUp:0}, went round {_turned / (Mathf.Tau * _path.Tubes[_from].Round) * 360.0f:0} deg, slowest {_slowest * 3.6f:0}, reached the bottom at {_bottom:0.0} s, camera {_edge:0.0} m from the wall, {_view:0} deg behind; out at {speed * 3.6f:0} km/h, {off.Dot(_path.Rights[_path.Wrap(_near)]):0.0} right, {off.Y:0.0} up, upright {_craft.GlobalBasis.Y.Y:0.00}, put back {_puts}"));

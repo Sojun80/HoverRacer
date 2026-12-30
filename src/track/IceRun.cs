@@ -48,7 +48,7 @@ namespace HoverRacer
                         int j = p.Wrap(i + 1);
                         if (!p.HasTube(i) && !p.HasTube(j)) continue;
                         if ((p.Tubes[i].IsPipe || p.Tubes[j].IsPipe) != pipe) continue;
-                        TubeSlice a = p.Tubes[i], b = p.Tubes[j];
+                        TubeSlice a = p.SliceBefore(i), b = p.SliceAfter(j);
                         for (int k = 0; k < TubeSlice.Strips; k++)
                         {
                             Vector3 a0 = p.TubePoint(i, a.Cut(k)), a1 = p.TubePoint(i, a.Cut(k + 1));

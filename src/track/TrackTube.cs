@@ -20,6 +20,7 @@ namespace HoverRacer
         public float Left, Right; // how far each wall curls up, radians (1.57 = upright, more leans over the road)
         public float Curve;       // how tightly the walls of a pipe curl, metres. 0 for an ice run: Radius
         public float Hold;        // how much a pipe holds the car in place of gravity, 0 to 1. Always 0 on an ice run
+        public bool Unrolling;    // on the way out of a pipe, where it unrolls into flat road (TrackPipe.cs)
 
         /// <summary>Part of a pipe (TrackPipe.cs), not an ice run.</summary>
         public bool IsPipe => Curve > 0.0f;
@@ -99,6 +100,16 @@ namespace HoverRacer
             return this;
         }
 
+        private readonly List<(float from, float end, float unroll, float to, float round)> _pipeEnds = new List<(float, float, float, float, float)>();
+
+        /// <summary>A pipe of radius `round`: over `close` metres its sides rise and shut, over the last `unroll` + `narrow` it becomes road again.</summary>
+        public TrackPathBuilder Pipe(float from, float to, float round, float close, float unroll, float narrow)
+        {
+            float end = to - unroll - narrow;
+            _pipeEnds.Add((from, end, unroll, to, round));
+            return Tube(from, 0.0f, 0.0f, 0.0f, round).Tube(from + close, 0.0f, 180.0f, 180.0f, round).Tube(end, 0.0f, 180.0f, 180.0f, round).Tube(to, 0.0f, 0.0f, 0.0f, round);
+        }
+
         private void AddTubes(TrackPath path, int startIndex, int n)
         {
             if (_tubes.Count == 0) return;
@@ -121,13 +132,23 @@ namespace HoverRacer
                 }
 
                 path.Tubes.Add(slice);
-                if (!slice.IsTube) continue;
+                if (!slice.IsTube || _pipeEnds.Any(p => s > p.end && s <= p.to)) continue;
                 path.Widths[j] = 2.0f * Mathf.Max(slice.HalfWidth(-1), slice.HalfWidth(1));
                 path.LeftEdge[j] = path.HalfWidth(j);
                 path.LeftWalls[j] = path.RightWalls[j] = TrackPath.Merged; // the ice is the wall
             }
 
-            path.FindPipeLimits();
+            path.StartPipes();
+            for (int j = 0; j < n; j++)
+            {
+                float s = (j + startIndex) % n * TrackPath.Step;
+                foreach (var p in _pipeEnds)
+                {
+                    if (s < p.from || s > p.to) continue;
+                    path.NotePipeEnd(j, p.end - s, p.round);
+                    if (s > p.end) path.UnrollPipe(j, s - p.end, p.unroll, p.to - p.end - p.unroll, p.round);
+                }
+            }
         }
     }
 }

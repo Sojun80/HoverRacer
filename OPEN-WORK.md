@@ -7,7 +7,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Pipe Oval (map 9), a test track with pipes to drive upside down in | `cloud/rustfall-pipe` | Sojun to drive it |
+| Pipe Oval (map 9), a test track with pipes to drive upside down in. Build 24: the way out unrolls into flat road, on top of `cloud/icefall-solid-5yi321` | `cloud/rustfall-pipe` | Sojun to drive it |
 | Start boost, GET READY, 30% energy at the start, 10% slower refill, less speed lost off the gas (build 20), and one menu step for each push of the stick (build 21), on top of `cloud/rustfall-pipe` | `cloud/start-boost-wjbzi1` | Sojun to drive it |
 | Icefall Pass: bugs (build 22), then snowmen, crowds, skiers and snowmobiles, on top of `cloud/start-boost-wjbzi1` | `cloud/icefall-solid-5yi321` | Sojun to drive it |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
@@ -27,7 +27,7 @@ Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of 
 Left over from build 16:
 
 - **Redbark Hollow's old C#:** once the text file version has been driven, delete `TrackDefinitions.RedbarkHollow.cs`, the `-- laid=code` switch and the comparison in `Check.cs.txt`, and let the test scenes that call it read the file.
-- **Rustfall Waste City:** next is a pipe to drive upside down in, on the flats at 3,700 to 4,060 m, once Pipe Oval has been driven. The scrap look has to draw it (`PipeLook`), and the flats are too short for one that is straight: about 100 m to close and 310 m to open again.
+- **Rustfall Waste City:** next is a pipe to drive upside down in, on the flats at 3,700 to 4,060 m, once Pipe Oval has been driven. The scrap look has to draw it (`PipeLook`), and the flats are too short for one that is straight: about 100 m to close, and 360 m to unroll and 300 m to narrow again.
 - **A map with sharp turns right after the start**, where saving the start boost beats spending it at once. An idea from Sojun, for later.
 - **AI racers in a pipe** keep to the lower part of it. Taking the walls and the ceiling, where the pads are, is still to do.
 - **`snow-sound`** lets you hear the other cars. Merged now, it uses the new engines too. A clip of all 11 is on `cc/engines-demo`.

@@ -154,7 +154,7 @@ namespace HoverRacer
                 new MainMenu.TrackEntry(5, "ICEFALL PASS", "Snow, slick ice and bobsled walls, with an ice cave route, 3.9 km", 5),
                 new MainMenu.TrackEntry(6, "REDBARK HOLLOW", "Linked slides through giant trees, with a road in the treetops, 3.6 km", 6),
                 new MainMenu.TrackEntry(7, "RUSTFALL WASTE CITY", "Heavy machines, steel bowls, four short cuts and three jumps, 6.0 km", 7),
-                new MainMenu.TrackEntry(8, "PIPE OVAL", "Test track: two long pipes to drive upside down in, 3.3 km", PipeMode),
+                new MainMenu.TrackEntry(8, "PIPE OVAL", "Test track: two long pipes to drive upside down in, 4.6 km", PipeMode),
             });
             _menu.Show(MainMenu.Screen.Title);
             OpenAskedTrack();

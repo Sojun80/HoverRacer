@@ -215,7 +215,7 @@ public partial class Check : Node3D
                 });
                 bool Clash(int i, int k)
                 {
-                    if (a == b && (k <= i || Mathf.Min(k - i, a.Open ? k - i : a.Count - (k - i)) < 30)) return false;
+                    if (a == b && (k <= i || Mathf.Min(k - i, a.Open ? k - i : a.Count - (k - i)) < Mathf.Max(30.0f, (a.HalfWidth(i) + b.HalfWidth(k)) / TrackPath.Step + 4.0f))) return false; // a very wide road isn't in its own way
                     if (a != b && (k < _path.SplitBranch + 12 || k > _path.MeetBranch - 12)) return false;
                     if (a.Gap[i] || b.Gap[k]) return false;
                     Vector3 p = a.Points[i], q = b.Points[k];

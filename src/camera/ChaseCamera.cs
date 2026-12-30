@@ -10,6 +10,7 @@ namespace HoverRacer
     public partial class ChaseCamera : Camera3D
     {
         private const float SnapDistance = 40.0f;
+        private const float FallRoll = 3.0f;   // radians a second, how fast the view comes upright after a fall out of a pipe
         private const float PipeRoom = 1.3f;   // and off the wall of a pipe
         private const float WallMargin = 0.6f; // metres the camera stays off a wall when it drops back
 
@@ -184,7 +185,8 @@ namespace HoverRacer
             {
                 // Straight over to the other side of the pipe there are two ways round: roll about the way it looks.
                 Vector3 axis = apart > 3.1f ? _direction : before.Cross(wanted).Normalized();
-                apart *= 1.0f - Mathf.Exp(-t.CameraPipeRoll * delta);
+                float roll = apart * (1.0f - Mathf.Exp(-t.CameraPipeRoll * delta));
+                apart = Target.PipeShare > 0.0f ? roll : Mathf.Min(roll, FallRoll * delta); // out of a pipe and falling: no faster than the eye can follow
                 _level = before.Rotated(axis, apart).Normalized();
                 _direction = _direction.Rotated(axis, apart); // carried round with it, so rolling over never swings the view sideways
             }

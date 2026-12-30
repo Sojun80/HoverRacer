@@ -117,7 +117,7 @@ namespace HoverRacer
             ["water"] = "from to wide left right here*", ["sand"] = "from to wide left right here*", ["ice"] = "from to wide left right here*",
             ["scenery"] = "from to left* right* out every here*",
             ["yard"] = "from to left* right* here* wide", ["cliff"] = "from to left* right* here* floor out",
-            ["pipe"] = "from to here* round close open", ["cut"] = "from to left* right* width hump", ["bridge"] = "from to here*", ["machine"] = "at from to left* right* here* out",
+            ["pipe"] = "from to here* round close open narrow", ["cut"] = "from to left* right* width hump", ["bridge"] = "from to here*", ["machine"] = "at from to left* right* here* out",
             ["brand"] = "at left* right* out",
         };
 
