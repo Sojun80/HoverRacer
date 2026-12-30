@@ -393,7 +393,7 @@ leaves you slow.
   of the screen. Drift boosts and road strips do a smaller version. Each has a number in `[camera]` or `[energy]` in craft.cfg; 0 turns it off.
 - **Energy bar:** flat, at the bottom of the middle, between the two gauges. The white line near its left end is the
   least that starts a boost.
-  Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills by itself, faster at 90% of the car's
+  Hold Ctrl or Enter (A on a gamepad) to spend it on speed. Off the road the push is weak and only helps a slow or stuck car. It refills by itself, faster at 90% of the car's
   full speed or more (the cyan mark inside the speed gauge; arrows run along the bar meanwhile). Slides give
   none. A full bar runs with colour, beats and says FULL, with the same colours either side of the car,
   because energy that comes in then is wasted; it stays lit until you boost.

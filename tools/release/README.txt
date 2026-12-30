@@ -122,7 +122,8 @@ Magpie O, Magpie U and Lyrebird 10). Not while
 you boost. You start full. A full bar runs with colour, and so do the
 gauges beside the car, until you use it: energy that comes in while it's full is wasted. With the bar almost empty (under the small mark)
 it won't start. Nothing is
-spent in the air. Settings: [energy] in craft.cfg.
+spent in the air. Off the road the boost is weak: it helps a slow or stuck
+car get going, but does nothing for a fast one. Settings: [energy] in craft.cfg.
 
 THE TRACKS
 Oval: about 970 m, two straights and two banked left turns.
@@ -201,7 +202,7 @@ TUNING (craft.cfg next to the .exe, saves apply live)
   More or less slide ............. [steering] grip, [drift] grip
   Drift boost strength ........... [boost] push_1, push_2, time_1, time_2
   Drift boost charge times ....... [boost] charge_time_1, charge_time_2
-  Energy boost and refill ........ [energy] boost_time, push, refill_time, fast_share, fast_refill_time
+  Energy boost and refill ........ [energy] boost_time, push, offroad_push, refill_time, fast_share, fast_refill_time
   Slide speed loss on throttle ... [steering] slide_speed_loss
   Size of the drift pop .......... [drift] hop, bump_height
   Momentum climb and ceiling ..... [momentum] climb_rate, max_extra

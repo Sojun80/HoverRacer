@@ -1,0 +1,116 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
+// The energy boost off the road, in all three cars, each run without boost, with it held only off the road, and with it held all the way.
+//   godot --headless --path . res://OFFB.tscn --fixed-fps 120 --            from a standstill on flat grass: speed, distance, energy
+//   ... -- mode=4 (or 6) cuts=6 min=60 speeds=80,150,270                     flat out across the inside of bends on a real track
+// skip=1536 leaves out cuts from those samples (that one on Redbark Hollow ends badly for every car, boost or not).
+// push=0.5 tries another offroad_push. Also checks that a network race hands out offroad_push. Runs in older builds too (they have no such number).
+public partial class OffBoost : Node3D
+{
+    class Aim : CarControls
+    {
+        public Vector3[] Way; public int Held; public int I;
+        public override void Update(HoverCraft c, double d)
+        {
+            Vector3 pos = c.GlobalPosition; float best = 1e9f; int at = I;
+            for (int k = I; k < Math.Min(Way.Length, I + 14); k++) { float q = Flat(Way[k] - pos).LengthSquared(); if (q < best) { best = q; at = k; } }
+            I = at; Vector3 to = Flat(Way[Math.Min(Way.Length - 1, I + 5 + (int)(c.LinearVelocity.Length() * 0.12f))] - pos), nose = -c.GlobalTransform.Basis.Z;
+            Vector3 v = c.LinearVelocity.Length() > 5 ? c.LinearVelocity.Normalized().Lerp(nose, 0.5f) : nose;
+            Steer = Mathf.Clamp(-Flat(v).SignedAngleTo(to, Vector3.Up) * 4, -1, 1); Throttle = 1; Brake = 0; Drift = false; Boost = Held == 2 || Held == 1 && c.OffRoadShare >= 0.5f;
+        }
+    }
+    class Run { public HoverCraft C; public Aim A; public string Key; public int End; public double Age, Off, To50 = -1, To100 = -1, To130 = -1, Done = -1; public Vector3 From; public float At1, At2, At3, Dist3, Top, Spent, Fastest; }
+    static Vector3 Flat(Vector3 v) { v.Y = 0; return v; }
+    static string N(double v, string f = "0.00") => v < 0 ? "-" : v.ToString(f, CultureInfo.InvariantCulture);
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    readonly List<Run> _runs = new(); readonly FieldInfo _push = typeof(EnergyTuning).GetField("OffRoadPush"); TrackPath _p; int _tick, _mode;
+
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        InputSetup.EnsureActions(); _mode = (int)F("mode", 0);
+        if (_mode == 0)
+        {
+            var body = new StaticBody3D { CollisionLayer = TrackBuilder.RoadLayer, CollisionMask = 0 }; body.AddToGroup(TrackBuilder.OffRoadGroup);
+            body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(3000, 2, 3000) }, Position = new Vector3(0, -1, 0) }); AddChild(body);
+            Shared(); return;
+        }
+        _p = _mode == 4 ? TrackDefinitions.RivieraKeys() : _mode == 6 ? TrackDefinitions.RedbarkHollow() : TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
+    }
+
+    CraftTuning Tune(CarProfile car) { var t = new CraftTuning(); t.Load("res://tuning/craft.cfg", out _, car.Id); if (A.ContainsKey("push")) _push?.SetValue(t.Energy, F("push", 0)); return t; }
+
+    void Shared()
+    {
+        if (_push == null) { GD.Print("NET this build has no offroad_push"); return; }
+        var host = CarProfile.All.ToDictionary(c => c, Tune); int k = 0; foreach (var c in CarProfile.All) _push.SetValue(host[c].Energy, 0.11f + 0.1f * k++);
+        float[] sent = TuningNumbers.From(c => host[c]); bool ok = CarProfile.All.All(c => (float)_push.GetValue(TuningNumbers.With(Tune(c), c, sent).Energy) == (float)_push.GetValue(host[c].Energy));
+        GD.Print($"NET a guest races with the host's offroad_push for every car: {(ok ? "ok" : "FAIL")}");
+    }
+
+    void Add(string key, CarProfile car, int boost, Vector3[] way, Vector3 at, float kmh, int end)
+    {
+        var c = new HoverCraft(); AddChild(c); c.SetCar(car, Tune(car)); c.CollisionLayer = 0; // cars pass through each other
+        c.GlobalTransform = new Transform3D(Basis.LookingAt(Flat(way[1] - way[0]), Vector3.Up), at); c.LinearVelocity = -c.GlobalBasis.Z * kmh / 3.6f;
+        var a = new Aim { Way = way, Held = boost }; c.Controls = a; _runs.Add(new Run { C = c, A = a, Key = $"{key} {car.Name,-10} {new[] { "plain", "grass", "held " }[boost]}", End = end, From = at });
+    }
+
+    void Start()
+    {
+        if (_mode == 0)
+        {
+            var way = Enumerable.Range(0, 700).Select(i => new Vector3(0, 0, 1400 - 2 * i)).ToArray(); _runs.Clear();
+            foreach (var car in CarProfile.All) foreach (int b in new[] { 0, 1 }) foreach (float v in new[] { 0f, 270f }) Add($"grass from {v,3} km/h", car, b, way, way[0] + Vector3.Up * 1.3f, v, 9999);
+            return;
+        }
+        foreach (var (i, k, gain, off, way) in Cuts())
+        {
+            GD.Print($"CUT m{i} to m{_p.Wrap(i + k)}: {off:0} m of grass, {gain:0} m shorter than the road");
+            foreach (var car in CarProfile.All) foreach (string v in S("speeds", "80,150,270").Split(',')) foreach (int b in new[] { 0, 1, 2 })
+                Add($"m{i} in at {v,3}", car, b, way, way[0] + Vector3.Up * 1.4f, float.Parse(v), way.Length - 30);
+        }
+    }
+
+    // The biggest clear straight lines over open ground from one bit of road to another further on.
+    List<(int i, int k, float gain, float off, Vector3[] way)> Cuts()
+    {
+        var space = GetWorld3D().DirectSpaceState; var all = new List<(int i, int k, float gain, float off, Vector3[] way)>();
+        var skip = S("skip", "").Split(','); for (int i = 0; i < _p.Count; i += 6) if (!skip.Contains(i.ToString())) for (int k = 30; k <= 260; k += 10)
+        {
+            Vector3 a = _p.Points[i], b = _p.Points[_p.Wrap(i + k)], line = b - a; float len = line.Length(); if (k * 2 - len < 8 || len < 40) continue;
+            if (Flat(_p.Tangents[i]).AngleTo(Flat(line)) > 0.7f || Flat(line).AngleTo(Flat(_p.Tangents[_p.Wrap(i + k)])) > 0.9f) continue;
+            int n = (int)(len / 2); float y = a.Y, off = 0; bool ok = true; var way = new List<Vector3>(); Vector3 side = Flat(line).Normalized().Cross(Vector3.Up);
+            for (int s = 0; s <= n && ok; s++)
+            {
+                Vector3 p = a + line * s / n; p.Y = y;
+                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 4, p + Vector3.Down * 5, TrackBuilder.RoadLayer)); if (hit.Count == 0) { ok = false; break; }
+                float was = y; y = ((Vector3)hit["position"]).Y; if (Mathf.Abs(y - was) > 0.9f) ok = false; p.Y = y; way.Add(p);
+                bool grass = ((Node)hit["collider"]).IsInGroup(TrackBuilder.OffRoadGroup); if (grass) off += len / n;
+                if (s > 0) foreach (float o in new[] { -F("clear", 3), -1.2f, 1.2f, F("clear", 3) }) if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(way[s - 1] + side * o + Vector3.Up * 1.3f, p + side * o + Vector3.Up * 1.3f)).Count > 0) ok = false;
+            }
+            if (!ok || off < F("min", 60)) continue;
+            for (int s = 1; s <= 60; s++) way.Add(_p.Points[_p.Wrap(i + k + s)]);
+            all.Add((i, k, k * 2 - len, off, way.ToArray()));
+        }
+        var best = new List<(int i, int k, float gain, float off, Vector3[] way)>();
+        foreach (var c in all.OrderByDescending(c => c.off)) if (best.Count < F("cuts", 6) && best.All(q => c.i >= q.i + q.k || c.i + c.k <= q.i)) best.Add(c);
+        GD.Print($"{all.Count} clear cuts on {_p.Name}"); return best;
+    }
+
+    public override void _PhysicsProcess(double d)
+    {
+        _tick++; if (_tick < 5) return; if (_tick == 5) { Start(); return; }
+        foreach (var r in _runs)
+        {
+            if (r.Done >= 0 || r.Age > 14) continue;
+            r.Age += d; float v = r.C.SpeedKmh; bool off = r.C.OffRoadShare >= 0.5f; if (off) r.Off += d; r.Top = Mathf.Max(r.Top, v); if (off && r.Off > 0.5) r.Fastest = Mathf.Max(r.Fastest, v);
+            if (r.To50 < 0 && v >= 50) r.To50 = r.Age; if (r.To100 < 0 && v >= 100) r.To100 = r.Age; if (r.To130 < 0 && v >= 130) r.To130 = r.Age;
+            if (r.At1 == 0 && r.Age >= 1) r.At1 = v; if (r.At2 == 0 && r.Age >= 2) r.At2 = v; if (r.At3 == 0 && r.Age >= 3) { r.At3 = v; r.Dist3 = Flat(r.C.GlobalPosition - r.From).Length(); r.Spent = 1 - r.C.Energy.Level; }
+            if (r.A.I >= r.End) { r.Done = r.Age; r.Spent = 1 - r.C.Energy.Level; r.At3 = v; }
+        }
+        if (_runs.Any(r => r.Done < 0 && r.Age <= 14)) return;
+        foreach (var r in _runs)
+            GD.Print(_mode == 0 ? $"{r.Key}: 50 in {N(r.To50)}, 100 in {N(r.To100)}, 130 in {N(r.To130)} s | after 1, 2, 3 s {r.At1:0} {r.At2:0} {r.At3:0} km/h, {r.Dist3:0.0} m, energy spent {r.Spent:0.00} | at 14 s {r.C.SpeedKmh:0} km/h"
+                                : $"{r.Key}: {(r.Done < 0 ? "NEVER ARRIVED" : N(r.Done, "0.000") + " s")}, {r.Off:0.00} s off road, out at {r.At3:0} km/h, energy spent {r.Spent:0.00}");
+        GetTree().Quit(); SetPhysicsProcess(false);
+    }
+}
