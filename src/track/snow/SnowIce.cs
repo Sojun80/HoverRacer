@@ -199,34 +199,91 @@ namespace HoverRacer
             CoastKit.Show(snow, "CaveFront", st, IceMaterial(true));
             AddBody(snow, "CaveFrontBody", front, TrackBuilder.WallLayer, null, 0.05f);
 
-            // Snow over the first stretch of the cave, from the top of the front back to the hill.
+            // Snow over the cave, from the top of the front back to where the hill itself is high enough to cover it.
             SurfaceTool cover = CoastKit.Begin();
             var solid = new List<Vector3>(); // it can be driven on, like the ground round it
+            const int ringStep = 4, blend = 4;
+            int rings = blend;
+            while (rings < 24 && !(Covered(path, i - (int)way * (rings - 2) * ringStep, land) && Covered(path, i - (int)way * (rings - 1) * ringStep, land))) rings++;
             Vector3 Back(int k, int ring)
             {
-                int at = i - (int)way * ring * 5;
-                Vector3 d = Outer(k) - centre;
-                float x = d.Dot(across), up = d.Y;
-                return path.Points[at] + CoastKit.Flat(path.Rights[at]) * x + Vector3.Up * (up + centre.Y - path.Points[at].Y + Lump(k + ring * 2.0f, 1.0f) * (ring == 0 ? 0.0f : 0.8f)) - (ring == 0 ? along * 2.0f : Vector3.Zero);
+                int at = i - (int)way * ring * ringStep;
+                Vector3 d = Outer(k) - centre, right = CoastKit.Flat(path.Rights[at]);
+                if (ring == 0) return centre + d - along * 2.0f;
+                // Behind the front it eases down to a low snowy back over the cave, whose sides run out into the land.
+                float t = Mathf.SmoothStep(0.0f, 1.0f, ring / (float)blend), side = k * 2 < n ? -1.0f : 1.0f;
+                float x = Mathf.Lerp(d.Dot(across), CoverRoom(main, path, at, side) * (2.0f * k / n - 1.0f), t);
+                Vector3 p = path.Points[at] + right * x;
+                float back = path.Points[at].Y + SnowTerrain.CaveRoof + 1.8f + Lump(k + ring * 2.0f, 1.0f) * 0.5f - Mathf.Max(0.0f, Mathf.Abs(x) - 15.0f) * 0.62f;
+                float ground = land.Height(p.X, p.Z) - 0.4f;
+                if (k == 0 || k == n) back = Mathf.Min(back, ground);
+                return new Vector3(p.X, Mathf.Lerp(centre.Y + d.Y, Mathf.Max(back, ground), t), p.Z);
             }
 
-            for (int ring = 0; ring < 7; ring++)
+            SurfaceTool flank = BeginIce(); // where its side drops straight down, beside the road or the lake, it shows the glacier's ice
+            for (int ring = 0; ring < rings; ring++)
             {
                 for (int k = 0; k < n; k++)
                 {
+                    int top_ = k == 0 ? 1 : n - 1, foot = k == 0 ? 0 : n;
+                    bool cliff = (k == 0 || k == n - 1) && Back(top_, ring).Y - Back(foot, ring).Y > 5.0f;
+                    if (cliff) Flank(flank, Back(top_, ring), Back(top_, ring + 1), Back(foot, ring + 1), Back(foot, ring), across * (k == 0 ? -1.0f : 1.0f), ring);
+
                     foreach (var (r, m) in new[] { (ring, k), (ring, k + 1), (ring + 1, k + 1), (ring, k), (ring + 1, k + 1), (ring + 1, k) })
                     {
                         Vector3 up = (Back(Mathf.Min(m + 1, n), r) - Back(Mathf.Max(m - 1, 0), r)).Cross(CoastKit.Flat(path.Tangents[i])).Normalized();
+                        solid.Add(Back(m, r));
+                        if (cliff) continue;
                         cover.SetNormal(((up.Y < 0.0f ? -up : up) + Vector3.Up * 0.8f).Normalized()); // snow right down its sides
                         cover.SetColor(Colors.Black);
                         cover.AddVertex(Back(m, r));
-                        solid.Add(Back(m, r));
                     }
                 }
             }
 
             CoastKit.Show(snow, "CaveCover", cover, _ground);
+            CoastKit.Show(snow, "CaveFlank", flank, IceMaterial(true));
             AddBody(snow, "CaveCoverGround", solid, TrackBuilder.RoadLayer, TrackBuilder.OffRoadGroup, 0.15f);
+        }
+
+        /// <summary>One piece of the glacier's side, a-b along its top and d-c along its foot, broken up into bulges and hollows.</summary>
+        private static void Flank(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 out_, int piece)
+        {
+            const int wide = 3, tall = 6;
+            Vector3 P(int x, int y)
+            {
+                float u = x / (float)wide, v = y / (float)tall, bulge = piece == 0 && x == 0 ? 0.0f : Mathf.Sin(v * Mathf.Pi); // its front edge stays on the ice front
+                return a.Lerp(b, u).Lerp(d.Lerp(c, u), v) + out_ * bulge * (0.7f + 0.8f * Lump((piece * wide + x) * 1.7f, v * 5.0f));
+            }
+
+            for (int x = 0; x < wide; x++)
+            {
+                for (int y = 0; y < tall; y++)
+                {
+                    Vector3 p = P(x, y), q = P(x + 1, y), r = P(x + 1, y + 1), s = P(x, y + 1), n = (q - p).Cross(s - p).Normalized();
+                    IceQuad(st, p, q, r, s, n.Dot(out_) < 0.0f ? -n : n, (piece * wide + x) * 2.7f, y * 3.0f, 0.3f + 0.4f * (1.0f - y / (float)tall));
+                }
+            }
+        }
+
+        /// <summary>True where the hill lies over the whole width of the cave, so nothing of it shows from above.</summary>
+        private static bool Covered(TrackPath cave, int i, SnowTerrain land)
+        {
+            Vector3 p = cave.Points[i], right = CoastKit.Flat(cave.Rights[i]);
+            for (float x = -14.0f; x <= 14.0f; x += 2.0f)
+            {
+                if (land.Height(p + right * x) < p.Y + SnowTerrain.CaveRoof + 1.4f) return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>How far out to one side the snow over the cave may run: to where it has come down to the land, or short of a road.</summary>
+        private static float CoverRoom(TrackPath main, TrackPath cave, int i, float side)
+        {
+            float x = 16.0f;
+            while (x < 38.0f && !NearRoad(main, cave.Points[i] + CoastKit.Flat(cave.Rights[i]) * side * (x + 3.0f))) x += 1.0f;
+            return x;
         }
 
         private static bool NearRoad(TrackPath road, Vector3 p)

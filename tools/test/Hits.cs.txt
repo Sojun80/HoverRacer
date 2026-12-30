@@ -1,0 +1,44 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq;
+// HITS: throws a car at spots on Icefall Pass listed in list=FILE (kind,x,y,z,radius; dump=FILE writes one from the solid balls and cylinders) a little off centre; counts cars that go under the snow.
+public partial class Hits : Node3D
+{
+    class Hand : CarControls { public override void Update(HoverCraft c, double d) { Throttle = 1; Brake = 0; Steer = 0; Drift = Boost = false; } }
+    readonly Dictionary<string, string> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    class Run { public HoverCraft C; public string How; public double T; public float Low = 99; public Vector3 At; public double Under; }
+    readonly List<Run> _r = new(); readonly Queue<(Vector3 at, string kind, float a, float off, float v)> _q = new(); TrackPath _p; CarProfile _car; CraftTuning _tune; int _w, _n; readonly List<string> _bad = new(); int _gone;
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        InputSetup.EnsureActions(); _p = TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
+        if (A.ContainsKey("dump")) { var l = new List<string>(); foreach (var s in FindChildren("*", "CollisionShape3D", true, false).Cast<CollisionShape3D>()) { string k = s.Shape is CylinderShape3D ? "tree" : s.Shape is SphereShape3D ? "rock" : null; if (k != null) l.Add(FormattableString.Invariant($"{k},{s.GlobalPosition.X},{s.GlobalPosition.Y},{s.GlobalPosition.Z},{(s.Shape is CylinderShape3D c ? c.Radius : ((SphereShape3D)s.Shape).Radius)}")); } System.IO.File.WriteAllLines(A["dump"], l); GD.Print("dumped " + l.Count); }
+        var part = A.GetValueOrDefault("part", "0/1").Split('/').Select(int.Parse).ToArray(); int n = 0;
+        foreach (var l in A.ContainsKey("list") ? System.IO.File.ReadAllLines(A["list"]) : Trunks()) { var e = l.Split(','); if (A.TryGetValue("kind", out var kd) && kd != e[0]) continue; var at = new Vector3(float.Parse(e[1], CultureInfo.InvariantCulture), 0, float.Parse(e[3], CultureInfo.InvariantCulture)); float r = float.Parse(e[4], CultureInfo.InvariantCulture);
+            if (n++ % part[1] != part[0]) continue; if (n % (int)F("every", 1) != 0) continue; var R = new RandomNumberGenerator { Seed = (ulong)n }; for (int k = 0; k < (int)F("tries", 3); k++) _q.Enqueue((at, e[0], R.Randf() * Mathf.Tau, R.RandfRange(-1, 1) * (r + 1.3f), new[] { 80f, 150f, 230f }[k % 3])); }
+        _car = Array.Find(CarProfile.All, q => q.Id == A.GetValueOrDefault("car", CarProfile.First.Id)); _tune = new CraftTuning(); _tune.Load("res://tuning/craft.cfg", out _, _car.Id);
+    }
+    // The spruces' trunks are one body of flat faces: seven triangles' worth of corners tell where each stands.
+    IEnumerable<string> Trunks()
+    {
+        var f = ((ConcavePolygonShape3D)((CollisionShape3D)FindChild("TrunkBody", true, false).GetChild(0)).Shape).GetFaces(); const int per = 6 * 9;
+        for (int i = 0; i + per <= f.Length; i += per) yield return FormattableString.Invariant($"tree,{f[i + 8].X},0,{f[i + 8].Z},{new Vector2(f[i].X - f[i + 8].X, f[i].Z - f[i + 8].Z).Length()}");
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_w < 5) return; var sp = GetWorld3D().DirectSpaceState; var land = SnowScenery.CurrentLand;
+        while (_r.Count < 150 && _q.Count > 0)
+        {
+            var q = _q.Dequeue(); if (A.TryGetValue("only", out var ony) && !$"{q.kind} {q.at.X:0},{q.at.Z:0} at {q.v:0}".Contains(ony)) continue; var way = new Vector3(Mathf.Cos(q.a), 0, Mathf.Sin(q.a)); var side = new Vector3(-way.Z, 0, way.X); Vector3 from = q.at - way * 9 + side * q.off;
+            var h = sp.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(from.X, 250, from.Z), new Vector3(from.X, -40, from.Z), 1)); if (h.Count == 0) { _bad.Add($"NO GROUND at {from.X:0},{from.Z:0}"); continue; } from.Y = ((Vector3)h["position"]).Y + 1.3f;
+            var c = new HoverCraft(); AddChild(c); c.SetCar(_car, _tune); Vector3 up = land.Normal(from.X, from.Z), dir = (way - up * way.Dot(up)).Normalized(); c.GlobalTransform = new Transform3D(Basis.LookingAt(dir, up), from); c.LinearVelocity = dir * q.v / 3.6f; c.Controls = new Hand(); _n++;
+            _r.Add(new Run { C = c, How = $"{q.kind} {q.at.X:0},{q.at.Z:0} at {q.v:0}" });
+        }
+        for (int k = _r.Count - 1; k >= 0; k--)
+        {
+            var r = _r[k]; r.T += d; Vector3 p = r.C.GlobalPosition; bool under = false; if (A.TryGetValue("only", out var on) && r.How.Contains(on)) { if (_w % 4 == 0) GD.Print($"{r.How} t{r.T:0.00} {p.X:0.0},{p.Y:0.0},{p.Z:0.0} land {land.Height(p):0.0} v {r.C.LinearVelocity} tilt {Mathf.RadToDeg(r.C.GlobalBasis.Y.AngleTo(Vector3.Up)):0} rays {r.C.GroundedRays} far {land.FromRoad(p.X,p.Z):0} n {land.Normal(p.X,p.Z)}"); }
+            if (_w % 3 == 0) { var ray = PhysicsRayQueryParameters3D.Create(p, p + Vector3.Up * 80, 1); ray.HitBackFaces = true; var h = sp.IntersectRay(ray); under = h.Count > 0 && ((Node)h["collider"]).IsInGroup(TrackBuilder.OffRoadGroup); r.Under = under ? r.Under + d * 3 : 0; }
+            if (r.Under > 0.2) { _gone++; _bad.Add($"UNDER {r.How} after {r.T:0.0}s at {p.X:0},{p.Y:0},{p.Z:0} land {land.Height(p):0}"); }
+            if (r.Under > 0.2 || r.T > F("secs", 2.2f)) { r.C.QueueFree(); _r.RemoveAt(k); }
+        }
+        if (_r.Count == 0 && _q.Count == 0) { GD.Print($"HITS {_n} throws, {_gone} went under"); foreach (var b in _bad.Take(12)) GD.Print("  " + b); GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit(); SetPhysicsProcess(false); }
+    }
+}

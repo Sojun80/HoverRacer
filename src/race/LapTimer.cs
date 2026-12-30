@@ -358,7 +358,7 @@ namespace HoverRacer
             // Under the open ground (through a gap in it, or knocked down past it): put it back at once
             // rather than let it drive about out of sight. A road that runs under the land itself, a cave
             // or a tunnel, doesn't count.
-            bool under = Path.OffRoad && !fell && dist > road.HalfWidth(at) + 2.0f && UnderLand(craft, pos) && !UnderLand(craft, road.Points[at] + Vector3.Up * 1.5f);
+            bool under = Path.OffRoad && !fell && dist > road.HalfWidth(at) + 2.0f && UnderLand(craft, pos) && !RoadUnderLand(craft, road, at);
             if (under)
             {
                 _offTrack = OffTrackTime + 1.0;
@@ -407,7 +407,7 @@ namespace HoverRacer
                 _offTrack = 0;
                 _wrongTime = 0;
                 WrongWay = false;
-                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? (Path.Scrap ? "Lost in the scrap: back on the track" : "Lost in the trees: back on the track") : "Back on the track"))))));
+                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? (Path.Scrap ? "Lost in the scrap: back on the track" : Path.Snow ? "Lost in the snow: back on the track" : "Lost in the trees: back on the track") : "Back on the track"))))));
                 if (Path.OffRoad && !missed)
                 {
                     // Back on the road a little before where you left it, facing the right way.
@@ -453,6 +453,17 @@ namespace HoverRacer
             }
 
             return null;
+        }
+
+        /// <summary>Does the road run under the land here, or a few metres on or back? At the mouth of a cave a car is still under its rim.</summary>
+        private static bool RoadUnderLand(HoverCraft craft, TrackPath road, int at)
+        {
+            for (int by = -6; by <= 6; by += 6)
+            {
+                if (UnderLand(craft, road.Points[road.Wrap(at + by)] + Vector3.Up * 1.5f)) return true;
+            }
+
+            return false;
         }
 
         /// <summary>Is there open ground (the land beside the road) above this point?</summary>

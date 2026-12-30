@@ -86,12 +86,13 @@ namespace HoverRacer
         private void Pines()
         {
             var noise = new FastNoiseLite { Seed = 9, Frequency = 0.012f };
+            var trunks = new List<Vector3>();
             Vector2 size = _land.Max - _land.Min;
             for (int n = 0; n < 24000; n++)
             {
                 Vector2 p = _land.Min + new Vector2(_random.Randf() * size.X, _random.Randf() * size.Y);
                 float road = _land.FromRoad(p.X, p.Y);
-                if (road < 11.0f || _land.OnLake(p.X, p.Y) > 0.02f) continue;
+                if (road < 11.0f || _land.OnLake(p.X, p.Y) > 0.02f || _land.UnderCaveSnow(p)) continue;
                 Vector3 at = Ground(p);
                 float thick = noise.GetNoise2D(p.X, p.Y) + (NearPines(p) ? 0.55f : 0.0f) - Mathf.Max(at.Y - 118.0f, 0.0f) * 0.014f; // thins out higher up
                 bool hill = p.DistanceTo(SnowTerrain.SkiHill) < SnowTerrain.SkiHillReach;
@@ -105,11 +106,14 @@ namespace HoverRacer
                 _trees.Add(small ? "SpruceYoung" : (n % 3 == 0 ? "SpruceBroad" : "Spruce"), new Transform3D(basis, at), new Color(light, light, light));
                 if (road < 60.0f && !small)
                 {
-                    _solid.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.45f * tall, Height = 9.0f }, Position = at + Vector3.Up * 3.5f });
+                    // Flat faces, not Godot's cylinder: a hit on one of those could throw a car down through the snow.
+                    ForestProps.Pillar(trunks, at, 0.45f * tall, -1.5f, 8.0f);
                 }
 
                 _taken.Add((p, small ? 0.6f : 1.6f));
             }
+
+            SnowScenery.AddBody(_parent, "TrunkBody", trunks, TrackBuilder.WallLayer, null, 0.05f);
         }
 
         private bool NearPines(Vector2 p)
@@ -130,7 +134,7 @@ namespace HoverRacer
             {
                 Vector2 p = _land.Min + new Vector2(_random.Randf() * size.X, _random.Randf() * size.Y);
                 float road = _land.FromRoad(p.X, p.Y);
-                if (road < 13.0f || road > 190.0f || _land.OnLake(p.X, p.Y) > 0.02f || !Free(p, 3.0f)) continue;
+                if (road < 13.0f || road > 190.0f || _land.OnLake(p.X, p.Y) > 0.02f || !Free(p, 3.0f) || _land.UnderCaveSnow(p)) continue;
                 float big = _random.RandfRange(0.9f, 3.4f);
                 Vector3 at = Ground(p) + Vector3.Up * big * 0.15f;
                 var t = new Transform3D(Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(new Vector3(big, big * _random.RandfRange(0.6f, 1.0f), big * _random.RandfRange(0.8f, 1.3f))), at);

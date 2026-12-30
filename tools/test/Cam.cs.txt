@@ -1,0 +1,28 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
+// CAM: pictures. shot=name:x,y,z:x,y,z   |  at=name:m123:side:up:ahead (from beside the road, looking `ahead` metres on; back is minus)
+public partial class Cam : Node3D
+{
+    Main _m; readonly List<(string n, Vector3 a, Vector3 b)> _s = new(); int _k, _w; Camera3D _c; string _out = "/tmp";
+    static float P(string s) => float.Parse(s, CultureInfo.InvariantCulture);
+    object Get(string n) => typeof(Main).GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+    public override void _Ready()
+    {
+        _m = new Main { Name = "Main" }; AddChild(_m); float lvl = 0.5f; ((MainMenu)Get("_menu")).Show(MainMenu.Screen.Hidden); _m.SetMode(5); var p = (TrackPath)Get("_track");
+        foreach (var a in OS.GetCmdlineUserArgs())
+        {
+            var k = a.Split('=', 2); if (k[0] == "out") _out = k[1]; if (k[0] == "detail") lvl = P(k[1]);
+            if (k[0] == "shot") { var q = k[1].Split(':'); Vector3 V(string s) { var e = s.Split(',').Select(P).ToArray(); return new Vector3(e[0], e[1], e[2]); } _s.Add((q[0], V(q[1]), V(q[2]))); }
+            if (k[0] == "at") { var q = k[1].Split(':'); var r = q[1][0] == 'a' ? p.Branch : p; int i = r.Wrap(int.Parse(q[1][1..])); float side = P(q[2]), up = P(q[3]), on = P(q[4]); Vector3 e = r.Points[i] + r.Rights[i] * side + Vector3.Up * up; Vector3 t = r.Points[r.Wrap(i + (int)(on / 2))] + Vector3.Up * (q.Length > 5 ? P(q[5]) : 2); if (q.Length > 6) t += r.Rights[i] * P(q[6]); _s.Add((q[0], e, t)); }
+        }
+        SceneryDetail.Level = lvl; _c = new Camera3D { Fov = 75, Far = 4000, Near = 0.1f }; AddChild(_c);
+        foreach (var l in _m.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)l).Visible = false; Aim();
+    }
+    void Aim() { if (_k >= _s.Count) return; _c.LookAtFromPosition(_s[_k].a, _s[_k].b, Vector3.Up); }
+    public override void _Process(double d)
+    {
+        _c.Current = true; foreach (var l in _m.FindChildren("*", "CanvasLayer", true, false)) ((CanvasLayer)l).Visible = false;
+        if (_k >= _s.Count) { GetTree().Quit(); return; }
+        Aim(); if (++_w < (_k == 0 ? 6 : 2)) return; _w = 0;
+        RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SaveJpg($"{_out}/{_s[_k].n}.jpg", 0.85f); GD.Print("shot " + _s[_k].n); _k++; Aim();
+    }
+}

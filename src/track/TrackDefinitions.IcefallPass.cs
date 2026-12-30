@@ -103,6 +103,7 @@ namespace HoverRacer
             TrackPath path = b.Build("Icefall Pass", 22.0f, 0.0f, 1);
             path.Snow = true;
             path.OffRoad = true;
+            path.OutOfPlay = p => false; // no fence line, but quick help for a car that is lost off the road
             path.Checkpoints = new[]
             {
                 0, At(m.PinesEnd), At(m.HairpinEnd), At(m.Hairpin2End), At(landing + 60.0f), At(m.Bend1End), At(m.Bend2End), At(m.ChuteEnd + 40.0f), At(m.Fork - 20.0f),

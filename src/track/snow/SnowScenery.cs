@@ -244,7 +244,7 @@ namespace HoverRacer
                 if (Wall(path, k, side) < 0.0f) return null;
             }
 
-            if (path != roads[0] && k >= marks.CaveFrom && k <= marks.CaveTo) return null; // in the cave the ice is all there is
+            if (path != roads[0] && k > marks.CaveFrom + 1 && k < marks.CaveTo - 1) return null; // in the cave the ice is all there is
             Vector3 right = CoastKit.Flat(path.Rights[k]) * side;
             Vector3 start;
             float top = 0.0f, flat = 0.0f;
@@ -474,10 +474,18 @@ namespace HoverRacer
             if (path.Branch == null) return;
             AddGantry(snow, path, path.BranchFrom - 26, 8.5f, AlternateColor, "ALTERNATE ROUTE  >", paint);
             int at = path.Wrap(path.SplitMain - 16);
-            float half = path.HalfWidth(at) + 0.8f, middle = half - path.Branch.HalfWidth(0) * 2.0f;
+            float half = path.HalfWidth(at) + 0.8f, middle = half - path.Branch.HalfWidth(0) * 2.0f, right = half;
+            // The alternate route already swings out here, so the post on that side stands beyond its far edge, not in its lane.
+            for (int i = 0; i <= path.SplitBranch; i++)
+            {
+                Vector3 edge = path.Branch.Points[i] + path.Branch.Rights[i] * path.Branch.HalfWidth(i) - path.Points[at];
+                if (Mathf.Abs(edge.Dot(path.Tangents[at])) < 2.0f) right = Mathf.Max(right, edge.Dot(path.Rights[at]) + 1.2f);
+            }
+
             AddBoard(snow, path, at, -half, middle - 0.2f, 8.5f, EdgeColor, "FROZEN LAKE", paint);
-            AddBoard(snow, path, at, middle + 0.2f, half, 8.5f, AlternateColor, "ICE CAVE", paint);
-            for (int side = -1; side <= 1; side += 2) AddPost(path, at, side * half, 11.0f, White, paint);
+            AddBoard(snow, path, at, middle + 0.2f, right, 8.5f, AlternateColor, "ICE CAVE", paint);
+            AddPost(path, at, -half, 11.0f, White, paint);
+            AddPost(path, at, right, 11.0f, White, paint);
 
             SurfaceTool glow = CoastKit.Begin();
             for (int end = 0; end < 2; end++)

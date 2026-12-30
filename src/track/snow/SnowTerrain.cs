@@ -63,7 +63,7 @@ namespace HoverRacer
             RaiseIcefall();
             Carve();
             RaiseSkiHill(); // needs the distances to the road
-            Widen((road, i) => Kind(road, i) == Bed.Cave);
+            Widen();
             Blunt();
             ShapeMouths();
             CutCrevasse();
@@ -206,7 +206,6 @@ namespace HoverRacer
         private void Carve()
         {
             Array.Fill(_far, 200.0f);
-            _nearCave = new bool[_far.Length];
             const int reach = 9;
             foreach (bool raise in new[] { true, false })
             {
@@ -236,7 +235,6 @@ namespace HoverRacer
                         int i = at[n];
                         Bed bed = Kind(road, i);
                         if (bed != Bed.Cave) _far[n] = Mathf.Min(_far[n], best[n]);
-                        else _nearCave[n] = true; // the land over the cave: leave it as it was
                         Vector3 p = road.Points[i];
                         Vector2 q = At(n);
                         float across = (q.X - p.X) * road.Rights[i].X + (q.Y - p.Z) * road.Rights[i].Z, half = road.HalfWidth(i) + 1.0f;
@@ -353,13 +351,13 @@ namespace HoverRacer
         // ---- Solid out past the put-back line --------------------------------
 
         private float[] _wide;
-        private bool[] _nearCave;
 
         /// <summary>
         /// How far each point of the land is past the edge of the nearest road, out to well past where a car is put
-        /// back (LapTimer.SolidPast). Only for which ground is solid: the land's shape doesn't use it.
+        /// back (LapTimer.SolidPast). The cave counts as a road here, so the snow on top of it is solid too.
+        /// Only for which ground is solid: the land's shape doesn't use it.
         /// </summary>
-        private void Widen(Func<TrackPath, int, bool> skip)
+        private void Widen()
         {
             _wide = new float[_nx * _nz];
             Array.Fill(_wide, float.MaxValue);
@@ -368,7 +366,6 @@ namespace HoverRacer
             {
                 for (int i = 0; i < road.Count; i += 2)
                 {
-                    if (skip(road, i)) continue;
                     Vector3 p = road.Points[i];
                     float half = road.HalfWidth(i);
                     int cx = Mathf.RoundToInt((p.X - _origin.X) / Cell), cz = Mathf.RoundToInt((p.Z - _origin.Y) / Cell);
@@ -385,7 +382,7 @@ namespace HoverRacer
             }
         }
 
-        private bool WithinSolid(int a, int b, int c) => _wide != null && !_nearCave[a] && !_nearCave[b] && !_nearCave[c] && Mathf.Min(_wide[a], Mathf.Min(_wide[b], _wide[c])) <= LapTimer.SolidPast;
+        private bool WithinSolid(int a, int b, int c) => _wide != null && Mathf.Min(_wide[a], Mathf.Min(_wide[b], _wide[c])) <= LapTimer.SolidPast;
 
         /// <summary>The land as triangles, for driving on, out to `within` metres from a road, minus any the test turns down.</summary>
         public List<Vector3> DrivableFaces(float within, Func<Vector3, bool> keep)
@@ -426,8 +423,34 @@ namespace HoverRacer
                 float room = road.HalfWidth(i) + spare;
                 foreach (Vector3 q in new[] { pa, pb, pc, (pa + pb) * 0.5f, (pb + pc) * 0.5f, (pc + pa) * 0.5f, (pa + pb + pc) / 3.0f })
                 {
+                    if (OutsideMouth(road, q)) continue;
                     if (new Vector2(q.X - r.X, q.Z - r.Z).Length() < room) return true;
                 }
+            }
+
+            return false;
+        }
+
+        /// <summary>True where the snow heaped over the cave lies higher than the land, so nothing should stand on the land itself.</summary>
+        public bool UnderCaveSnow(Vector2 p)
+        {
+            if (_path.Branch == null) return false;
+            for (int i = _path.Snowfields.CaveFrom - 4; i <= _path.Snowfields.CaveTo + 4; i += 3)
+            {
+                Vector3 r = _path.Branch.Points[i];
+                if (p.DistanceTo(new Vector2(r.X, r.Z)) < 32.0f && Height(p.X, p.Y) < r.Y + CaveRoof + 1.8f) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>True for a point just outside one of the cave's mouths: the ground stays whole right up to the ice front.</summary>
+        private bool OutsideMouth(TrackPath cave, Vector3 q)
+        {
+            foreach (var (mouth, way) in new[] { (_path.Snowfields.CaveFrom, -1), (_path.Snowfields.CaveTo, 1) })
+            {
+                float ahead = (q - cave.Points[mouth]).Dot(CoastKit.Flat(cave.Tangents[mouth]) * way);
+                if (ahead > 0.3f && ahead < 20.0f) return true;
             }
 
             return false;

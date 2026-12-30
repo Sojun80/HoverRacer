@@ -1,0 +1,40 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq;
+// CLIP: anything drawn that sticks into the space a car drives through on Icefall Pass: 0.35 to 5 m over the road, edge to edge (ice runs: off the surface up to 3.5 m). Also things floating or sunk: float=1
+public partial class Clip : Node3D
+{
+    int _w; TrackPath _p; const uint See = 1u << 19;
+    public override void _Ready()
+    {
+        InputSetup.EnsureActions(); _p = TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p)); int n0 = 0;
+        var pts = new[] { _p, _p.Branch }.SelectMany(r => r.Points.Where((_, i) => i % 5 == 0)).ToArray(); bool Near(Vector3 v, float by) => pts.Any(q => q.DistanceSquaredTo(v) < by * by);
+        void Body(Mesh m, Transform3D t, string name) { }
+        var shapes = new Dictionary<Mesh, ConcavePolygonShape3D>(); ConcavePolygonShape3D Of(Mesh m) { if (!shapes.TryGetValue(m, out var s)) { s = m.CreateTrimeshShape(); if (s != null) s.BackfaceCollision = true; shapes[m] = s; } return s; }
+        void Put(Mesh m, Transform3D t, string name) { var s = Of(m); if (s == null) return; if (!t.Basis.Scale.IsEqualApprox(Vector3.One)) { var f = s.GetFaces(); for (int i = 0; i < f.Length; i++) f[i] = t * f[i]; s = new ConcavePolygonShape3D { BackfaceCollision = true }; s.SetFaces(f); t = Transform3D.Identity; } var b = new StaticBody3D { CollisionLayer = See, CollisionMask = 0 }; b.SetMeta("what", name); b.AddChild(new CollisionShape3D { Shape = s }); AddChild(b); b.GlobalTransform = t; n0++; }
+        foreach (var n in FindChildren("*", "GeometryInstance3D", true, false).ToList())
+        {
+            string s = n.Name + "/" + n.GetParent().Name; if (n is MeshInstance3D mi && mi.Mesh != null) { if (s.StartsWith("Land_")) { } Put(mi.Mesh, mi.GlobalTransform, s + "#" + (mi.MaterialOverride is ShaderMaterial ? "shader" : "plain")); }
+            else if (n is MultiMeshInstance3D mm && mm.Multimesh?.Mesh != null) { var mu = mm.Multimesh; for (int k = 0; k < mu.InstanceCount; k++) { var t = mm.GlobalTransform * mu.GetInstanceTransform(k); if (Near(t.Origin, 45)) Put(mu.Mesh, t, s); } }
+        }
+        GD.Print("bodies " + n0);
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_w < 5) return; var sp = GetWorld3D().DirectSpaceState; var found = new Dictionary<string, List<string>>();
+        foreach (var r in new[] { _p, _p.Branch }) for (int i = 0; i < r.Count - 1; i++)
+        {
+            if (r.Gap[i]) continue; bool run = r.HasTube(i);
+            float a = run ? -r.Tubes[i].Reach(-1) + 0.8f : r.LeftEdge[i] + 0.5f, b = run ? r.Tubes[i].Reach(1) - 0.8f : r.HalfWidth(i) - 0.5f;
+            for (float s = a; s <= b; s += 0.8f)
+            {
+                Vector3 up = run ? r.TubeUp(i, s) : r.Ups[i], at = run ? r.TubePoint(i, s) : r.Points[i] + r.Rights[i] * s, on = r.Tangents[i] * 2.0f; float high = run ? 3.2f : 5.0f;
+                foreach (var (p, q) in new[] { (at + up * 0.35f, at + up * high), (at + up * 0.9f, at + up * 0.9f + on), (at + up * 2f, at + up * 2f + on) })
+                {
+                    var h = sp.IntersectRay(PhysicsRayQueryParameters3D.Create(p, q, See)); if (h.Count == 0) continue; string w = ((Node)h["collider"]).GetMeta("what").AsString(); if (w.StartsWith("Road") || w.Contains("Barrier")) continue;
+                    if (!found.TryGetValue(w, out var l)) found[w] = l = new(); l.Add($"{(r == _p ? "m" : "a")}{i}:{s:0}:{(((Vector3)h["position"]) - at).Dot(up):0.0}");
+                }
+            }
+        }
+        foreach (var f in found.OrderByDescending(f => f.Value.Count)) GD.Print($"IN THE WAY {f.Key}: {f.Value.Count}  {string.Join(" ", f.Value.Where((_, k) => k % Math.Max(1, f.Value.Count / 14) == 0))}");
+        GD.Print("CLIP done"); GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit(); SetPhysicsProcess(false);
+    }
+}

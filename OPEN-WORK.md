@@ -9,6 +9,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | --- | --- | --- |
 | Pipe Oval (map 9), a test track with pipes to drive upside down in | `cloud/rustfall-pipe` | Sojun to drive it |
 | Start boost, GET READY, 30% energy at the start, 10% slower refill, less speed lost off the gas (build 20), and one menu step for each push of the stick (build 21), on top of `cloud/rustfall-pipe` | `cloud/start-boost-wjbzi1` | Sojun to drive it |
+| Icefall Pass: bugs (build 22), then snowmen, crowds, skiers and snowmobiles, on top of `cloud/start-boost-wjbzi1` | `cloud/icefall-solid-5yi321` | Sojun to drive it |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 | Build 18, on top of `cc/car-detail`: Rustfall's turn signs off the road, and tyres and wrecks that give way | `cloud/rustfall-props-mepqzj` | Sojun to drive it, then a merge decision |
 
@@ -50,8 +51,8 @@ The cloud side has no Windows and no graphics card, so nothing here has been che
    on anyway, and `HoverCraft.cs` after the cloud branches above are merged.
 6. **Round solid shapes on the other maps.** On Redbark Hollow a hit on a trunk made with Godot's `CylinderShape3D` threw
    cars through the ground, because the physics engine put the hit at the cylinder's far end. Its trunks are flat faces now
-   (`ForestProps.Pillar`). The spruces on Icefall Pass (`SnowProps.cs`) and the lighthouse on Riviera Keys (`CoastOffRoad.cs`)
-   still use cylinders. Not checked whether cars fall through there.
+   (`ForestProps.Pillar`), and so are the spruces on Icefall Pass since build 22. The lighthouse on Riviera Keys (`CoastOffRoad.cs`)
+   still uses a cylinder. Not checked whether cars fall through there.
 7. **A rare crash inside .NET.** A run of the game now and then stops with "internal error in the .NET Runtime"
    (exit code 0xc000001d) in the Windows event log. Once it named `GodotObject.Finalize`. Seen in several test runs on
    December 24, one of them while the frame rate test switched DETAIL to HIGH; the next 10 runs of that test were clean.

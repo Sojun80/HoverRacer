@@ -1,0 +1,50 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq;
+// SMAP: compares the snow you see with the snow that's solid, on a grid all over Icefall Pass out to within= metres past the road.
+public partial class Smap : Node3D
+{
+    int _w; TrackPath _p; readonly Dictionary<string, string> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
+    const uint See = 1u << 19;
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        InputSetup.EnsureActions(); _p = TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
+        int made = 0;
+        foreach (var n in FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToList())
+        {
+            string s = n.Name.ToString(); if (!(s.StartsWith("Land_") || s.StartsWith("Verge") || s.StartsWith("CaveCover") || s.StartsWith("CaveRims") || s.StartsWith("IceRun") || s.StartsWith("CaveRun") || s.StartsWith("Road") || s.StartsWith("Surface") || (s.StartsWith("@") && (n.MaterialOverride is ShaderMaterial || n.Mesh.SurfaceGetMaterial(0) is ShaderMaterial)))) { continue; }
+            var sh = n.Mesh.CreateTrimeshShape(); sh.BackfaceCollision = true; var b = new StaticBody3D { Name = "See_" + s, CollisionLayer = See, CollisionMask = 0 }; b.AddChild(new CollisionShape3D { Shape = sh }); AddChild(b); b.GlobalTransform = n.GlobalTransform; made++;
+        }
+        GD.Print("visual bodies " + made + " names " + string.Join(",", FindChildren("*", "MeshInstance3D", true, false).Select(n => new string(n.Name.ToString().TrimStart('@').TakeWhile(c => char.IsLetter(c)).ToArray())).Distinct()));
+    }
+    List<(float y, string n)> All(PhysicsDirectSpaceState3D sp, float x, float z, uint layer)
+    {
+        var l = new List<(float, string)>(); float y = 260;
+        for (int k = 0; k < 12; k++) { var q = PhysicsRayQueryParameters3D.Create(new Vector3(x, y, z), new Vector3(x, -60, z), layer); q.HitBackFaces = true; var h = sp.IntersectRay(q); if (h.Count == 0) break; float hy = ((Vector3)h["position"]).Y; l.Add((hy, ((Node)h["collider"]).Name)); y = hy - 0.15f; }
+        return l;
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_w < 4) return; var sp = GetWorld3D().DirectSpaceState; var land = SnowScenery.CurrentLand; float step = F("grid", 2), within = F("within", 108);
+        var roads = new[] { _p, _p.Branch }; var pts = roads.SelectMany(r => Enumerable.Range(0, r.Count).Where(i => i % 3 == 0).Select(i => (p: new Vector2(r.Points[i].X, r.Points[i].Z), h: r.HalfWidth(i)))).ToArray();
+        var cells = new Dictionary<(int, int), List<(Vector2 p, float h)>>(); foreach (var q in pts) for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++) { var key = ((int)Mathf.Floor(q.p.X / 32) + a, (int)Mathf.Floor(q.p.Y / 32) + b); if (!cells.TryGetValue(key, out var l)) cells[key] = l = new(); l.Add(q); }
+        var none = new List<Vector3>(); var ghost = new List<Vector3>(); var hole = new List<Vector3>(); var open = new List<Vector3>(); int n = 0; var gn = new Dictionary<string,int>();
+        for (float x = F("x0", land.Min.X + step); x < F("x1", land.Max.X); x += step) for (float z = F("z0", land.Min.Y + step); z < F("z1", land.Max.Y); z += step)
+        {
+            if (!cells.TryGetValue(((int)Mathf.Floor(x / 32), (int)Mathf.Floor(z / 32)), out var near)) continue; float far = 1e9f; var me = new Vector2(x, z); foreach (var q in near) far = Mathf.Min(far, me.DistanceTo(q.p) - q.h); if (far > within) continue; n++;
+            var see = All(sp, x, z, See); var solid = All(sp, x, z, 3);
+            if (see.Count == 0 && solid.Count == 0) { hole.Add(new Vector3(x, 0, z)); continue; }
+            if (solid.Count > 0 && solid[0].n == "CaveRoofBody") { open.Add(new Vector3(x, solid[0].y, z)); continue; }
+            // the top thing you see must have something solid at about its height, unless something solid is close above it
+            if (see.Count > 0 && !solid.Any(q => q.y > see[0].y - F("tol", 0.7f))) none.Add(new Vector3(x, see[0].y - (solid.Count > 0 ? solid[0].y : -999), z));
+            if (solid.Count > 0 && !see.Any(q => q.y > solid[0].y - F("tol", 0.7f))) { gn[solid[0].n] = gn.GetValueOrDefault(solid[0].n) + 1; ghost.Add(new Vector3(x, solid[0].y - (see.Count > 0 ? see[0].y : -999), z)); }
+        }
+        GD.Print($"SMAP {n} points"); GD.Print("ghost names " + string.Join(", ", gn.OrderByDescending(q=>q.Value).Select(q=>q.Key+":"+q.Value))); Say("SEEN, NOT SOLID", none, step); Say("SOLID, NOT SEEN", ghost, step); Say("NOTHING AT ALL", hole, step); Say("CAVE OPEN TO THE SKY", open, step); GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit();
+    }
+    void Say(string what, List<Vector3> l, float step)
+    {
+        GD.Print($"{what}: {l.Count}"); var left = new List<Vector3>(l); var set = l.ToDictionary(v => (Mathf.RoundToInt(v.X / step * 2), Mathf.RoundToInt(v.Z / step * 2)), v => v); var seen = new HashSet<(int, int)>(); var groups = new List<List<Vector3>>();
+        foreach (var k in set.Keys) { if (!seen.Add(k)) continue; var g = new List<Vector3>(); var st = new Stack<(int, int)>(); st.Push(k); while (st.Count > 0) { var c = st.Pop(); g.Add(set[c]); for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++) { var m = (c.Item1 + a, c.Item2 + b); if (set.ContainsKey(m) && seen.Add(m)) st.Push(m); } } groups.Add(g); }
+        foreach (var g in groups.OrderByDescending(g => g.Count).Take(25)) { var c = new Vector3(g.Average(v => v.X), 0, g.Average(v => v.Z)); int bi = 0; float bd = 1e9f; TrackPath br = _p; foreach (var r in new[] { _p, _p.Branch }) for (int i = 0; i < r.Count; i++) { float dd = new Vector2(r.Points[i].X - c.X, r.Points[i].Z - c.Z).Length() - r.HalfWidth(i); if (dd < bd) { bd = dd; bi = i; br = r; } }
+            GD.Print(FormattableString.Invariant($"  {g.Count} pts x {g.Min(v => v.X):0}..{g.Max(v => v.X):0} z {g.Min(v => v.Z):0}..{g.Max(v => v.Z):0} gap {g.Min(v => v.Y):0.0}..{g.Max(v => v.Y):0.0} near {(br == _p ? "m" : "a")}{bi} side {(c - br.Points[bi]).Dot(br.Rights[bi]):0}")); }
+    }
+}
