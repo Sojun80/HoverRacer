@@ -88,7 +88,7 @@ namespace HoverRacer
         /// <summary>
         /// Mild catch-up, as a share of pace: an AI racer well ahead of the person it races
         /// takes it easier, a good deal easier once it is out of their sight, and one well
-        /// behind tries a little harder. With two or more people racing, the quicker half of
+        /// behind tries a little harder. The best barely wait and the slowest are never hurried. With two or more people racing, the quicker half of
         /// the field goes by the one in front and the slower half by the one at the back, so
         /// everyone has company. It only changes how they drive, never what their cars can do.
         /// </summary>
@@ -101,8 +101,13 @@ namespace HoverRacer
 
             // The quickest settle a little way in front of their person and the slowest behind.
             float ahead = racer.Distance - (who.Form > 0.0f ? _first : _last) + skill.Yield * (0.5f - who.Form);
-            return skill.Push * Mathf.SmoothStep(CatchUpFrom, CatchUpFull, -ahead)
-                - skill.Ease * (Mathf.SmoothStep(CatchUpFrom, CatchUpFull, ahead) + 1.2f * Mathf.SmoothStep(OutOfSight, 3.0f * OutOfSight, ahead));
+
+            // It must not bunch the field up: the best racers hardly wait, so a win has to be
+            // earned, and the slowest are never hurried along, so there is someone to beat.
+            float waits = Mathf.Lerp(1.0f, 0.25f, Mathf.Clamp(who.Form, 0.0f, 1.0f));
+            float hurries = Mathf.Clamp(0.5f + who.Form, 0.0f, 1.0f);
+            return skill.Push * hurries * Mathf.SmoothStep(CatchUpFrom, CatchUpFull, -ahead)
+                - skill.Ease * waits * (Mathf.SmoothStep(CatchUpFrom, CatchUpFull, ahead) + 1.2f * Mathf.SmoothStep(OutOfSight, 3.0f * OutOfSight, ahead));
         }
     }
 }

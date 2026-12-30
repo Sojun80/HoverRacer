@@ -407,7 +407,7 @@ namespace HoverRacer
                 _offTrack = 0;
                 _wrongTime = 0;
                 WrongWay = false;
-                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? "Lost in the trees: back on the track" : "Back on the track"))))));
+                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? (Path.Scrap ? "Lost in the scrap: back on the track" : "Lost in the trees: back on the track") : "Back on the track"))))));
                 if (Path.OffRoad && !missed)
                 {
                     // Back on the road a little before where you left it, facing the right way.

@@ -23,6 +23,7 @@ namespace HoverRacer
         public readonly float[] Speed;            // m/s, with room to brake for what follows
         public readonly int[] Main;               // the sample of the main road level with this one
         public readonly float[] NeedSpeed;        // on the run-up to a jump: the least speed to arrive with. 0 elsewhere
+        public readonly bool[] FlatOut;           // the whole run-up the track gives a jump: no cruising here, though corners still count
         public readonly bool[] Run;               // an ice run: its walls turn the car, so no braking or sliding
         public readonly bool[] Steady;            // no passing, mistakes or slowing down here (run-up and flight of a jump)
         public readonly int ForkAt, JoinAt;       // samples just before the routes part and just after they meet again, or -1
@@ -50,7 +51,7 @@ namespace HoverRacer
             JoinAt = track.Branch == null ? -1 : (Alternate ? track.BranchFrom + track.Branch.Count - 1 : track.BranchTo);
             Centre = new Vector3[n]; Right = new Vector3[n]; Up = new Vector3[n]; Along = new Vector3[n];
             Left = new float[n]; RightEdge = new float[n]; Offset = new float[n]; Bend = new float[n]; Speed = new float[n];
-            Main = new int[n]; NeedSpeed = new float[n]; Steady = new bool[n]; Run = new bool[n];
+            Main = new int[n]; NeedSpeed = new float[n]; Steady = new bool[n]; FlatOut = new bool[n]; Run = new bool[n];
             _patches = new List<RoadPatch>[n];
             for (int j = 0; j < n; j++)
             {
@@ -127,15 +128,23 @@ namespace HoverRacer
                 bool hole = road[j].path.Gap[road[j].i], before = road[Wrap(j - 1)].path.Gap[road[Wrap(j - 1)].i];
                 if (!hole || before) continue;
                 float clear = 150.0f;
+                int runUp = -1;
                 foreach (TrackLedge ledge in Track.Ledges)
                 {
-                    if (road[j].path == Track && Mathf.Abs(ledge.Lip - road[j].i) <= 2) clear = ledge.ClearSpeed;
+                    if (road[j].path == Track && Mathf.Abs(ledge.Lip - road[j].i) <= 2) { clear = ledge.ClearSpeed; runUp = ledge.RunUp; }
                 }
 
                 int length = 0;
                 while (road[Wrap(j + length)].path.Gap[road[Wrap(j + length)].i] && length < 100) length++;
                 for (int k = -45; k < length + 25; k++) Steady[Wrap(j + k)] = true;
                 for (int k = -70; k <= 0; k++) NeedSpeed[Wrap(j + k)] = (clear + 38.0f) / 3.6f;
+                // A slow driver needs longer: from as far back as a car that fell in is put down again.
+                for (int k = 0; runUp >= 0 && k < Count; k++)
+                {
+                    int i = Wrap(j - k);
+                    FlatOut[i] = true;
+                    if (road[i].path == Track && road[i].i == runUp) break;
+                }
             }
         }
 

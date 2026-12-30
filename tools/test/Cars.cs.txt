@@ -1,0 +1,36 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq;
+// Every car's model from all sides, engine and jets lit, one sheet per car, and a count of inside-out faces and holes. Needs a real window.
+//   godot --path . --resolution 1500x1000 res://CARS.tscn -- cars=magpie_o,lyrebird out=folder
+// It draws each view with back faces hidden and again with them shown in pure green: green in the second picture is a face turned the wrong way, or a hole that shows the inside.
+public partial class Cars : Node3D
+{
+    static readonly (string Name, Vector3 From)[] Views = { ("front left", new(-5, 2.6f, -6)), ("rear right", new(5, 2.6f, 6)), ("behind", new(0, 1.6f, 8)), ("side", new(-8, 0.6f, 0)), ("above", new(0, 8, 0.01f)), ("below", new(2, -7, 3)) };
+    public override async void _Ready()
+    {
+        var a = OS.GetCmdlineUserArgs().Select(x => x.Split('=')).ToDictionary(x => x[0], x => x[1]); string dir = a["out"];
+        AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.30f, 0.33f, 0.38f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.7f } });
+        AddChild(new DirectionalLight3D { LightEnergy = 1.2f, RotationDegrees = new Vector3(-45, -35, 0) });
+        var cam = new Camera3D { Fov = 34, Current = true }; AddChild(cam);
+        var wrong = new Shader { Code = "shader_type spatial; render_mode cull_disabled, unshaded; void fragment() { ALBEDO = FRONT_FACING ? vec3(0.0) : vec3(0.0, 1.0, 0.0); }" };
+        foreach (string id in a["cars"].Split(','))
+        {
+            CarProfile car = CarProfile.Find(id); var model = new CraftModel(car.Shape); AddChild(model); var sheet = Image.CreateEmpty(1500, 666, false, Image.Format.Rgb8); string say = "";
+            for (int j = 0; j < 4; j++) model.SetJet(j, 1, car.Shape.Accent, 2); model.SetEngine(1, 0, 0.6f, car.Shape.Accent);
+            var hull = model.GetNode<MeshInstance3D>("Hull"); var box = hull.GetAabb();
+            for (int v = 0; v < Views.Length; v++)
+            {
+                cam.LookAtFromPosition(Views[v].From, new Vector3(0, 0.2f, 0), Mathf.Abs(Views[v].From.Y) > 6.5f ? Vector3.Forward : Vector3.Up);
+                var normal = await Take(); normal.Resize(500, 333); sheet.BlitRect(normal, new Rect2I(0, 0, 500, 333), new Vector2I(v % 3 * 500, v / 3 * 333));
+                foreach (Node n in model.GetChildren()) if (n is Node3D d && n != hull) d.Visible = false;
+                hull.MaterialOverride = new ShaderMaterial { Shader = wrong }; var check = await Take(); int bad = 0;
+                for (int y = 0; y < check.GetHeight(); y++) for (int x = 0; x < check.GetWidth(); x++) { Color c = check.GetPixel(x, y); if (c.G > 0.9f && c.R < 0.1f) bad++; }
+                hull.MaterialOverride = null; foreach (Node n in model.GetChildren()) if (n is Node3D d) d.Visible = true;
+                for (int j = 0; j < 4; j++) model.SetJet(j, 1, car.Shape.Accent, 2);
+                if (bad > 0) { check.SavePng($"{dir}/{id}-wrong-{v}.png"); say += $" {Views[v].Name} {bad}"; }
+            }
+            sheet.SavePng($"{dir}/{id}.png"); GD.Print($"CAR {id} {model.TriangleCount} triangles, hull {box.Position} to {box.End}, wrong pixels:{(say == "" ? " none" : say)}"); model.QueueFree();
+        }
+        GetTree().Quit();
+    }
+    async System.Threading.Tasks.Task<Image> Take() { for (int i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); var i2 = GetViewport().GetTexture().GetImage(); i2.Convert(Image.Format.Rgb8); return i2; }
+}

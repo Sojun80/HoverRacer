@@ -9,14 +9,20 @@ namespace HoverRacer
     public sealed class EnergyTuning
     {
         public float BoostTime = 4.0f;
-        public float Push = 16.0f;
+        public float Push = 20.0f;
         public float ExtraTopSpeed = 12.5f;
         public float MinStart = 0.1f;
         public float RefillTime = 40.0f;
         public float FastShare = 0.9f;
         public float FastRefillTime = 12.0f;
         public float StartLevel = 1.0f;
-        public float FovKick = 9.0f;
+        public float Kick = 0.6f;
+        public float KickTime = 0.35f;
+        public float BrakeGain = 0.01f;
+        public float BrakeMost = 0.15f;
+        public float BrakeFrom = 22.0f;
+        public float BrakeKeep = 1.0f;
+        public float FovKick = 18.0f;
 
         public void Load(ConfigFile file, string section = "energy")
         {
@@ -29,6 +35,12 @@ namespace HoverRacer
             FastShare = Mathf.Clamp(Get("fast_share", FastShare), 0.1f, 1.5f);
             FastRefillTime = Mathf.Max(0.0f, Get("fast_refill_time", FastRefillTime));
             StartLevel = Mathf.Clamp(Get("start_level", StartLevel), 0.0f, 1.0f);
+            Kick = Mathf.Clamp(Get("kick", Kick), 0.0f, 3.0f);
+            KickTime = Mathf.Clamp(Get("kick_time", KickTime), 0.0f, 2.0f);
+            BrakeGain = Mathf.Clamp(Get("brake_gain", BrakeGain), 0.0f, 0.05f);
+            BrakeMost = Mathf.Clamp(Get("brake_most", BrakeMost), 0.01f, 1.0f);
+            BrakeFrom = Mathf.Max(0.0f, Get("brake_from", BrakeFrom));
+            BrakeKeep = Mathf.Clamp(Get("brake_keep", BrakeKeep), 0.0f, 5.0f);
             FovKick = Mathf.Clamp(Get("fov_kick", FovKick), 0.0f, 40.0f);
         }
     }

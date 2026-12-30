@@ -1,7 +1,7 @@
 # Hover Racer
 
-A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Six tracks (Oval, Figure 8,
-Riviera Keys, Midnight Skyway, Icefall Pass and Redbark Hollow), three cars, time trials with ghosts, races against AI
+A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Seven tracks (Oval, Figure 8,
+Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow and Rustfall Waste City), eleven cars, time trials with ghosts, races against AI
 drivers, and network races for up to eight PCs.
 
 Working on it with Claude Code? It reads [CLAUDE.md](CLAUDE.md) by itself. How the work is shared is in
@@ -47,7 +47,7 @@ Download and Install**. If Godot is somewhere else, say where first:
 ## Main menu
 
 The game opens on the main menu. **Time trial** leads to the track list:
-1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass, 6 Redbark Hollow. **Race** is you against AI
+1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass, 6 Redbark Hollow, 7 Rustfall Waste City. **Race** is you against AI
 racers on this PC, and **Network race** is up to eight people on their own PCs, with AI racers if the
 host wants them (how to join is in `tools/release/README.txt`). Under **Developer**, **Test space** is the open
 floor with pillars and turn poles. Move with the arrow keys, D-pad or left
@@ -98,16 +98,28 @@ keyboard or controller. It's remembered. Each car has its own best times and gho
 
 - **Swift:** light. Quickest off the line and sharpest in turns, and it swaps slides fast. It has
   the lowest top speed, small slide boosts, and a wall hit costs most of its extra speed.
+- **Kestrel:** light, with two prongs. Its first slide boost comes early and gives a sharp exit, so let go on orange
+  and set up the next turn. A wall hit costs a good part of its extra speed.
 - **Kingfisher:** the all-rounder.
+- **Osprey:** on the heavy side, with one big engine. Its first slide boost takes longer to earn, but it holds its speed in
+  long slides and the second boost is a big one. Commit early and wait for pink.
 - **Condor:** heavy, with big engines. Slow to get going and it turns wide, then it has the highest
   top speed and the biggest slide boosts. It carries on better over sand and rough ground, keeps
   most of its extra speed after a wall, and knocks lighter cars aside.
+- **Magpie O:** a turbine raised over a flat deck. Quick off the line, with a short, strong energy boost: save it for an exit.
+- **Magpie U:** a wide, flat engine slung underneath. It brakes late and swaps slides fast, but earns little from a long one.
+- **Magpie X2:** two big turbines. Heavy: slow to turn, good over sand and rough ground, and it keeps most of its extra
+  speed after a wall.
+- **Lyrebird:** two rings round a slim body. It holds a clean line at speed and its energy boost lasts longest, but
+  its slide boosts are small.
+- **Magpie:** the sidecar, one engine beside a small cabin. Light and lively to steer, and a wall hit costs most of its extra speed.
+- **Magpie Offset:** the sidecar with a small booster on the other side. Smooth slides, and the second boost comes early.
 
-`tuning/craft.cfg` holds the Kingfisher's handling. The other two start from the same numbers and
-change what's in their own sections at the end, such as `[light.drive]` and `[heavy.boost]`.
+`tuning/craft.cfg` holds the Kingfisher's handling. The other ten start from the same numbers and
+change what's in their own sections at the end, such as `[light.drive]` and `[osprey.boost]`.
 
-To add a car: a line in `src/vehicle/CarProfile.cs`, a body in `src/vehicle/CarHulls.cs` (built from
-the pieces in `HullKit.cs`), an engine in `src/audio/EngineVoice.cs`, and its sections in craft.cfg.
+To add a car: a line in `src/vehicle/CarProfile.cs`, a body in `src/vehicle/CarHulls.cs`, `RaptorHulls.cs` or `FlightHulls*.cs` (built from
+the pieces in `HullKit.cs`), an engine from `src/audio/EngineBrand.cs`, and its sections in craft.cfg.
 Every car on the track has its own `HoverCraft.Profile`; `CarProfile.Current` is only what's picked
 in the menu. In a race, `Entrant.Car` says which car each racer drives.
 
@@ -136,12 +148,13 @@ everyone is home.
 
 ## AI racers
 Races can be filled up with AI racers: Vesper, Rook, Juno, Pike, Tansy, Brick and Dot, each with its own
-colour, car and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route).
+colour and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route). Each race gives them a new mix of cars, all different and none the same as yours, so all 11 turn up within two
+races (RACE AGAIN on one PC keeps the cars it had). Who is quick and who is slow stays the same whichever car they get.
 They use the same controls and the same cars as you, energy boost included, and get no extra speed.
 
 - **Easy:** gentle corners, no energy boost, waits for you.
-- **Medium:** about 62 to 66 seconds a lap on Riviera Keys.
-- **Hard:** about 53 to 55 seconds, flat out.
+- **Medium:** about 61 to 70 seconds a lap on Riviera Keys, from the best racer to the slowest.
+- **Hard:** about 57 to 66 seconds.
 
 Mild catch-up keeps the pack near: racers well ahead of you ease off, ones well behind push a little. With
 two people racing, half the field keeps company with whoever is in front and half with whoever is behind.
@@ -179,7 +192,7 @@ backward over the start line or a checkpoint never counts. Not in the test space
 | Top speed back to craft.cfg | 0 | D-pad left |
 | Restart (on a track: back to the start line) | R | Back / View |
 | Pause menu (resume, restart, choose track, main menu) | Esc or P | Start / Menu |
-| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass / Redbark Hollow (same numbers as the menu) | 1 / 2 / 3 / 4 / 5 / 6, or Tab to cycle | Y to cycle |
+| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass / Redbark Hollow / Rustfall Waste City (same numbers as the menu) | 1 / 2 / 3 / 4 / 5 / 6 / 7, or Tab to cycle | Y to cycle |
 | Quick switch: test space | ` (the key left of 1) | |
 | Reload tuning | T | |
 | Rear-view mirror on / off | M | |
@@ -204,6 +217,35 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
 - The ski resort is on the hill inside the lap: three groomed runs with skiers and chairlifts, a hotel over the
   village, a ski jump, lodges, an ice rink and chalets. It's all in `SnowResort.cs`, placed by x and z on the map, so
   check it again if the road moves. The hill itself is `RaiseSkiHill` in `SnowTerrain.cs`; it stays 45 m clear of any road.
+
+## Rustfall Waste City: heavy machines and steel bowls
+
+6.0 km in the rain round a flooded scrap city, from 90 m on top of the slag heap to 38 m down in the pit, and under its own road once.
+The signs say how hard a turn is: one yellow arrow is easy, two orange are tight, three red with BRAKE boards mean brake.
+There are rails where there is something to hit or a long drop, and open ground elsewhere. Metres along the main route:
+
+| Metres | What |
+|---|---|
+| 0 | the start yard, under the swinging arm of a dragline |
+| 210 to 440 | an easy right, with a short cut through the stacks of cars |
+| 490 | between the wheels of a giant truck |
+| 650 | jump 1 over the slag trench, then beside a running conveyor |
+| 850 | the fork: right for **Furnace Road**, the alternate route, narrow and between the furnaces. It is about 4 s quicker |
+| 1,080 to 1,290 | up the slag heap to a hairpin at the top. The short cut goes straight across |
+| 1,780 to 1,880 | the bridge over the way out of the pit |
+| 1,920 to 2,700 | the pit: a steel bowl nearly all the way round, down 35 m, and out under the bridge |
+| 2,830 to 2,930 | through the shredder hall, then brake for a right over the water |
+| 3,270 | jump 2, 10 m down off the terrace |
+| 3,510 to 3,640 | the cut-open tank, a second bowl |
+| 3,700 to 4,060 | the flats: straight and up to 38 m wide, with two puddles |
+| 4,060 to 4,420 | left, right, left. A crane stands over the road and over a ramp that cuts past the right |
+| 4,580 | jump 3 over the flooded dock |
+| 4,740 to 5,100 | two hairpins up the spoil heap. The second can be cut across |
+| 5,200 to 5,260 | through the turning kiln on the ridge |
+| 5,500 to 5,710 | the last bowl, dropping 13 m |
+| 5,920 | under the bucket wheel excavator and home |
+
+AI racers don't take the short cuts. The road is `tracks/rustfall.track`; everything round it is in `src/track/scrap/` and follows the road when that is edited.
 
 ## Redbark Hollow: the forest
 
@@ -347,11 +389,16 @@ leaves you slow.
 - **Minimap (middle of the left edge):** the track with your car as an
   arrow and the start line in red. Not shown on the open floor.
   `[hud]` map_opacity.
-- **Energy bar:** under the minimap. Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills
-  by itself, faster at 90% of the car's full speed or more (the cyan mark inside the speed
-  gauge; arrows run along the bar meanwhile). Slides give none. A full bar runs with colour, beats and
-  says FULL, with the same colours either side of the car, because energy that comes in then is wasted; it stays lit until
-  you boost. The numbers are in `[energy]` in craft.cfg.
+- **While boosting** the push is hardest in the first moment, the camera drops back and the view widens, and faint streaks run at the edges
+  of the screen. Drift boosts and road strips do a smaller version. Each has a number in `[camera]` or `[energy]` in craft.cfg; 0 turns it off.
+- **Energy bar:** flat, at the bottom of the middle, between the two gauges. The white line near its left end is the
+  least that starts a boost.
+  Hold Ctrl or Enter (A on a gamepad) to spend it on speed. It refills by itself, faster at 90% of the car's
+  full speed or more (the cyan mark inside the speed gauge; arrows run along the bar meanwhile). Slides give
+  none. A full bar runs with colour, beats and says FULL, with the same colours either side of the car,
+  because energy that comes in then is wasted; it stays lit until you boost.
+  **Braking for a corner pays energy too:** what the brake takes off shows as a pale piece at the end of the bar, and goes in, lighting the bar
+  green, as the car turns. Up to 15% for one corner. On a straight, off the road or while boosting it pays nothing, and slides still pay none. The numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
   graphics card took to draw the last frame) beside it. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).
@@ -372,6 +419,16 @@ change lasts until you close the game; to keep a number, put it in
 hover can't hold its height in the oval's banked turns or on the figure
 8's jump landing, so the keys stop there.
 
+## Engine makers along the tracks
+
+Varrow, Ilumeen and Drumlok, who make the engines, have signs on every track: boards, arches over the road, rows of low
+boards on the walls, and flags. They're neon on Midnight Skyway and small painted wood on Redbark Hollow. Rustfall Waste City
+is Drumlok's home: its name is on the big machines there. A car's maker shows its logo in the car menu.
+
+The logos are drawn in code, in `src/brand/BrandMark.cs`. On tracks made from a text file a sign is a `brand` line; for the
+others the list is in `src/brand/BrandPlaces.cs`. The posts of boards and arches are solid. `tools/test/Brands.cs.txt`
+checks that no sign stands in something, on a road, or out of a driver's sight, and finds free places for new ones.
+
 ## Tracks
 
 - **Test space (`):** pillars and two red turn poles for practising.
@@ -383,11 +440,35 @@ hover can't hold its height in the oval's banked turns or on the figure
   boosted jump lands on road. You need about 150 km/h to clear the jump;
   come up short and you're put back at the last checkpoint.
 
+### Map viewer
+
+MAP VIEWER, in the main menu and in the pause menu, looks round a map with a free camera. It is for pointing at things: it changes
+nothing, and it isn't there during a race. Drag a box over road, ground or scenery, or click one thing, and it lights up.
+COPY puts about 15 lines on the clipboard for an AI: the map, where along which road, the size, what the road does there, the scenery by
+name, and the file and line or method it all comes from. Paste them into the chat and write what you'd like after "Suggestion:".
+SAVE PICTURE saves the view with the area lit up in the marks folder, beside the F9 marks.
+
+| In the viewer | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| Look round | Hold the right mouse button | Right stick |
+| Move, down and up, faster | W A S D, Q and E, Shift | Left stick, triggers, LB and RB |
+| Nearer, further | Wheel | |
+| Pick one thing | Click it | A, with it in the middle |
+| Pick an area | Drag a box | Hold A and pull the box with the right stick |
+| Copy, picture | C, F9 | X, Y |
+| From straight above and back | T | Back / View |
+| Another map | Page up, page down | D-pad left, right |
+| Leave | Esc | B |
+
 The top right shows the lap, current lap time, last lap and best lap.
 Checkpoints aren't marked on the track, but each one still has to be driven
 through. Leave the road for a second and you're put back at the last
 checkpoint. Tracks are built from a list of straights and
 arcs in `src/track/TrackDefinitions.cs`, so they're easy to reshape.
+The oval and Redbark Hollow are text files, `tracks/oval.track` and `tracks/redbark.track`: change a number, save, and the running game lays the track again. How to
+write one is in `tracks/README.md`, and `tools/check-track.sh oval` checks it. `tracks/tumble.track` is a short test
+track that isn't in the menu; start the game with `-- track=tumble` to drive it. In the finished game, a file of the
+same name in a `tracks` folder beside the game is used instead of the built-in one; for a network race every PC needs the same files.
 
 **Riviera Keys (3)** (4.3 km, sunny island) follows a marina, swings through five
 linked slides in the old town, climbs a switchback and runs through the Grand
@@ -441,9 +522,9 @@ the arcade, the big jump, the esses, a hall to drive through and the last corner
 - **Main route:** past the open edge, off the last roof and down through a hotel,
   four linked slides over the plaza, a tight left and the food court hairpin, then
   four more slides out of it.
-- **Alternate route, the High Line (green, on the right):** it stays up on the roofs,
-  up to about 80 m above the main road, with four linked slides and a penthouse to drive
-  through. Then it falls through four more slides and turns down through a parking
+- **Alternate route, the High Line (green, on the right):** it starts through a
+  parking garage and stays up on the roofs, up to about 80 m above the main road, with four
+  linked slides and a penthouse to drive through. Then it falls through four more slides and turns down through a second
   garage. It is narrower, and about half a second quicker if you drive it clean.
   The top right shows your best lap by each route.
 - **The city:** buildings stand close along most of the slides and the start straight,
@@ -496,7 +577,11 @@ and 4x anti-aliasing, and costs the most.
 
 Above PLAIN, Riviera Keys and Midnight Skyway also get their finer road surfaces:
 tarmac, setts in the old town, a concrete bridge deck, tiled tunnels, and dark
-plates that pick up the neon in the city. The shaders are in
+plates that pick up the neon in the city. Riviera Keys gets a
+proper roadside too: broken boulders with stones at their feet, and turf with dry
+patches, a worn edge by the kerb, tufts, taller clumps, wildflowers and low shrubs.
+More of it shows, and further off, with each step. Only the boulders are solid, as before
+(`src/detail/CoastRoadside.cs`). The road shaders are in
 `src/track/RoadSurface.cs` (shared parts and textures, all made in code),
 `src/track/CitySurface.cs` and `src/track/coast/CoastSurface.cs`; the colour of
 each kind of road is the first `vec3` in its block. The oval, figure 8 and test
@@ -510,7 +595,14 @@ and are saved between runs.
 
 - **Engine:** pitch follows speed and jumps a little with the throttle. It keeps
   climbing past 270 km/h as momentum builds. On the start line the throttle revs it.
-  Each car has its own: the Swift a light electric one (Glide), the Condor a low one (Deep).
+  There are three makes of engine, each in small, medium and big. A bigger one is deeper, has more low end and takes longer to wind up:
+  - **Varrow**, a turbine with a whine and a roar: Magpie O (small), Kingfisher and Magpie Offset (medium), Magpie X2 (big).
+  - **Ilumeen**, a clean electric hum: Swift (small), Lyrebird (medium), Condor (big).
+  - **Drumlok**, a pulse engine that throbs faster as you speed up: Kestrel and Magpie U (small), Magpie (medium), Osprey (big).
+
+  Cars with the same make and size are set a little apart. The make and size show with the car in the menu. A new car needs one
+  line in `CarProfile.cs`, such as `EngineBrand.Drumlok.Of(EngineSize.Big)`; the makes are in `EngineBrand.cs`, and `tools/sound/engines.sh`
+  makes their loops, measures them and renders a clip of all cars.
   The Kingfisher has two versions, Less hiss and Even less hiss: press E or D-pad right
   while driving, or use the ENGINE row on the pause screen. Your choice is saved.
 - **Slides:** a puff as the slide kicks in, then tearing air that gets louder the

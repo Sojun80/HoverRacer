@@ -14,18 +14,52 @@ namespace HoverRacer
     public sealed record CarProfile(string Id, string Name, string About, CarShape Shape, params EngineChoice[] Engines)
     {
         // To rename a car, change its name below. Nothing else uses the names.
-        public static readonly CarProfile First = new CarProfile("car_1", "Kingfisher", "The all-rounder. Good at everything, best at nothing.", CarShape.Kingfisher,
-            new EngineChoice("Less hiss", EngineVoice.Classic),
-            new EngineChoice("Even less hiss", EngineVoice.ClassicSoft));
+        public static readonly CarProfile First = new CarProfile("car_1", "Kingfisher", "The all-rounder. Good at everything, best at nothing.", CarShape.Kingfisher, EngineBrand.Kingfisher);
 
         public static readonly CarProfile Light = new CarProfile("light", "Swift", "The one to start with. Quick off the line, sharp in turns. Wall hits hurt it more.", CarHulls.Kite,
-            new EngineChoice("Glide", EngineVoice.Glide));
+            EngineBrand.Ilumeen.Of(EngineSize.Small));
 
         public static readonly CarProfile Heavy = new CarProfile("heavy", "Condor", "Heavy and hard to handle. Slow to get going and to turn, then the fastest of all.", CarHulls.Barrels,
-            new EngineChoice("Deep", EngineVoice.Deep));
+            EngineBrand.Ilumeen.Of(EngineSize.Big));
+
+        public static readonly CarProfile Kestrel = new CarProfile("kestrel", "Kestrel", "Quick exits. Release on orange and set up the next turn.", RaptorHulls.Kestrel,
+            EngineBrand.Drumlok.Of(EngineSize.Small));
+
+        public static readonly CarProfile Osprey = new CarProfile("osprey", "Osprey", "Holds speed in long slides. Commit early and wait for pink.", RaptorHulls.Osprey,
+            EngineBrand.Drumlok.Of(EngineSize.Big));
+
+        public static readonly CarProfile MagpieO = new CarProfile("magpie_o", "Magpie O",
+            "Quick launch. A short, fierce energy boost for the exit.", FlightHulls.MagpieO,
+            EngineBrand.Varrow.Of(EngineSize.Small));
+
+        public static readonly CarProfile MagpieU = new CarProfile("magpie_u", "Magpie U",
+            "Brakes late and changes direction fast. Keep your slides short.", FlightHulls.MagpieU,
+            EngineBrand.Drumlok.Of(EngineSize.Small, tune: 0.93f, bright: 0.6f));
+
+        public static readonly CarProfile MagpieX2 = new CarProfile("magpie_x2", "Magpie X2",
+            "Heavy twin turbines. Slow to turn, strong on rough ground.", FlightHulls.MagpieX2,
+            EngineBrand.Varrow.Of(EngineSize.Big));
+
+        public static readonly CarProfile Magpie = new CarProfile("magpie", "Magpie",
+            "Sidecar prototype. Lively steering, little protection in a bump.", FlightHulls.Magpie,
+            EngineBrand.Drumlok.Of(EngineSize.Medium));
+
+        public static readonly CarProfile MagpieOffset = new CarProfile("magpie_offset", "Magpie Offset",
+            "Outboard booster. Smooth slides and a quick second charge.", FlightHulls.MagpieOffset,
+            EngineBrand.Varrow.Of(EngineSize.Medium, tune: 0.94f, bright: 1.3f));
+
+        public static readonly CarProfile Lyrebird = new CarProfile("lyrebird", "Lyrebird",
+            "Holds a clean line at speed. Easy on energy, modest drift boosts.", FlightHulls.Lyrebird,
+            EngineBrand.Ilumeen.Of(EngineSize.Medium));
 
         /// <summary>Every car, in the order the menu goes through them.</summary>
-        public static readonly CarProfile[] All = { Light, First, Heavy };
+        public static readonly CarProfile[] All =
+        {
+            Light, Kestrel, First, Osprey, Heavy,
+            MagpieO, MagpieU, MagpieX2,
+            Lyrebird,
+            Magpie, MagpieOffset
+        };
 
         /// <summary>
         /// The car picked in this PC's menu, kept between runs. Only for the menus and for setting up

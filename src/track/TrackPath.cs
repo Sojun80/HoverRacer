@@ -1,5 +1,7 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace HoverRacer
 {
@@ -14,6 +16,8 @@ namespace HoverRacer
         public const float Step = 2.0f; // metres between samples
 
         public string Name;
+        /// <summary>The C# file and method that laid it out.</summary>
+        public string MadeBy = "";
         public float Width = 22.0f;
         public float WallHeight = 1.6f;
         public readonly List<Vector3> Points = new List<Vector3>();
@@ -52,6 +56,9 @@ namespace HoverRacer
         public readonly List<float> Widths = new List<float>();
         /// <summary>Wall height that means "no edge here at all": the road runs straight into another one (a fork or a join).</summary>
         public const float Merged = -1.0f;
+
+        /// <summary>Omit the fork dividers and outside wall connectors on open elevated streets.</summary>
+        public bool OpenJunctions;
 
         /// <summary>True for a road with two ends (an alternate route) instead of a closed loop.</summary>
         public bool Open;
@@ -121,6 +128,7 @@ namespace HoverRacer
             }
 
             WaterLevel += metres;
+            LiftYards(metres);
 
             Branch?.Lift(metres);
         }
@@ -509,9 +517,9 @@ namespace HoverRacer
         /// <summary>Wall height on one side only (-1 = left, +1 = right) between s0 and s1. 0 leaves the edge open.</summary>
         public TrackPathBuilder SideWall(float s0, float s1, int side, float height) { _sideWalls.Add((s0, s1, side, height)); return this; }
 
-        public TrackPath Build(string name, float width, float startDistance, int checkpointCount)
+        public TrackPath Build(string name, float width, float startDistance, int checkpointCount, [CallerMemberName] string by = "", [CallerFilePath] string file = "")
         {
-            var path = new TrackPath { Name = name, Width = width };
+            var path = new TrackPath { Name = name, Width = width, MadeBy = SceneryNotes.Words(file, by) };
             // The last sample lands on (or next to) the first one for a closed loop.
             int n = _flat.Count;
             path.Open = Open;

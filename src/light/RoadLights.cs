@@ -118,6 +118,11 @@ namespace HoverRacer
             }
 
             if (track.Snow && road != track && i >= track.Snowfields.CaveFrom - 2 && i <= track.Snowfields.CaveTo + 2) return true;
+            foreach (TrackMachine m in road.Machines)
+            {
+                if ((m.Name is "crusher" or "drum" or "truck" or "furnace") && i >= m.From - 8 && i <= m.To + 8) return true;
+            }
+
             return track.Forest && road == track && i >= track.Woods.LogFrom - 2 && i <= track.Woods.LogTo + 2;
         }
 
@@ -129,6 +134,7 @@ namespace HoverRacer
             }
 
             if (track.Forest) return ForestTerrain.OnDeck(track, road, i);
+            if (track.Scrap) return road.OnBridge(i);
             return !track.Coast && !track.Snow;
         }
 

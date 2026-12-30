@@ -40,7 +40,7 @@ namespace HoverRacer
                 }
 
                 var rock = new Transform3D(new Basis(Vector3.Up, b.At * 1.7f).Scaled(new Vector3(b.Size, b.Size * 0.9f, b.Size)), at + Vector3.Up * b.Size * 0.18f);
-                town.Kit.Add("Bush", rock, new Color(0.78f, 0.70f, 0.58f));
+                town.Kit.Add("Boulder", rock, new Color(0.78f, 0.70f, 0.58f));
                 _rocks.Add(rock);
             }
         }

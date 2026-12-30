@@ -19,6 +19,7 @@ Run these in Git Bash on Windows. Set `GODOT` if `tools/build.sh` can't find God
     tools/build.sh                           also the Windows zip in dist/
     tools/build.sh --check-only --laps "4"   robot laps, only for a map whose shape changed
     tools/build.sh --check-only --test "RC mode=1 cars=8 laps=1 secs=60"      a test scene, here an AI race
+    tools/check-track.sh oval                check a track and drive it once, a short report
     dotnet build                             compile only, the quickest check
     "$GODOT" --path .                        play it (once the project has been imported and built)
 
@@ -26,24 +27,32 @@ Robot laps are deterministic. If a change shouldn't affect driving, lap times st
 hundredth. The oval (map 1) gives 19.22, 13.78 and 13.78 s at build 4.
 
 Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Midnight Skyway, 4 Riviera Keys,
-5 Icefall Pass, 6 Redbark Hollow, 0 test space. In the menu and on the keyboard, 3 is Riviera Keys and 4 is Midnight Skyway.
+5 Icefall Pass, 6 Redbark Hollow, 7 Rustfall Waste City, 8 a track file named with `track=NAME`, 0 test space. In the menu and on the keyboard, 3 is Riviera Keys and 4 is Midnight Skyway.
 
 ## Where things are
 
 - `tuning/craft.cfg`: every handling number, with a comment above each. The game reloads it when it's saved.
-  The Kingfisher's numbers are first; `[light.*]` (Swift) and `[heavy.*]` (Condor) change only what differs.
+  The Kingfisher's numbers are first; `[light.*]` (Swift), `[kestrel.*]`, `[osprey.*]`, `[heavy.*]` (Condor), `[lyrebird.*]` and `[magpie*.*]` change only what differs.
   Read by `src/vehicle/*Tuning.cs`. Feel is tuned here, not with constants in code. `tools/tuning-page/`
   makes `tuning.html`, a page for editing it; new settings show up there by themselves.
-- `src/vehicle/HoverCraft.cs` (and its partial files): the car's physics. `CarProfile.cs`, `CarHulls.cs`: the cars.
+- `src/vehicle/HoverCraft.cs` (and its partial files): the car's physics. `CarProfile.cs`, `CarHulls.cs`, `RaptorHulls.cs`, `FlightHulls*.cs`: the cars.
 - `src/input/CarControls.cs`: who drives a car. Car code reads `craft.Controls`, never `Input`.
+- `tracks/*.track`: tracks as text, one step per line, reloaded on save. Read `tracks/README.md` before editing one, and run
+  `tools/check-track.sh NAME` after. `oval` (map 1), `redbark` (map 6) and `rustfall` (map 7) are in use; the other maps are still in C#. Read by `src/track/TrackFile*.cs`.
 - `src/track/TrackDefinitions*.cs`: track layouts as straights and arcs. `TrackPath.cs` builds the path,
-  `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow).
+  `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow), `scrap/` (Rustfall Waste City).
+  `TurnSigns.cs`: arrows that show how hard a turn is, for any track file with `signs`.
+- `src/brand/`: the engine makers' logos and their signs along the tracks. After moving one, run the `BRANDS` test scene.
 - `src/race/`: laps, grid, places, countdown. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).
 - `src/ui/`: menus and HUD. `src/ghost/`: best laps and ghosts. `src/audio/`: sound. `src/detail/`: the DETAIL steps.
+- `src/viewer/`: the map viewer. Sojun picks an area there and pastes its text into the chat, ending in "Suggestion:". The text names
+  the track file line or C# method to change. `m` are metres along the named route; a sample is 2 m. New scenery added through
+  `CoastKit`, `ForestCrowd`, `DetailKit` or `CityScenery.AddMulti` gets its name and method noted by itself (`SceneryNotes`).
 - `src/Main.cs`, `Main.Race.cs`: put it all together.
 - `tools/test/`: test scenes as `.cs.txt`, so they never ship. `tools/marks/show_mark.py` reads a mark, the zip the
   game saves when Sojun presses F9 at a spot where something was wrong.
-- `tools/sound/`: the Python that made every sound and song. No samples from anywhere else.
+- `tools/sound/`: the Python that made every sound and song, and `engines.sh` (C#, no Python) for the engines. No samples from anywhere else.
+  A car's engine is one line in `CarProfile.cs`: a make and a size from `src/audio/EngineBrand.cs`.
 
 Physics runs at 120 ticks a second. Walls are on their own collision layer, so the hover rays ignore them.
 Anything new a car does that others should see in a network race goes into `CarState`, and both PCs need the

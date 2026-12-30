@@ -150,6 +150,7 @@ namespace HoverRacer
             kit.Define("Drum", new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 1.0f, RadialSegments = 14, Rings = 1 }, solid, true);
             kit.Define("Dome", new SphereMesh { Radius = 0.5f, Height = 0.5f, IsHemisphere = true, RadialSegments = 14, Rings = 6 }, solid, true);
             kit.Define("Bush", new SphereMesh { Radius = 0.5f, Height = 1.0f, RadialSegments = 7, Rings = 3 }, solid, false, 420.0f);
+            kit.Define("Boulder", new SphereMesh { Radius = 0.5f, Height = 1.0f, RadialSegments = 7, Rings = 3 }, solid, true); // at PLAIN; CoastRoadside has the broken ones
             kit.Define("Palm", PalmMesh(), SwayMaterial(), true, 900.0f);
             kit.Define("Parasol", ParasolMesh(), paint, true, 500.0f);
             kit.Define("Yacht", YachtMesh(), paint, false);
@@ -422,6 +423,26 @@ namespace HoverRacer
                 CoastKit.Quad(town.Paint, a, b, new Vector3(b.X, top + 3.0f, b.Z), new Vector3(a.X, top + 3.0f, a.Z), new Color(0.12f, 0.42f, 0.56f));
             }
 
+            // The hall is wider than the road and the road bends in it: shut the strip behind each barrier
+            // at the way in, and the corners between the hall and the tunnel at the back.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 kerb = CoastKit.Beside(road, place.From, side * road.HalfWidth(place.From), 0.0f), mouth = CoastKit.Beside(road, place.To, side * road.HalfWidth(place.To), 0.0f);
+                Vector3 door = road.Points[place.From] + across * side * (inner + 0.6f), corner = road.Points[place.To] + across * side * (inner + 0.6f);
+                foreach (var (a, b) in new[] { (kerb, door), (mouth, corner) })
+                {
+                    Vector3 a0 = new Vector3(a.X, floor, a.Z), b0 = new Vector3(b.X, floor, b.Z), a1 = new Vector3(a.X, top + 3.0f, a.Z), b1 = new Vector3(b.X, top + 3.0f, b.Z);
+                    CoastKit.Quad(town.Paint, a0, b0, b1, a1, new Color(0.12f, 0.42f, 0.56f));
+                    Shut(a0, b0, b1, a1);
+                }
+
+                // A slanted wing outside the door, so a car a little wide is led in and doesn't hit the wall flat.
+                Vector3 tip = CoastKit.Beside(road, place.From - 5, side * (road.HalfWidth(place.From - 5) + 3.2f), 0.0f);
+                Vector3 low = Vector3.Down * 3.0f, high = Vector3.Up * 2.4f, tall = Vector3.Up * 9.0f;
+                CoastKit.Quad(town.Paint, kerb + low, tip + low, tip + high, kerb + high, AlternateColor);
+                Shut(kerb + low, tip + low, tip + tall, kerb + tall);
+            }
+
             Vector3 front = road.Points[place.From] - along * 1.5f;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -465,7 +486,7 @@ namespace HoverRacer
                 float angle = Mathf.Tau * k / 14.0f, size = town.Rand(4.0f, 8.0f);
                 var rock = new Transform3D(new Basis(Vector3.Up, angle).Scaled(new Vector3(size, size * 0.6f, size)), At(0) + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * room * town.Rand(0.45f, 0.75f));
                 if (k % 3 == 1) continue; // gaps wide enough to drive through
-                town.Kit.Add("Bush", rock, new Color(0.78f, 0.70f, 0.58f));
+                town.Kit.Add("Boulder", rock, new Color(0.78f, 0.70f, 0.58f));
                 _rocks.Add(rock);
             }
 
@@ -478,7 +499,7 @@ namespace HoverRacer
             {
                 float angle = toApex + spread[k], size = sizes[k];
                 var rock = new Transform3D(new Basis(Vector3.Up, angle * 3.0f).Scaled(new Vector3(size, size * 0.6f, size)), At(0) + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * room * reach[k]);
-                town.Kit.Add("Bush", rock, new Color(0.78f, 0.70f, 0.58f));
+                town.Kit.Add("Boulder", rock, new Color(0.78f, 0.70f, 0.58f));
                 _rocks.Add(rock);
             }
 

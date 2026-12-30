@@ -78,7 +78,7 @@ ASTRAY (Redbark Hollow: throws hundreds of cars off the road, lets a simple driv
 Solid (nothing drawn from one side only is built inside out, or it looks hollow and seems to turn with you),
 Fps (frame rate at each DETAIL step, needs a real graphics card),
 Stuck (hundreds of cars dropped crooked on a stretch of any track: does each get going again?), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
-Nrg (energy boost rules), Fin (the end of a race: results up, the car drives itself on), Pads (boost pads on flat road and ice), TR (does the camera, mirror or car end up inside a tree on Redbark Hollow? Needs a real window), LIGHT (`LightLooks.cs.txt`: pictures of any map in any time of day and fog, or with `fps=1` what each costs), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
+Nrg (energy boost rules), Fin (the end of a race: results up, the car drives itself on), TUNNEL (`Tunnel.cs.txt`: can a car get out of the sea tunnel on Riviera Keys? Throws at the walls, `drive=1` flat out, `mouth=1` at both ends), GOFF (`GhostOff.cs.txt`: the best-lap ghost shows in a time trial and never in a race), Pads (boost pads on flat road and ice), TR (does the camera, mirror or car end up inside a tree on Redbark Hollow? Needs a real window), LIGHT (`LightLooks.cs.txt`: pictures of any map in any time of day and fog, or with `fps=1` what each costs), Shots + shoot.sh (pictures, software Vulkan; BOOST=1 holds the boost). `tools/build.sh --laps` copies them in for you;
 for the others, copy the `.cs.txt` (renamed `.cs`) and `.tscn` into a scratch copy of the
 project and run `godot --headless --path . res://X.tscn -- args`.
 
@@ -147,5 +147,5 @@ player skip it once when it's needed.
   two different builds tell each other so.
 - A new track works by itself once it is in `Main.RaceTracks`. A new car works once it is in `CarProfile.All`.
 - Tests: `NR.tscn` races copies of the game in real time (role=host / role=find / role=join at=IP:PORT),
-  `badline.py` adds delay and lost packets between them, `MT.tscn` presses the real menu buttons
+  `badline.py` adds delay and lost packets between them, `MT.tscn` presses the real menu buttons (`VIEW.tscn` tries the map viewer)
   from a script, `RP.tscn` takes pictures of the race screens.

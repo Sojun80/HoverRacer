@@ -59,8 +59,8 @@ HUD
 Mirror across the top (M turns it off). See-through gauges either side
 of the car: speed on the left (blue, green, yellow, then pink above
 your normal top speed), engine power on the right (orange past 100% in a
-boost; a band inside shows the drift charge). Minimap and energy bar at
-the middle of the left edge.
+boost; a band inside shows the drift charge). The energy bar is at
+the bottom, between the two. Minimap at the middle of the left edge.
 If the frame rate drops on a slower PC, turn the mirror off or lower
 [hud] mirror_resolution in craft.cfg.
 
@@ -115,8 +115,10 @@ Hold Ctrl or Enter (A on a controller) to spend energy on speed: up to
 45 km/h past your top speed, and about 4 seconds from a full bar. The bar
 refills by itself in about 40 seconds. Slides give no energy, only their
 drift boost. Speed fills the bar faster: at 90% of your car's full speed or more (Swift 279 km/h,
-Kingfisher 288, Condor 301; the cyan mark inside the speed gauge) arrows run
-along the bar and it fills in about 9 seconds (Swift 12, Condor 7). Not while
+Kestrel 284, Kingfisher 288, Osprey 295, Condor 301, Magpie O 288, Magpie U 284,
+Magpie X2 297, Lyrebird 287, Magpie 283, Magpie Offset 289; the cyan mark inside the speed gauge) arrows run
+along the bar and it fills in about 9 seconds (Swift 12, Kestrel 11, Osprey 8, Condor 7, Magpie X2 7,
+Magpie O, Magpie U and Lyrebird 10). Not while
 you boost. You start full. A full bar runs with colour, and so do the
 gauges beside the car, until you use it: energy that comes in while it's full is wasted. With the bar almost empty (under the small mark)
 it won't start. Nothing is
@@ -154,8 +156,8 @@ from the start to street level, swings through five linked slides between
 the buildings, climbs round the Halo tower and forks on the rooftops.
 Main route: down through a hotel, four linked slides over the plaza, a
 tight left, the food court hairpin and four more slides. Alternate route
-(green on the minimap, on the right): the High Line stays on the roofs,
-up to about 80 m above the main road, then falls through more slides and a parking garage.
+(green on the minimap, on the right): the High Line starts through a garage, stays on the roofs,
+up to about 80 m above the main road, then falls through more slides and a second garage.
 It's narrower and about half a second quicker if you drive it clean. The top
 right shows your best lap by each route. On the rooftop bend the outside
 edge is open: you can slide onto the roof beside it, but past the red
@@ -276,18 +278,31 @@ If the game ever stalls for a moment, the same folder has hitches.log: one
 line per stall, with where you were and whether the graphics card was
 building shaders then. Drop that file into the chat too.
 
-Three cars: pick one on the CAR row, on the title screen or the track list
+Eleven cars: pick one on the CAR row, on the title screen or the track list
 (left and right, controller too). It's remembered, and each car has its own
 best times and ghosts. A new player starts in the Swift; a car you've
 picked stays picked.
 - Swift (light), the one to start with: quickest off the line, sharpest in
   turns, lowest top speed, small slide boosts. Wall hits cost it the most.
+- Kestrel (light, two prongs): quick exits. Its first slide boost comes early,
+  so let go on orange and set up the next turn.
 - Kingfisher: the all-rounder, unchanged.
+- Osprey (heavier, one big engine): holds its speed in long slides. Commit
+  early and wait for pink, its first boost takes longer.
 - Condor (heavy, big engines), hard to handle: slow to get going and turns
   wide, then the highest top speed and the biggest slide boosts. Steadier
   over sand and rough ground.
-In craft.cfg the Swift's own numbers are in the [light.xxx] sections at the
-end and the Condor's in [heavy.xxx].
+- Magpie O (raised turbine): quick launch, and a short, strong energy boost.
+- Magpie U (engine underneath): brakes late and swaps slides fast. Keep your
+  slides short.
+- Magpie X2 (heavy, twin turbines): slow to turn, strong on rough ground.
+- Lyrebird (two rings): holds a clean line at speed. Its energy boost lasts
+  longest, its slide boosts are small.
+- Magpie (light, a sidecar): lively steering. Wall hits cost it a lot.
+- Magpie Offset (sidecar and booster): smooth slides, early second boost.
+In craft.cfg each car's own numbers are in its sections at the end: the
+Swift's in [light.xxx], the Condor's in [heavy.xxx], and the others' go by
+their names, such as [kestrel.xxx], [magpie_x2.xxx] and [lyrebird.xxx].
 
 Tuning page: open tuning.html (Edge or Chrome), press Open craft.cfg and pick
 the one in this folder. It explains each number, checks what you type and

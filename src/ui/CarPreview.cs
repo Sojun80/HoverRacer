@@ -14,7 +14,8 @@ namespace HoverRacer
         private readonly ColorRect[] _bars = new ColorRect[BarNames.Length];
         private const float BarWidth = 420.0f;
         private Node3D _turntable;
-        private Label _name, _about;
+        private Label _name, _about, _engine;
+        private BrandLogo _maker;
 
         public override void _Ready()
         {
@@ -52,14 +53,21 @@ namespace HoverRacer
 
             _name = Text("", 40, Colors.White, 0, 425);
             _about = Text("", 22, new Color(1, 1, 1, 0.8f), 0, 480);
+            _about.AutowrapMode = TextServer.AutowrapMode.WordSmart; // two lines at most, inside the screen
+            _about.Size = new Vector2(655.0f, 0.0f);
             for (int i = 0; i < _bars.Length; i++)
             {
-                float y = 525.0f + i * 34.0f;
+                float y = 551.0f + i * 34.0f;
                 Text(BarNames[i], 20, new Color(1, 1, 1, 0.75f), 0, y);
                 AddChild(new ColorRect { Position = new Vector2(170, y + 9), Size = new Vector2(BarWidth, 10), Color = new Color(1, 1, 1, 0.14f), MouseFilter = MouseFilterEnum.Ignore });
                 _bars[i] = new ColorRect { Position = new Vector2(170, y + 9), Size = new Vector2(0, 10), MouseFilter = MouseFilterEnum.Ignore };
                 AddChild(_bars[i]);
             }
+
+            float last = 551.0f + _bars.Length * 34.0f;
+            Text("Engine", 20, new Color(1, 1, 1, 0.75f), 0, last);
+            _engine = Text("", 20, Colors.White, 170, last);
+            AddChild(_maker = new BrandLogo { Position = new Vector2(400, last - 3), Size = new Vector2(0, 34) });
         }
 
         public void Show(CarProfile car, CraftTuning tuning)
@@ -75,6 +83,8 @@ namespace HoverRacer
             _turntable.AddChild(model);
             _name.Text = car.Name.ToUpper();
             _about.Text = car.About;
+            _engine.Text = car.Engine.Voice.Maker;
+            _maker.Show(BrandMark.Find(car.Engine.Voice.Maker.Split(',')[0]));
 
             float[] levels =
             {

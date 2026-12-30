@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 namespace HoverRacer
 {
@@ -31,6 +32,7 @@ namespace HoverRacer
         private readonly Random _random;
         private readonly int _turnToThink;
         private readonly float _form;            // this driver's pace on this day, about 1
+        private readonly float _carPace;         // and what evens out the car it drives
         private readonly float _room;            // sideways metres it wants between cars
         private RacingLine _line;
         private int _i = -1;
@@ -59,7 +61,8 @@ namespace HoverRacer
             _line = _main;
             _random = _field.Dice();
             _turnToThink = me.Index;
-            _form = 1.0f + skill.Spread * (racer.Form + 0.35f * (Roll() * 2.0f - 1.0f));
+            _form = 1.0f + skill.Spread * (racer.Form + 0.2f * (Roll() * 2.0f - 1.0f)); // good and bad days, but the best stay the best
+            _carPace = AiRoster.CarPace.GetValueOrDefault(me.Craft.Profile.Id, 1.0f);
             _room = Mathf.Lerp(4.0f, 3.1f, racer.Bold);
             _reaction = skill.Reaction * (0.25f + 0.75f * Roll());
             _nextSlip = 8.0 + NextSlip();
@@ -105,7 +108,7 @@ namespace HoverRacer
             }
 
             bool coolDown = _me.Finished;
-            float pace = _form * (1.0f + _field.CatchUpFor(_me, Who, Skill));
+            float pace = _form * _carPace * (1.0f + _field.CatchUpFor(_me, Who, Skill));
             _tick++;
             bool settled = line.Steady[i];
             Slip(line, i, speed, settled || coolDown);
@@ -141,6 +144,7 @@ namespace HoverRacer
 
             target = Mathf.Max(target, line.NeedSpeed[i]);
             cap = Mathf.Max(cap, line.NeedSpeed[i]);
+            if (line.FlatOut[i]) cap = Mathf.Max(cap, craft.BaseTopSpeed);
 
             Throttle = 1.0f;
             if (speed > target + 2.0f)
@@ -416,7 +420,7 @@ namespace HoverRacer
             {
                 float charge = craft.BoostCharge;
                 bool nearly = Nearly(charge, t.BoostChargeTime1, NearlySmall) || Nearly(charge, t.BoostChargeTime2, NearlyBig);
-                _drift = nearly && need > 5.0f && Skill.Corner > 0.9f;
+                _drift = nearly && need > 5.0f && Skill.Corner * _form > 0.9f;
             }
 
             Drift = _drift;
@@ -440,7 +444,7 @@ namespace HoverRacer
                 if (Mathf.Abs(line.Bend[line.Wrap(i + k)]) > 0.004f) return false;
             }
 
-            return _hold > speed + 6.0f && Mathf.PosMod((float)_time + Who.Form * 3.0f, 8.0f) < 8.0f * Skill.Boost;
+            return _hold > speed + 6.0f && Mathf.PosMod((float)_time + Who.Form * 3.0f, 8.0f) < 8.0f * Skill.Boost * Mathf.Clamp(0.75f + 0.5f * Who.Form, 0.0f, 1.0f);
         }
 
         /// <summary>A small mistake now and then, always coming into a corner: braking late, running wide or lifting.</summary>

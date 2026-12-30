@@ -230,7 +230,7 @@ void fragment() {
         }
 
         /// <summary>Sand, grass and pale cliffs above the water; a sunlit sandy bed fading into blue below it.</summary>
-        private static Material LandMaterial(float sea)
+        private static ShaderMaterial LandMaterial(float sea)
         {
             var material = new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
@@ -238,9 +238,11 @@ render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D waves : repeat_enable, filter_linear_mipmap;
 global uniform vec3 unlit;
 uniform float sea;
+uniform float detail = 0.0;
 uniform vec3 deep_water : source_color;
 varying vec3 world;
 varying vec3 up;
+" + Turf + @"
 void vertex() { world = VERTEX; up = NORMAL; }
 void fragment() {
     vec3 grain = texture(waves, world.xz / 37.0).xyz, broad = texture(waves, world.xz / 151.0).xyz;
@@ -256,6 +258,10 @@ void fragment() {
         EMISSION = mix(bed, deep_water, far) * mix(unlit, vec3(1.0), 0.12);
     } else {
         vec3 grass = mix(vec3(0.13, 0.23, 0.07), vec3(0.30, 0.30, 0.11), smoothstep(0.35, 0.65, broad.z + (grain.z - 0.5) * 0.5));
+        if (detail > 0.0) {
+            float small = texture(waves, world.zx / 9.0).z, fine = texture(waves, world.xz / 2.3).z;
+            grass = turf(broad.z, grain.z, small) * (0.76 + 0.48 * smoothstep(0.30, 0.70, fine));
+        }
         vec3 rock = vec3(0.60, 0.51, 0.39) * (0.80 + 0.5 * texture(waves, vec2(world.x + world.z, world.y * 2.6) / 29.0).z);
         float steep = 1.0 - normalize(up).y;
         vec3 ground = mix(grass, sand, COLOR.r);

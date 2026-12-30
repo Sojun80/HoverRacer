@@ -1,5 +1,7 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace HoverRacer
 {
@@ -20,7 +22,7 @@ namespace HoverRacer
             public Material Material;
             public bool Shadow;
             public float Range;
-            public readonly Dictionary<(int, int), List<(Transform3D at, Color color)>> Squares = new Dictionary<(int, int), List<(Transform3D, Color)>>();
+            public readonly Dictionary<(int, int), List<(Transform3D at, Color color, int by)>> Squares = new Dictionary<(int, int), List<(Transform3D, Color, int)>>();
         }
 
         private readonly Dictionary<string, Group> _groups = new Dictionary<string, Group>();
@@ -31,16 +33,16 @@ namespace HoverRacer
             _groups[name] = new Group { Name = name, Mesh = mesh, Material = material, Shadow = shadow, Range = range };
         }
 
-        public void Add(string name, Transform3D at, Color color)
+        public void Add(string name, Transform3D at, Color color, [CallerMemberName] string by = "", [CallerFilePath] string file = "")
         {
             Group g = _groups[name];
             var key = (Mathf.FloorToInt(at.Origin.X / Square), Mathf.FloorToInt(at.Origin.Z / Square));
             if (!g.Squares.TryGetValue(key, out var list))
             {
-                g.Squares[key] = list = new List<(Transform3D, Color)>();
+                g.Squares[key] = list = new List<(Transform3D, Color, int)>();
             }
 
-            list.Add((at, color));
+            list.Add((at, color, SceneryNotes.Number(file, by)));
         }
 
         /// <summary>Everything added so far of one kind, for scenery that builds on it.</summary>
@@ -81,6 +83,7 @@ namespace HoverRacer
                     }
 
                     parent.AddChild(node);
+                    SceneryNotes.Add(node, g.Name, square.Value.Select(p => p.at).ToArray(), square.Value.Select(p => p.by).ToArray());
                 }
             }
         }
@@ -133,12 +136,14 @@ namespace HoverRacer
             Triangle(st, a0, b1, a1, from, to, from);
         }
 
-        public static void Show(Node3D parent, string name, SurfaceTool st, Material material, bool shadow = false)
+        public static void Show(Node3D parent, string name, SurfaceTool st, Material material, bool shadow = false, [CallerMemberName] string by = "", [CallerFilePath] string file = "")
         {
             ArrayMesh mesh = st.Commit();
             if (mesh.GetSurfaceCount() > 0)
             {
-                parent.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : Off });
+                var node = new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : Off };
+                parent.AddChild(node);
+                SceneryNotes.Add(node, name, null, new[] { SceneryNotes.Number(file, by) });
             }
         }
 

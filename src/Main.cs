@@ -26,16 +26,22 @@ namespace HoverRacer
             new Vector3(0.0f, 0.0f, -650.0f),
         };
 
-        private static readonly string[] ModeNames = { "Test space", "Oval", "Figure 8", "Midnight Skyway", "Riviera Keys", "Icefall Pass", "Redbark Hollow" };
+        private static readonly string[] ModeNames = { "Test space", "Oval", "Figure 8", "Midnight Skyway", "Riviera Keys", "Icefall Pass", "Redbark Hollow", "Rustfall Waste City", "Track file" };
+        /// <summary>Any track file that isn't in the menu, named with "-- track=NAME" when the game is started.</summary>
+        public const int FileMode = 8;
         /// <summary>The oval, the figure 8 and the test space have only one way round.</summary>
-        public static bool HasAlternateRoute(int mode) => mode >= 3;
-        private static readonly int[] NextMode = { 1, 2, 4, 5, 3, 6, 0 }; // Tab order: test space, then the tracks as the menu lists them
+        public static bool HasAlternateRoute(int mode) => mode >= 3 && mode != FileMode;
+        private static readonly int[] NextMode = { 1, 2, 4, 5, 3, 6, 7, 0, 0 }; // Tab order: test space, then the tracks as the menu lists them
         private const float TrackLift = 0.3f; // tracks sit just above the floor
 
         private HoverCraft _craft;
         private Node3D _world;
         private int _mode = -1;
         private TrackPath _track;
+        /// <summary>The map being driven or looked at: its number, its track (null in the test space) and all that stands on it.</summary>
+        public int CurrentMode => _mode;
+        public TrackPath CurrentTrack => _track;
+        public Node3D World => _world;
         private LapTimer _lapTimer;
         private string _tuningPath;
         private Hud _hud;
@@ -57,7 +63,7 @@ namespace HoverRacer
         private StartLights _startLights;
         private LapBoard _lapBoard;
         private readonly GhostRace _ghost = new GhostRace { Name = "Ghost" };
-        private readonly double[] _bestLaps = { -1, -1, -1, -1, -1, -1, -1 };
+        private readonly double[] _bestLaps = { -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
         /// <summary>The track or test space being driven, for the pause menu.</summary>
         public string CurrentName => _mode >= 0 ? ModeNames[_mode] : "";
@@ -142,8 +148,10 @@ namespace HoverRacer
                 new MainMenu.TrackEntry(4, "MIDNIGHT SKYWAY", "Linked slides, a big jump and a high route over the roofs, 4.4 km", 3),
                 new MainMenu.TrackEntry(5, "ICEFALL PASS", "Snow, slick ice and bobsled walls, with an ice cave route, 3.9 km", 5),
                 new MainMenu.TrackEntry(6, "REDBARK HOLLOW", "Linked slides through giant trees, with a road in the treetops, 3.6 km", 6),
+                new MainMenu.TrackEntry(7, "RUSTFALL WASTE CITY", "Heavy machines, steel bowls, four short cuts and three jumps, 6.0 km", 7),
             });
             _menu.Show(MainMenu.Screen.Title);
+            OpenAskedTrack();
         }
 
         /// <summary>Start driving a mode from the menu: from the line, even if it is the one already loaded.</summary>
@@ -171,6 +179,7 @@ namespace HoverRacer
         {
             for (int mode = 1; mode < _bestLaps.Length; mode++)
             {
+                if (mode == FileMode && TrackFiles.Asked == "") continue;
                 _bestLaps[mode] = _ghost.RecordFor(MakeTrack(mode)).Best;
             }
         }
@@ -241,7 +250,7 @@ namespace HoverRacer
             _hud.Visible = visible;
         }
 
-        /// <summary>0 = open floor, 1 = oval, 2 = figure 8, 3 = Midnight Skyway, 4 = Riviera Keys, 5 = Icefall Pass, 6 = Redbark Hollow.</summary>
+        /// <summary>0 = open floor, 1 = oval, 2 = figure 8, 3 = Midnight Skyway, 4 = Riviera Keys, 5 = Icefall Pass, 6 = Redbark Hollow, 7 = Rustfall Waste City, 8 = a track file.</summary>
         public void SetMode(int mode)
         {
             EndRace();
@@ -268,10 +277,12 @@ namespace HoverRacer
             else
             {
                 _track = MakeTrack(mode);
+                _trackModifiedTime = FileOf(mode) is string file && _track.File != null ? FileAccess.GetModifiedTime(TrackFiles.PathOf(file)) : 0;
                 _lapTimer = new LapTimer(_track);
                 _ghost.Begin(_track, _lapTimer); // before building, which changes some walls
 
-                _world.AddChild(TrackBuilder.Build(_track));
+                Node3D circuit = TrackBuilder.Build(_track);
+                _world.AddChild(circuit);
                 _startLights = StartLights.Build(_track);
                 _world.AddChild(_startLights);
                 _lapBoard = LapBoard.Build(_track);
@@ -290,12 +301,19 @@ namespace HoverRacer
             }
 
             BeginCountdown(false);
-            _hud.ShowStatus($"{ModeNames[mode]}" + (_track != null ? $"  ({_track.Length:0} m lap)" : ""));
+            _hud.ShowStatus($"{_track?.Name ?? ModeNames[mode]}" + (_track != null ? $"  ({_track.Length:0} m lap)" : ""));
         }
 
         private static TrackPath MakeTrack(int mode)
         {
-            TrackPath track = mode == 1 ? TrackDefinitions.Oval() : (mode == 2 ? TrackDefinitions.Figure8() : (mode == 4 ? TrackDefinitions.RivieraKeys() : (mode == 5 ? TrackDefinitions.IcefallPass() : (mode == 6 ? TrackDefinitions.RedbarkHollow() : TrackDefinitions.MidnightSkyway()))));
+            TrackPath track = FileOf(mode) is string file ? TrackFiles.Make(file, mode == 1 ? TrackDefinitions.Oval : (mode == 6 ? TrackDefinitions.RedbarkHollow : TrackDefinitions.MissingTrack), out _) : mode switch
+            {
+                2 => TrackDefinitions.Figure8(),
+                4 => TrackDefinitions.RivieraKeys(),
+                5 => TrackDefinitions.IcefallPass(),
+                6 => TrackDefinitions.RedbarkHollow(),
+                _ => TrackDefinitions.MidnightSkyway()
+            };
             track.Lift(TrackLift);
             return track;
         }
@@ -396,6 +414,7 @@ namespace HoverRacer
             if (Input.IsActionJustPressed(InputSetup.Track4)) GoTo(3);
             if (Input.IsActionJustPressed(InputSetup.Track5)) GoTo(5);
             if (Input.IsActionJustPressed(InputSetup.Track6)) GoTo(6);
+            if (Input.IsActionJustPressed(InputSetup.Track7)) GoTo(7);
             if (Input.IsActionJustPressed(InputSetup.NextTrack)) GoTo(NextMode[_mode]);
 
             // Top speed keys: = and - change it by 10 km/h, 0 goes back to craft.cfg.
@@ -426,6 +445,7 @@ namespace HoverRacer
             }
 
             CheckTuningFile(delta);
+            WatchTrackFile(delta);
         }
 
         /// <summary>Hot reload: reload the tuning file whenever it changes on disk.</summary>
@@ -589,6 +609,11 @@ namespace HoverRacer
             _sun.RotationDegrees = coast ? CoastScenery.SunAngle : (snow ? SnowScenery.SunAngle : (forest ? ForestScenery.SunAngle : new Vector3(-50.0f, -30.0f, 0.0f)));
             _floorMesh.Visible = !night && !coast && !snow && !forest; // the city and the coast draw their own ground
             ApplyQuality();
+            if (_track is { Scrap: true })
+            {
+                _floorMesh.Visible = false;
+                own = ScrapScenery.BlueHour(own, _sun);
+            }
             _worldEnvironment.Environment = DayLight.Dress(own, _sun, _track, _light);
             if (DayLight.RoadLamps && _roadLights == null) _world.AddChild(_roadLights = RoadLights.Build(_track));
             if (_roadLights != null) _roadLights.Visible = DayLight.RoadLamps;

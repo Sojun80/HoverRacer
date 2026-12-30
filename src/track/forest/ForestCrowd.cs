@@ -1,5 +1,7 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace HoverRacer
 {
@@ -24,7 +26,7 @@ namespace HoverRacer
             public Material FarMaterial;
             public float From, Until, Range; // for kinds with no simple version: the levels they show at and how far off
             public bool Thin, Tree;
-            public readonly Dictionary<(int, int), List<(Transform3D at, Color color)>> Squares = new Dictionary<(int, int), List<(Transform3D, Color)>>();
+            public readonly Dictionary<(int, int), List<(Transform3D at, Color color, int by)>> Squares = new Dictionary<(int, int), List<(Transform3D, Color, int)>>();
         }
 
         private readonly Dictionary<string, Kind> _kinds = new Dictionary<string, Kind>();
@@ -42,12 +44,12 @@ namespace HoverRacer
             _kinds[name] = new Kind { Name = name, Near = new[] { (mesh, material) }, From = from, Until = until, Range = range, Thin = thin };
         }
 
-        public void Add(string name, Transform3D at, Color color)
+        public void Add(string name, Transform3D at, Color color, [CallerMemberName] string by = "", [CallerFilePath] string file = "")
         {
             Kind kind = _kinds[name];
             var key = (Mathf.FloorToInt(at.Origin.X / Square), Mathf.FloorToInt(at.Origin.Z / Square));
-            if (!kind.Squares.TryGetValue(key, out var list)) kind.Squares[key] = list = new List<(Transform3D, Color)>();
-            list.Add((at, color));
+            if (!kind.Squares.TryGetValue(key, out var list)) kind.Squares[key] = list = new List<(Transform3D, Color, int)>();
+            list.Add((at, color, SceneryNotes.Number(file, by)));
         }
 
         public void Commit()
@@ -56,10 +58,10 @@ namespace HoverRacer
             {
                 foreach (var list in kind.Squares.Values)
                 {
-                    foreach (var (mesh, material) in kind.Near) Put(kind, mesh, material, list, 0);
+                    foreach (var (mesh, material) in kind.Near) Put(kind, mesh, material, list, 0, !kind.Tree && mesh == kind.Near[0].mesh);
                     if (!kind.Tree) continue;
-                    Put(kind, kind.Far, kind.FarMaterial, list, 1);
-                    Put(kind, kind.Far, kind.FarMaterial, list, 2);
+                    Put(kind, kind.Far, kind.FarMaterial, list, 1, true);
+                    Put(kind, kind.Far, kind.FarMaterial, list, 2, false);
                 }
 
                 // The nodes have them now. Holding on to them here would keep them past the end of the game.
@@ -72,7 +74,7 @@ namespace HoverRacer
             _kinds.Clear();
         }
 
-        private void Put(Kind kind, Mesh mesh, Material material, List<(Transform3D at, Color color)> list, int part)
+        private void Put(Kind kind, Mesh mesh, Material material, List<(Transform3D at, Color color, int by)> list, int part, bool noted)
         {
             var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = list.Count };
             for (int i = 0; i < list.Count; i++)
@@ -87,6 +89,7 @@ namespace HoverRacer
                 CastShadow = part == 2 ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off,
             };
             if (!kind.Tree) node.Layers = DetailKit.SmallLayer; // left out of the mirror
+            SceneryNotes.Add(node, noted ? kind.Name : null, noted ? list.Select(p => p.at).ToArray() : null, noted ? list.Select(p => p.by).ToArray() : null);
             AddChild(node);
             _nodes.Add((kind, node, part));
         }

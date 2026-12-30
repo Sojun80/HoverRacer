@@ -12,7 +12,7 @@ namespace HoverRacer
             "Space / Shift / LB RB  hold to drift\n" +
             "Ctrl / Enter / A  hold to boost (uses energy)\n" +
             "R / Back  restart (track: back to the start line)\n" +
-            "1 to 6 / Tab / Y  quick switch: oval, figure 8, Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow  (`  test space)\n" +
+            "1 to 7 / Tab / Y  quick switch: oval, figure 8, Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow, Rustfall Waste City  (`  test space)\n" +
             "T  reload tuning (it also reloads on save)\n" +
             "= / - / 0 (D-pad up / down / left)  top speed up, down, back to normal\n" +
             "M  rear-view mirror on / off      E / D-pad right  switch engine sound\n" +
@@ -41,6 +41,8 @@ namespace HoverRacer
 
         public override void _Ready()
         {
+            AddChild(new SpeedStreaks { Name = "SpeedStreaks", Craft = Craft }); // first, so everything else is drawn over it
+
             // Rear-view mirror across the top centre.
             _mirror = new RearMirror { Name = "RearMirror", Craft = Craft };
             _mirror.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
@@ -52,14 +54,15 @@ namespace HoverRacer
             _gauges.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             AddChild(_gauges);
 
-            // Minimap at the middle of the left edge, the energy bar just under it.
+            // Minimap at the middle of the left edge.
             _map = new MiniMap { Name = "MiniMap", Craft = Craft, Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
             _map.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
             _map.OffsetLeft = 24.0f; _map.OffsetRight = 264.0f; _map.OffsetTop = -100.0f; _map.OffsetBottom = 140.0f;
             AddChild(_map);
+            // The energy bar, flat at the bottom of the middle, in the gap between the two gauges.
             _energy = new EnergyBar { Name = "Energy", Craft = Craft, MouseFilter = Control.MouseFilterEnum.Ignore };
-            _energy.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
-            _energy.OffsetLeft = 24.0f; _energy.OffsetRight = 264.0f; _energy.OffsetTop = 148.0f; _energy.OffsetBottom = 182.0f;
+            _energy.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+            _energy.OffsetLeft = -165.0f; _energy.OffsetRight = 165.0f; _energy.OffsetTop = -76.0f; _energy.OffsetBottom = -30.0f;
             AddChild(_energy);
 
             _countdown = new CountdownDisplay { Name = "Countdown", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -103,7 +106,8 @@ namespace HoverRacer
             _notice = AddLabel(Vector2.Zero, 32);
             _notice.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
             _notice.OffsetLeft = 0.0f; _notice.OffsetRight = 0.0f;
-            _notice.OffsetTop = -130.0f; _notice.OffsetBottom = -80.0f;
+            _notice.OffsetTop = -210.0f; _notice.OffsetBottom = -100.0f; // clear of the energy bar, two lines too
+            _notice.VerticalAlignment = VerticalAlignment.Bottom;
             _notice.HorizontalAlignment = HorizontalAlignment.Center;
 
             // The lap number, big, above the times.
@@ -151,7 +155,7 @@ namespace HoverRacer
         /// <summary>The track, route, distance along the lap, x y z and heading, in the bottom left.</summary>
         public void ShowWhere(string text)
         {
-            if (_where != null) _where.Text = text;
+            if (_where != null) _where.Text = text.Replace("   x ", "\nx "); // two lines, so it ends left of the energy bar
         }
 
         public void ShowStatus(string message, bool isError = false)
