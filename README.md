@@ -51,7 +51,7 @@ The game opens on the main menu. **Time trial** leads to the track list:
 racers on this PC, and **Network race** is up to eight people on their own PCs, with AI racers if the
 host wants them (how to join is in `tools/release/README.txt`). Under **Developer**, **Test space** is the open
 floor with pillars and turn poles. Move with the arrow keys, D-pad or left
-stick; pick with Enter, Space or A; go back with Esc or B; the mouse works
+stick (one push is one step, and holding it keeps stepping at a calm pace); pick with Enter, Space or A; go back with Esc or B; the mouse works
 too. In a race, Esc, P or Start pauses and opens a menu with Resume,
 Restart, Choose track and Main menu. The track list and pause menu show your
 best lap on each track, which is kept when you quit.

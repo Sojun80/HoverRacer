@@ -8,7 +8,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | What | Branch | Waits for |
 | --- | --- | --- |
 | Pipe Oval (map 9), a test track with pipes to drive upside down in | `cloud/rustfall-pipe` | Sojun to drive it |
-| Start boost, GET READY, 30% energy at the start, 10% slower refill, less speed lost off the gas (build 20, on top of `cloud/rustfall-pipe`) | `cloud/start-boost-wjbzi1` | Sojun to drive it |
+| Start boost, GET READY, 30% energy at the start, 10% slower refill, less speed lost off the gas (build 20), and one menu step for each push of the stick (build 21), on top of `cloud/rustfall-pipe` | `cloud/start-boost-wjbzi1` | Sojun to drive it |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 | Build 18, on top of `cc/car-detail`: Rustfall's turn signs off the road, and tyres and wrecks that give way | `cloud/rustfall-props-mepqzj` | Sojun to drive it, then a merge decision |
 

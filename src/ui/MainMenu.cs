@@ -7,7 +7,7 @@ namespace HoverRacer
     /// <summary>
     /// Main menu, track choice and the pause menu, drawn over the paused game.
     /// Works with the mouse, the keyboard (arrows, Enter, Esc) and a controller
-    /// (D-pad or left stick, A to pick, B to go back, Start to pause).
+    /// (D-pad or left stick, A to pick, B to go back, Start to pause). StickSteps turns the stick into single steps.
     /// </summary>
     public partial class MainMenu : CanvasLayer
     {
@@ -152,6 +152,7 @@ namespace HoverRacer
         public void Show(Screen screen)
         {
             OpenRaceScreen(screen);
+            _stick.Hush();
             Current = screen;
             GameAudio.MenuOpened();
             _root.Visible = screen != Screen.Hidden && screen != Screen.Viewer;
@@ -201,9 +202,16 @@ namespace HoverRacer
             CallDeferred(MethodName.FocusFirst);
         }
 
+        private readonly StickSteps _stick = new StickSteps();
+
         public override void _Process(double delta)
         {
             RaceScreens();
+            if (Current is not (Screen.Hidden or Screen.Viewer) && _stick.Tick((float)delta) is string step)
+            {
+                GetViewport().PushInput(new InputEventAction { Action = step, Pressed = true, Strength = 1.0f }); // from here on the same as the D-pad
+            }
+
             if (_pauseFrames > 0 && --_pauseFrames == 0 && Current != Screen.Hidden)
             {
                 GetTree().Paused = true;
@@ -315,7 +323,14 @@ namespace HoverRacer
 
         public override void _Input(InputEvent e)
         {
+            bool stick = _stick.Follow(e);
             if (Current == Screen.Viewer) return; // it reads its own keys
+            if (stick && Current != Screen.Hidden)
+            {
+                GetViewport().SetInputAsHandled(); // _Process makes the steps
+                return;
+            }
+
             if (Current != Screen.Hidden && (TooSoon(e) || StepChoice(e)))
             {
                 GetViewport().SetInputAsHandled();
