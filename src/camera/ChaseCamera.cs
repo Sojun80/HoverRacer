@@ -10,6 +10,7 @@ namespace HoverRacer
     public partial class ChaseCamera : Camera3D
     {
         private const float SnapDistance = 40.0f;
+        private const float PipeRoom = 1.3f;   // and off the wall of a pipe
         private const float WallMargin = 0.6f; // metres the camera stays off a wall when it drops back
 
         public HoverCraft Target { get; set; }
@@ -29,6 +30,7 @@ namespace HoverRacer
         private Vector3 _place;           // where it would be with nothing in the way
         private float _reach = 1.0f;      // how much of the way back to there it is, less than 1 beside a tree
         private Vector3 _up = Vector3.Up; // leans with the craft on the wall of an ice run
+        private Vector3 _level = Vector3.Up; // what the view turns about: straight up, or off the wall in a pipe
 
         public override void _Ready()
         {
@@ -49,7 +51,11 @@ namespace HoverRacer
             WidenForBoost(t, (float)delta);
 
             Transform3D craft = Target.GetGlobalTransformInterpolated();
-            Vector3 nose = Flatten(-craft.Basis.Z, Vector3.Forward);
+
+            // Snap instead of swooping across the map after a restart.
+            bool snap = !_hasPosition || craft.Origin.DistanceTo(_lastTargetPosition) > SnapDistance;
+            RollWithPipe(t, snap, (float)delta);
+            Vector3 nose = Flatten(-craft.Basis.Z, _direction);
 
             // Aim partly along the direction of travel (velocity_follow) and let the
             // camera swing round a little behind the craft (turn_sharpness), so a
@@ -60,17 +66,12 @@ namespace HoverRacer
             Vector3 wanted = nose.Lerp(travel, t.CameraVelocityFollow * speedScale);
             wanted = wanted.LengthSquared() > 0.0001f ? wanted.Normalized() : nose;
 
-            // Snap instead of swooping across the map after a restart.
-            bool snap = !_hasPosition || craft.Origin.DistanceTo(_lastTargetPosition) > SnapDistance;
             _lastTargetPosition = craft.Origin;
             _hasPosition = true;
 
             float turnBlend = snap ? 1.0f : 1.0f - Mathf.Exp(-t.CameraTurnSharpness * (float)delta);
-            // Turn by yaw angle on the flat ground plane (robust, no slerp edge cases).
-            float currentYaw = Mathf.Atan2(_direction.X, _direction.Z);
-            float wantedYaw = Mathf.Atan2(wanted.X, wanted.Z);
-            float newYaw = currentYaw + Mathf.AngleDifference(currentYaw, wantedYaw) * turnBlend;
-            _direction = new Vector3(Mathf.Sin(newYaw), 0.0f, Mathf.Cos(newYaw));
+            // Turn by yaw angle on the ground plane, or the wall's in a pipe (robust, no slerp edge cases).
+            _direction = _direction.Rotated(_level, _direction.SignedAngleTo(wanted, _level) * turnBlend).Normalized();
             Vector3 forward = _direction;
 
             LeanWithRun(craft.Basis.Y, t, snap, (float)delta);
@@ -78,13 +79,14 @@ namespace HoverRacer
             // The smooth follow trails the craft by speed / follow_sharpness metres,
             // which at 300 km/h pushed the camera out to about 16 m. Leading the
             // target by part of that (speed_catch_up) keeps the car a sensible size.
-            Vector3 flatVelocity = new Vector3(velocity.X, 0.0f, velocity.Z);
+            Vector3 flatVelocity = velocity - _level * velocity.Dot(_level);
             desired += flatVelocity * (t.CameraSpeedCatchUp / Mathf.Max(t.CameraFollowSharpness, 0.1f));
             Vector3 lookAt = craft.Origin + forward * t.CameraLookAhead;
 
             float blend = snap ? 1.0f : 1.0f - Mathf.Exp(-t.CameraFollowSharpness * (float)delta);
             _place = _place.Lerp(desired, blend);
-            Vector3 place = DropBack(craft.Origin, forward, t, snap, (float)delta);
+            _place = Target.KeepInPipe(_place, PipeRoom);
+            Vector3 place = Target.KeepInPipe(DropBack(craft.Origin, forward, t, snap, (float)delta), PipeRoom);
             GlobalTransform = new Transform3D(Basis.Identity, KeepOutOfTrees(craft.Origin, place, snap, (float)delta)).LookingAt(lookAt, _up);
         }
 
@@ -158,14 +160,42 @@ namespace HoverRacer
         /// </summary>
         private void LeanWithRun(Vector3 craftUp, CraftTuning t, bool snap, float delta)
         {
+            if (_level != Vector3.Up)
+            {
+                _up = _level; // in a pipe it already rolls all the way over with the wall
+                return;
+            }
+
             float share = t.CameraRunTilt * Target.RunShare;
             Vector3 wanted = share > 0.01f ? Vector3.Up.Lerp(craftUp, share).Normalized() : Vector3.Up;
             _up = snap || (share <= 0.01f && _up.Dot(Vector3.Up) > 0.9999f) ? wanted : _up.Lerp(wanted, 1.0f - Mathf.Exp(-6.0f * delta)).Normalized();
         }
 
-        private static Vector3 Flatten(Vector3 v, Vector3 fallback)
+        /// <summary>
+        /// In a pipe the whole view rolls with the wall under the car, so the road stays at the bottom of the screen
+        /// upside down too. It follows a moment behind (pipe_roll), which is what lets you see the car roll.
+        /// </summary>
+        private void RollWithPipe(CraftTuning t, bool snap, float delta)
         {
-            v.Y = 0.0f;
+            Vector3 wanted = Target.WayUp, before = _level;
+            float apart = before.AngleTo(wanted);
+            if (snap || apart < 0.0005f) _level = wanted;
+            else
+            {
+                // Straight over to the other side of the pipe there are two ways round: roll about the way it looks.
+                Vector3 axis = apart > 3.1f ? _direction : before.Cross(wanted).Normalized();
+                apart *= 1.0f - Mathf.Exp(-t.CameraPipeRoll * delta);
+                _level = before.Rotated(axis, apart).Normalized();
+                _direction = _direction.Rotated(axis, apart); // carried round with it, so rolling over never swings the view sideways
+            }
+
+            if (_level == before) return;
+            _direction = (_direction - _level * _direction.Dot(_level)).Normalized();
+        }
+
+        private Vector3 Flatten(Vector3 v, Vector3 fallback)
+        {
+            v -= _level * v.Dot(_level);
             return v.LengthSquared() > 0.01f ? v.Normalized() : fallback;
         }
     }

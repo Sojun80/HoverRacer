@@ -29,7 +29,8 @@ bend (`ease 25` m in and out), `brake` marks a braking corner. `tunnel` puts a r
 | `width 16 from start to end-20` | the same, said by where it starts and where it is all the way there. `to` may lie in another section |
 | `height 12 at end-30 curve 90` | the road is at 12 m there; slopes run straight between such points, rounded over `curve` metres |
 | `wall 8` · `wall left 0 from 10 to end` | all walls from here on · one stretch, open on the left. `here` = this whole step |
-| `pad at 30 left 3` | boost pad 3 m left of the middle (`long 16`, `wide 3.8`) |
+| `pad at 30 left 3` | boost pad 3 m left of the middle (`long 16`, `wide 3.8`). In a pipe `turn 180` instead puts it that many degrees round the wall, right positive: 180 is the ceiling |
+| `pipe from start to end` | the road's sides curl up until they meet overhead, and a car can drive all the way round. See Pipes below |
 | `water from 20 to 60 right 4 wide 6` | also `sand`, `ice`. No `wide` = the whole road |
 | `checkpoint at 50%` | leave all of them out to have them spread evenly |
 | `tunnel from 10 to Hook.end` | a roof over any stretch (`high 9`) |
@@ -61,6 +62,10 @@ places like the others, may run on into later sections, and needs `left` or `rig
 
 **Bowls** (with `look scrap`): `right 150 r85 bowl 112` curls the outer wall up to 112 degrees, on a floor 7 m to each side (`floor 7`). No bank or walls of its own. It needs
 60 m of road before it and 205 m after, turning nowhere else. Keep the road 36 m wide where it ends and only then narrow it: cars come down far out. A rail starting there would trap them outside.
+
+**Pipes** (any look but `scrap` for now): `pipe from 0 to end round 13 close 110 open 310`. `round` is the radius. The sides rise and shut over the first `close` metres. Over the last `open`
+a car on the ceiling is first eased down the wall (red marks), and then the ceiling opens. In between it holds a car at speed anywhere; one slower than about 100 km/h slides round to the bottom.
+It has no walls of its own to add, can't cross the start line or share road with a bowl. Example: [pipes.track](pipes.track). After a change: `tools/build.sh --check-only --test "PIPE mode=9"`.
 
 **Turn signs:** `signs` at the top (`look scrap` has them already). One yellow arrow = easy, two orange = tight, three red with BRAKE boards = a turn marked `brake`. They follow the turns by themselves.
 

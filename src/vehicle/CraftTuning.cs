@@ -111,6 +111,7 @@ namespace HoverRacer
         public float CameraTurnSharpness = 6.0f;
         public float CameraSpeedCatchUp = 0.6f;
         public float CameraRunTilt = 0.6f;
+        public float CameraPipeRoll = 9.0f;
         public float CameraBoostBack = 3.0f;
         public float CameraBoostDrop = 0.45f;
         public float CameraBoostShake = 0.05f;
@@ -135,6 +136,8 @@ namespace HoverRacer
         public float RunFollow = 4.0f;
         public float RunCarry = 4.0f;
         public float RunHold = 14.0f;
+        public float PipeHoldSpeed = 30.0f;
+        public float PipeHold = 40.0f;
 
         // [start]
         public float StartStepTime = 1.0f;
@@ -286,6 +289,7 @@ namespace HoverRacer
             CameraSpeedCatchUp = Mathf.Clamp(Get(file, "camera", "speed_catch_up", CameraSpeedCatchUp), 0.0f, 1.0f);
 
             CameraRunTilt = Mathf.Clamp(Get(file, "camera", "run_tilt", CameraRunTilt), 0.0f, 1.0f);
+            CameraPipeRoll = Mathf.Clamp(Get(file, "camera", "pipe_roll", CameraPipeRoll), 1.0f, 40.0f);
             CameraBoostBack = Mathf.Clamp(Get(file, "camera", "boost_back", CameraBoostBack), 0.0f, 10.0f);
             CameraBoostDrop = Mathf.Clamp(Get(file, "camera", "boost_drop", CameraBoostDrop), 0.0f, 1.5f);
             CameraBoostShake = Mathf.Clamp(Get(file, "camera", "boost_shake", CameraBoostShake), 0.0f, 0.5f);
@@ -310,6 +314,8 @@ namespace HoverRacer
             RunCarry = Mathf.Clamp(Get(file, "surface", "run_carry", RunCarry), 0.0f, 20.0f);
             RunHold = Mathf.Clamp(Get(file, "surface", "run_hold", RunHold), 0.0f, 60.0f);
             RunFollow = Mathf.Clamp(Get(file, "surface", "run_follow", RunFollow), 0.0f, 20.0f);
+            PipeHoldSpeed = Mathf.Clamp(Get(file, "surface", "pipe_hold_speed", PipeHoldSpeed), 1.0f, 80.0f);
+            PipeHold = Mathf.Clamp(Get(file, "surface", "pipe_hold", PipeHold), 0.0f, 200.0f);
 
             StartStepTime = Mathf.Clamp(Get(file, "start", "step_time", StartStepTime), 0.1f, 3.0f);
             StartRestartStepTime = Mathf.Clamp(Get(file, "start", "restart_step_time", StartRestartStepTime), 0.1f, 3.0f);

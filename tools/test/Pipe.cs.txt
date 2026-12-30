@@ -1,0 +1,124 @@
+using Godot;
+using HoverRacer;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>
+/// Driving upside down: puts a car on the wall of a pipe and drives it out of the end. PIPE -- mode=9 car=car_1
+/// hold: every 30 degrees round, flat out and straight on. slow: stopped on the wall, hands off. round: across the pipe at an angle, over and over.
+/// One line each: how far off the wall it got, the least speed, and how it came out.
+/// </summary>
+public partial class Pipe : Node3D
+{
+    private const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+    private readonly Dictionary<string, string> _args = new();
+    private readonly List<(string what, float turn, float speed, float across, bool slide)> _runs = new();
+    private Main _main;
+    private HoverCraft _craft;
+    private ChaseCamera _camera;
+    private TrackPath _path;
+    private int _run = -1, _from, _to, _near, _puts;
+    private double _t, _out, _bottom;
+    private float _low, _high, _slowest, _turned, _lastS, _edge, _view, _roll, _worstUp;
+    private int _air;
+    private bool _set;
+    private Vector3 _last;
+
+    private object Private(string name) => typeof(Main).GetField(name, Hidden).GetValue(_main);
+
+    public override void _Ready()
+    {
+        foreach (string a in OS.GetCmdlineUserArgs()) { string[] k = a.Split('=', 2); _args[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        _main = new Main { Name = "Main" };
+        AddChild(_main);
+        ((MainMenu)Private("_menu")).Show(MainMenu.Screen.Hidden);
+        if (_args.ContainsKey("car")) _main.SetCar(CarProfile.All.First(c => c.Id == _args["car"]));
+        _main.SetMode(int.Parse(_args.GetValueOrDefault("mode", "9")));
+        _craft = _main.GetNode<HoverCraft>("HoverCraft");
+        _camera = _main.GetNode<ChaseCamera>("ChaseCamera");
+        _path = (TrackPath)Private("_track");
+        if (!Enumerable.Range(0, _path.Count).Any(_path.HasPipe)) { GD.Print("PIPE no pipe on this track"); GetTree().Quit(); return; }
+        _from = Enumerable.Range(0, _path.Count).First(i => _path.HasPipe(i) && _path.Tubes[i].IsClosed) + 5;
+        _to = Enumerable.Range(_from, 2000).First(i => !_path.HasPipe(i));
+        if (_args.ContainsKey("at")) _from = int.Parse(_args["at"]);
+        string kinds = _args.GetValueOrDefault("runs", "hold,slow,round,slide");
+        if (kinds.Contains("hold")) foreach (float v in new[] { 75.0f, 45.0f }.Take(int.Parse(_args.GetValueOrDefault("speeds", "2")))) for (int d = int.Parse(_args.GetValueOrDefault("from", "-150")); d <= 180; d += 30) _runs.Add(("hold", d, v, 0.0f, false));
+        if (kinds.Contains("slow")) foreach (int d in new[] { 60, 120, -165, 180 }) _runs.Add(("slow", d, 0.0f, 0.0f, false));
+        if (kinds.Contains("round")) foreach (float a in new[] { 20.0f, 40.0f, 70.0f }) foreach (float v in new[] { 40.0f, 80.0f }) _runs.Add(("round", 0.0f, v, a, false));
+        if (kinds.Contains("in")) _runs.Add(("in", 0.0f, 75.0f, 25.0f, false)); // with at= before the pipe: from the road up onto the ceiling
+        if (kinds.Contains("few")) _runs.Add(("round", 0.0f, 80.0f, 40.0f, false)); // enough to compare cars
+        if (kinds.Contains("slide")) foreach (int d in new[] { 0, 180 }) _runs.Add(("slide", d, 75.0f, 0.0f, true));
+        ProcessPhysicsPriority = -10;
+        Next();
+    }
+
+    private void Next()
+    {
+        _run++;
+        _set = false;
+        _t = 0.0;
+    }
+
+    private static void Act(string a, float v) { if (v > 0.001f) Input.ActionPress(a, v); else Input.ActionRelease(a); }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_run < 0) return;
+        if (_run >= _runs.Count) { GD.Print("PIPE done"); GetTree().Quit(); return; }
+        var r = _runs[_run];
+        _t += delta;
+        if (!_set)
+        {
+            _set = true;
+            ((StartCountdown)Private("_countdown")).Stop();
+            _craft.Held = false;
+            float s = Mathf.DegToRad(r.turn) * _path.Tubes[_from].Round;
+            Vector3 up = _path.TubeUp(_from, s), along = _path.Tangents[_from];
+            _craft.RequestTeleport(new Transform3D(new Basis(along.Cross(up), up, -along).Orthonormalized(), _path.TubePoint(_from, s, 1.2f)));
+            var laps = (LapTimer)Private("_lapTimer");
+            laps.Show(_from, false, 0);
+            typeof(LapTimer).GetField("_nextCheckpoint", Hidden).SetValue(laps, 1 + Array.FindLastIndex(_path.Checkpoints, c => c <= _from));
+            _low = 99; _high = -99; _slowest = 999; _air = _puts = 0; _turned = 0; _lastS = s; _near = _from; _out = 0; _edge = 99; _view = 0; _worstUp = 0; _bottom = 0;
+            return;
+        }
+
+        if (_t < 0.05) return;
+        if (_t < 0.05 + delta * 1.01) { _craft.LinearVelocity = -_craft.GlobalBasis.Z * r.speed; _last = _craft.GlobalPosition; return; }
+        Vector3 at = _craft.GlobalPosition;
+        if (at.DistanceTo(_last) > 10.0f) _puts++;
+        _last = at;
+        bool inside = _path.InPipe(at, ref _near, out PipeSpot p);
+        float speed = _craft.LinearVelocity.Length();
+        if (inside)
+        {
+            float half = Mathf.Pi * p.Curve;
+            _turned += Mathf.PosMod(p.S - _lastS + half, 2.0f * half) - half;
+            _lastS = p.S;
+            _low = Mathf.Min(_low, p.Off); _high = Mathf.Max(_high, p.Off);
+            _worstUp = Mathf.Max(_worstUp, Mathf.RadToDeg(_craft.GlobalBasis.Y.AngleTo(_craft.WayUp)));
+            if (_craft.GroundedRays == 0) _air++;
+            if (_bottom == 0 && Mathf.Abs(p.S) < 6.0f) _bottom = _t;
+            int c = _near;
+            if (_t > 0.5 && _path.InPipe(_camera.GlobalPosition, ref c, out PipeSpot cam)) _edge = Mathf.Min(_edge, cam.Off);
+            if (_t > 0.5) _view = Mathf.Max(_view, Mathf.RadToDeg(_camera.GlobalBasis.Y.AngleTo(_craft.WayUp)));
+        }
+
+        if (_t > 0.5) _slowest = Mathf.Min(_slowest, speed);
+        Vector3 nose = -_craft.GlobalBasis.Z, way = _path.Tangents[_path.Wrap(_near + 4)];
+        if (r.across != 0.0f && inside && p.Closed) way = p.Along.Rotated(p.Up, -Mathf.DegToRad(r.what == "in" ? Mathf.Clamp((Mathf.Pi * p.Curve - Mathf.PosMod(p.S, Mathf.Tau * p.Curve)) * 3.0f, -r.across, r.across) : r.across));
+        float turn = nose.SignedAngleTo(way, _craft.GlobalBasis.Y), steer = Mathf.Clamp(-turn * 3.0f, -1.0f, 1.0f);
+        if (r.slide && _t < 2.5) steer = _t < 1.3 ? 0.8f : -0.5f;
+        if (r.what == "hold" && _t < 0.3) steer = 0;
+        Act(InputSetup.Throttle, r.what == "slow" ? 0.0f : 1.0f);
+        Act(InputSetup.Drift, r.slide && _t < 2.3 ? 1.0f : 0.0f);
+        Act(InputSetup.SteerLeft, Mathf.Max(0.0f, -steer));
+        Act(InputSetup.SteerRight, Mathf.Max(0.0f, steer));
+        if (_args.ContainsKey("trace") && Engine.GetPhysicsFrames() % 12 == 0) GD.Print(FormattableString.Invariant($"  t{_t:0.0} m{_near} s {p.S:0.0} off {p.Off:0.00} limit {p.Limit:0.0} hold {p.Hold:0.00} v {speed:0} across {_craft.LinearVelocity.Dot(p.Across):0.0} rays {_craft.GroundedRays} run {_craft.RunShare:0.0} tilt {Mathf.RadToDeg(_craft.GlobalBasis.Y.AngleTo(_craft.WayUp)):0} slip {_craft.SlipAngleDeg:0} {_craft.SurfaceName}"));
+        bool end = r.what == "slow" ? _t > 14.0 || (_bottom > 0 && _t > _bottom + 2.0) : _near > _to + 25 || _t > 25.0;
+        if (!end) return;
+        Vector3 off = at - _path.Points[_path.Wrap(_near)];
+        GD.Print(FormattableString.Invariant($"PIPE {r.what} from {r.turn:0} at {r.speed * 3.6f:0} km/h{(r.across != 0 ? $" heading {r.across:0}" : "")}: off the wall {_low:0.00} to {_high:0.00} m, {_air} ticks in the air, tilt {_worstUp:0}, went round {_turned / (Mathf.Tau * _path.Tubes[_from].Round) * 360.0f:0} deg, slowest {_slowest * 3.6f:0}, reached the bottom at {_bottom:0.0} s, camera {_edge:0.0} m from the wall, {_view:0} deg behind; out at {speed * 3.6f:0} km/h, {off.Dot(_path.Rights[_path.Wrap(_near)]):0.0} right, {off.Y:0.0} up, upright {_craft.GlobalBasis.Y.Y:0.00}, put back {_puts}"));
+        Next();
+    }
+}

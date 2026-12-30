@@ -1,0 +1,36 @@
+# Pipe Oval (8 in the menu): the test track for driving upside down. Two long straights, each with a pipe you can drive all the way round.
+track Pipe Oval
+walls 2
+width 30
+checkpoints 8
+
+section Line
+straight 130
+section Roof                        # hold the ceiling: a row of pads along it
+straight 1300
+  pipe from start to end round 13 close 110 open 310
+  pad at 230 turn 180 long 20 wide 5
+  pad at 360 turn 180 long 20 wide 5
+  pad at 490 turn 180 long 20 wide 5
+  pad at 620 turn 180 long 20 wide 5
+  pad at 750 turn 180 long 20 wide 5
+  pad at 880 turn 180 long 20 wide 5
+straight 60
+section North
+left 180 r110 bank 16
+straight 130
+section Screw                       # all the way round: each pad is a quarter turn on from the last
+straight 1300
+  pipe from start to end round 13 close 110 open 310
+  pad at 180 turn 0 long 20 wide 6
+  pad at 280 turn 90 long 20 wide 6
+  pad at 380 turn 180 long 20 wide 6
+  pad at 480 turn -90 long 20 wide 6
+  pad at 580 turn 0 long 20 wide 6
+  pad at 680 turn 90 long 20 wide 6
+  pad at 780 turn 180 long 20 wide 6
+  pad at 880 turn -90 long 20 wide 6
+section Home
+straight 160
+left 180 r110 bank 16
+straight 100

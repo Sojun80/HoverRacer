@@ -29,6 +29,7 @@ namespace HoverRacer
         public const string Track5 = "track_5_icefall_pass";
         public const string Track6 = "track_6_redbark_hollow";
         public const string Track7 = "track_7_rustfall_canyon";
+        public const string Track8 = "track_8_pipe_oval";
         public const string NextTrack = "next_track";
         public const string Pause = "pause_menu";
         public const string TopSpeedUp = "top_speed_up";
@@ -89,6 +90,7 @@ namespace HoverRacer
             AddAction(Track5, 0.5f, Key(Godot.Key.Key5));
             AddAction(Track6, 0.5f, Key(Godot.Key.Key6));
             AddAction(Track7, 0.5f, Key(Godot.Key.Key7));
+            AddAction(Track8, 0.5f, Key(Godot.Key.Key8));
             AddAction(Pause, 0.5f, Key(Godot.Key.Escape), Key(Godot.Key.P), Button(JoyButton.Start));
             AddAction(NextTrack, 0.5f, Key(Godot.Key.Tab), Button(JoyButton.Y));
             AddAction(TopSpeedUp, 0.5f, Key(Godot.Key.Equal), Key(Godot.Key.KpAdd), Button(JoyButton.DpadUp));

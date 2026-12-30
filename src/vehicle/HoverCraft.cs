@@ -168,7 +168,7 @@ namespace HoverRacer
         public bool IsOffRoad => OffRoadShare >= 0.5f;
 
         /// <summary>The surface under the craft, for the HUD: "", "OFF ROAD", "WATER" or "SAND".</summary>
-        public string SurfaceName => OffRoadShare > 0.5f ? "OFF ROAD" : (WaterShare > 0.5f ? "WATER" : (SandShare > 0.5f ? "SAND" : (IceShare > 0.5f ? (_run != null && _run.Steel ? "BOWL" : "ICE") : "")));
+        public string SurfaceName => OffRoadShare > 0.5f ? "OFF ROAD" : (WaterShare > 0.5f ? "WATER" : (SandShare > 0.5f ? "SAND" : (_pipeRun != null ? "PIPE" : (IceShare > 0.5f ? (_run != null && _run.Steel ? "BOWL" : "ICE") : ""))));
 
         /// <summary>Top speed, acceleration and grip multipliers for the surface under the craft.</summary>
         private (float top, float accel, float grip, float slowdown) SurfaceEffect(CraftTuning t)
@@ -250,6 +250,7 @@ namespace HoverRacer
                 _pathTurnRate = 0.0f;
                 _velocityBefore = _spinBefore = Vector3.Zero;
                 OffRoadShare = WaterShare = SandShare = IceShare = RunShare = 0.0f;
+                _pipeNear = -1;
                 ResetPhysicsInterpolation(); // Don't smear the craft across the map after a restart.
             }
 
@@ -264,6 +265,7 @@ namespace HoverRacer
             }
 
             IgnoreRoadSeams();
+            FindPipe(Tuning, LinearVelocity, (float)delta);
 
             // Cap how fast the craft can roll or pitch. A hard hit on a wall at
             // speed could otherwise flip it onto its back; the hover springs and
@@ -272,7 +274,7 @@ namespace HoverRacer
                 Vector3 craftUp = GlobalTransform.Basis.Y.Normalized();
                 Vector3 av = AngularVelocity;
                 Vector3 tiltRate = av - craftUp * av.Dot(craftUp);
-                float maxTilt = Tuning.MaxTiltRate;
+                float maxTilt = Tuning.MaxTiltRate + PipeShare * _pipeTurn.Length(); // going round a pipe rolls it as fast as it goes round
                 if (tiltRate.Length() > maxTilt)
                 {
                     AngularVelocity = av - tiltRate + tiltRate.Normalized() * maxTilt;
@@ -295,7 +297,7 @@ namespace HoverRacer
             // 1. Hover: one spring-damper per corner ray.
             int grounded = 0;
             bool onTrack = false;
-            int offRoadRays = 0, waterRays = 0, sandRays = 0, iceRays = 0, runRays = 0;
+            int offRoadRays = 0, waterRays = 0, sandRays = 0, iceRays = 0, runRays = 0, pipeRays = 0;
             Vector3 normalSum = Vector3.Zero;
             for (int r = 0; r < _rays.Length; r++)
             {
@@ -312,7 +314,13 @@ namespace HoverRacer
                 normalSum += ray.GetCollisionNormal();
                 if (ray.GetCollider() is Node hit)
                 {
-                    if (hit.IsInGroup(TrackBuilder.IceGroup))
+                    if (hit is IceRun { Pipe: true } pipe)
+                    {
+                        onTrack = true;
+                        pipeRays++;
+                        _run = _pipeRun = pipe;
+                    }
+                    else if (hit.IsInGroup(TrackBuilder.IceGroup))
                     {
                         onTrack = true;
                         iceRays++;
@@ -347,14 +355,15 @@ namespace HoverRacer
             // bottom of a ramp), the hover pads must push harder than gravity alone.
             // The extra needed along the road's normal n is -v . dn/dt, worked out
             // from how fast the (smoothed) road normal is turning under the craft.
-            float load = t.Gravity * Mathf.Max(0.0f, up.Dot(Vector3.Up));
+            float load = t.Gravity * Mathf.Max(0.0f, up.Dot(WayUp));
             if (grounded > 0)
             {
-                Vector3 n = normalSum.Normalized();
+                Vector3 n = RoadNormal(normalSum);
                 if (_hadGround)
                 {
                     _smoothNormal = _smoothNormal.Lerp(n, 1.0f - Mathf.Exp(-dt / 0.06f)).Normalized();
                     Vector3 dn = (_smoothNormal - _prevSmoothNormal) / dt;
+                    if (PipeShare > 0.0f) dn = dn.Lerp(_pipeTurn, PipeShare); // a pipe's curve is known, with no need to wait and feel it
                     float curveLoad = -linearVelocity.Dot(dn);
                     _curveLoad = Mathf.Lerp(_curveLoad, curveLoad, 1.0f - Mathf.Exp(-dt / 0.05f));
                     angularVelocity = TurnWithRun(t, dn, angularVelocity, dt);
@@ -367,7 +376,7 @@ namespace HoverRacer
 
                 _prevSmoothNormal = _smoothNormal;
                 _hadGround = true;
-                load += Mathf.Clamp(_curveLoad * t.CurveSupport, -0.5f * t.Gravity, 4.0f * t.Gravity);
+                load += Mathf.Clamp(_curveLoad * t.CurveSupport, -0.5f * t.Gravity, Mathf.Lerp(4.0f, 12.0f, PipeShare) * t.Gravity);
             }
             else
             {
@@ -404,7 +413,7 @@ namespace HoverRacer
                     }
                 }
 
-                ApplyForce(up * Mathf.Max(-RunShare * t.RunHold, accel) * Mass * 0.25f, offset); // on an ice run the pads also hold on a little
+                ApplyForce(up * Mathf.Max(-RunShare * t.RunHold - PipeShare * t.PipeHold, accel) * Mass * 0.25f, offset); // on an ice run the pads also hold on a little
             }
 
             // Coming down on a slope, one end's pads find the road first and throw the
@@ -413,7 +422,7 @@ namespace HoverRacer
             _sinceAir = grounded < _rays.Length ? 0.0f : _sinceAir + dt;
             if (grounded > 0 && _sinceAir < LandingTime && !Held)
             {
-                Vector3 lean = up.Cross(normalSum.Normalized()); // the axis to turn about, as long as the sine of the angle
+                Vector3 lean = up.Cross(RoadNormal(normalSum)); // the axis to turn about, as long as the sine of the angle
                 Vector3 yawPart = up * angularVelocity.Dot(up);
                 Vector3 tilt = (angularVelocity - yawPart).Lerp(lean * t.JetLandLevel, 1.0f - Mathf.Exp(-12.0f * dt));
                 AngularVelocity = tilt + yawPart;
@@ -431,7 +440,8 @@ namespace HoverRacer
                 OffRoadShare = Mathf.Lerp(OffRoadShare, offRoadRays * share, surfaceBlend);
                 WaterShare = Mathf.Lerp(WaterShare, waterRays * share, surfaceBlend);
                 SandShare = Mathf.Lerp(SandShare, sandRays * share, surfaceBlend);
-                UpdateIce(iceRays, runRays, share, surfaceBlend);
+                float asRun = pipeRays * (1.0f - PipeShare); // where a pipe opens or closes it still drives like a bowl
+                UpdateIce(iceRays + asRun, runRays + asRun, share, surfaceBlend);
             }
             SpeedKmh = linearVelocity.Length() * 3.6f;
             _yawRate = angularVelocity.Dot(up);
@@ -462,7 +472,7 @@ namespace HoverRacer
             }
 
             // 2. Drive: work in the plane of the floor under the craft.
-            Vector3 groundNormal = normalSum.Normalized();
+            Vector3 groundNormal = RoadNormal(normalSum);
             Vector3 fwd = (forward - groundNormal * forward.Dot(groundNormal)).Normalized();
             Vector3 right = fwd.Cross(groundNormal);
             float forwardSpeed = linearVelocity.Dot(fwd);
@@ -627,10 +637,11 @@ namespace HoverRacer
             // forward speed (slide_redirect), the rest is scrubbed off.
             // In a drift it only pulls the slide down to the held angle, not to zero, so
             // a drift stays a drift on a gentle line instead of straightening itself out.
-            float gripLimit = (drift ? t.DriftGrip : t.Grip) * surface.grip;
+            float slowInPipe = SlowInPipe;
+            float gripLimit = (drift ? t.DriftGrip : t.Grip) * surface.grip * (1.0f - slowInPipe);
             float holdSlip = drift ? HeldSlip(t, steer, speedNow) : 0.0f;
             float excess = SlideBeyond(sideSpeed, Mathf.Tan(holdSlip) * Mathf.Max(forwardSpeed, 0.0f));
-            float wanted = excess * (1.0f - Mathf.Exp(-t.SlideRecovery * dt));
+            float wanted = excess * (1.0f - Mathf.Exp(-t.SlideRecovery * (1.0f - slowInPipe) * dt));
             float correction = Mathf.Sign(excess) * Mathf.Min(Mathf.Abs(wanted), gripLimit * dt);
             float newSideSpeed = sideSpeed - correction;
             if (forwardSpeed > 1.0f)
@@ -693,7 +704,7 @@ namespace HoverRacer
                 {
                     // Uphill the throttle also makes up what the climb takes, so a slide
                     // up a hill holds its speed like one on the flat.
-                    float uphill = Mathf.Max(0.0f, linearVelocity.Normalized().Dot(Vector3.Up)) * t.Gravity * dt;
+                    float uphill = Mathf.Max(0.0f, linearVelocity.Normalized().Dot(Vector3.Up)) * (1.0f - PipeShare) * t.Gravity * dt;
                     float allowed = planarNow + throttleGain * (1.0f - hold) + Mathf.Min(uphill, throttleGain) * hold + boostDv - t.SlideSpeedLoss * hold * throttle * dt;
                     Vector3 v = LinearVelocity;
                     Vector3 planar = v - groundNormal * v.Dot(groundNormal);
@@ -785,7 +796,7 @@ namespace HoverRacer
                 float align = t.SlideAlign * (drift ? t.DriftAlignMultiplier : 1.0f);
                 float speedScale = Mathf.Clamp(planarSpeed / 10.0f, 0.0f, 1.0f);
                 targetYawRate -= align * slip * speedScale;
-                targetYawRate += FollowRun(t, fwd, groundNormal, drift) * speedScale;
+                targetYawRate += FollowRun(t, fwd, groundNormal, drift) * speedScale + GuideNose(fwd, groundNormal, planarSpeed);
                 float missing = holdSlip - slip;
                 if (missing * holdSlip > 0.0f)
                 {
@@ -802,7 +813,7 @@ namespace HoverRacer
             float newYawRate = Mathf.Lerp(_yawRate, targetYawRate, blend);
             AngularVelocity = angularVelocity + up * (newYawRate - _yawRate + kickYaw);
 
-            LinearVelocity = CarryAlong(t, LinearVelocity, groundNormal, dt);
+            LinearVelocity = EaseOffCeiling(CarryAlong(t, LinearVelocity, groundNormal, dt), dt);
             Vector3 vEnd = LinearVelocity;
             Vector3 planarEnd = vEnd - groundNormal * vEnd.Dot(groundNormal);
             _prevPlanarSpeed = planarEnd.Length();
@@ -910,7 +921,7 @@ namespace HoverRacer
         private void UpdateMomentum(CraftTuning t, float throttle, float brake, float slideHold, float dt)
         {
             Vector3 v = LinearVelocity;
-            float speed = new Vector2(v.X, v.Z).Length();
+            float speed = PipeShare > 0.5f ? v.Length() : new Vector2(v.X, v.Z).Length();
             float bonus = MomentumBonus;
             if (throttle > 0.9f && brake < 0.05f && slideHold < 0.3f && speed >= CurrentTopSpeed - t.MomentumWindow)
             {
@@ -1069,16 +1080,17 @@ namespace HoverRacer
         /// </summary>
         private void AirControl(CraftTuning t, Vector3 up, Vector3 angularVelocity, float dt)
         {
+            Vector3 wayUp = WayUp;
             float steer = Held ? 0.0f : Controls.Steer;
-            float yaw = angularVelocity.Dot(Vector3.Up);
+            float yaw = angularVelocity.Dot(wayUp);
             float targetYaw = -steer * t.TurnRate * t.JetAirControl;
             float blend = 1.0f - Mathf.Exp(-t.SteerResponse * dt);
             float newYaw = Mathf.Lerp(yaw, targetYaw, blend);
 
-            Vector3 tilt = angularVelocity - Vector3.Up * yaw;
-            Vector3 level = up.Cross(Vector3.Up) * t.JetAirLevel;
+            Vector3 tilt = angularVelocity - wayUp * yaw;
+            Vector3 level = up.Cross(wayUp) * t.JetAirLevel;
             tilt = tilt.Lerp(level, 1.0f - Mathf.Exp(-6.0f * dt));
-            AngularVelocity = tilt + Vector3.Up * newYaw;
+            AngularVelocity = tilt + wayUp * newYaw;
             _yawRate = newYaw;
 
             float lightLevel = Mathf.Clamp(Mathf.Abs(newYaw - yaw) / dt / 6.0f, 0.0f, 1.0f);

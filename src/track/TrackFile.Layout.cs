@@ -176,6 +176,7 @@ namespace HoverRacer
             Widths(road, b, At);
             Banks(road, b);
             Bowls(road, b);
+            Pipes(road, b, Range);
 
             // Walls: the usual ones all round, then each line's in turn. What runs over the line carries on after it.
             void Wall(float from, float to, int side, float h)
@@ -262,7 +263,7 @@ namespace HoverRacer
                         checkpoints.Add(at);
                         break;
                     case "pad":
-                        path.Pads.Add(new BoostPad { From = Sample(At(e, step)), Length = Sample(Option(e, "long", 16.0f, 4.0f, 80.0f)), Centre = right, Width = Option(e, "wide", 3.8f, 1.0f, 40.0f) });
+                        path.Pads.Add(new BoostPad { From = Sample(At(e, step)), Length = Sample(Option(e, "long", 16.0f, 4.0f, 80.0f)), Centre = PadAcross(e, path, Sample(At(e, step)), right), Width = Option(e, "wide", 3.8f, 1.0f, 40.0f) });
                         break;
                     case "water" or "sand" or "ice":
                         path.Patches.Add(new RoadPatch { From = Sample(from), To = Sample(to), Centre = right, Width = Option(e, "wide", 0.0f, 0.0f, 40.0f), Water = e.Word == "water", Ice = e.Word == "ice" });

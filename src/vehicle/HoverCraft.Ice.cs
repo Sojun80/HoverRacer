@@ -18,7 +18,7 @@ namespace HoverRacer
         /// <summary>True while the pads are on an ice run, however far it leans.</summary>
         public bool OnIceRun => RunShare > 0.5f && GroundedRays >= 2;
 
-        private void UpdateIce(int iceRays, int runRays, float share, float blend)
+        private void UpdateIce(float iceRays, float runRays, float share, float blend)
         {
             IceShare = Mathf.Lerp(IceShare, iceRays * share, blend);
             RunShare = Mathf.Lerp(RunShare, runRays * share, blend);
@@ -63,13 +63,14 @@ namespace HoverRacer
         /// </summary>
         private Vector3 TurnWithRun(CraftTuning t, Vector3 normalChange, Vector3 angularVelocity, float dt)
         {
-            if (RunShare < 0.01f)
+            float share = Mathf.Max(RunShare, PipeShare);
+            if (share < 0.01f)
             {
                 _runTurn = Vector3.Zero;
                 return angularVelocity;
             }
 
-            _runTurn = _runTurn.Lerp(_smoothNormal.Cross(normalChange) * RunShare, 1.0f - Mathf.Exp(-dt / 0.05f));
+            _runTurn = _runTurn.Lerp(_smoothNormal.Cross(normalChange) * share, 1.0f - Mathf.Exp(-dt / 0.05f));
             AngularVelocity = angularVelocity + _runTurn * t.AngularDamp * dt;
             return AngularVelocity;
         }

@@ -11,6 +11,12 @@ namespace HoverRacer
         /// <summary>A bowl of steel plates instead of ice. It drives just the same.</summary>
         public bool Steel => _path.Scrap;
 
+        /// <summary>A pipe that holds the car all the way round, not an ice run.</summary>
+        public bool Pipe { get; private set; }
+
+        /// <summary>Where a point is inside this pipe. False outside it. `near` as in Along.</summary>
+        public bool Find(Vector3 at, ref int near, out PipeSpot spot) => _path.InPipe(at, ref near, out spot);
+
         /// <summary>Which way the run goes at a point on it. `near` is the sample found last time (-1 = look everywhere).</summary>
         public Vector3 Along(Vector3 at, ref int near)
         {
@@ -34,31 +40,35 @@ namespace HoverRacer
             foreach (TrackPath p in path.Branch != null ? new[] { path, path.Branch } : new[] { path })
             {
                 if (p.Tubes.Count == 0) continue;
-                var faces = new List<Vector3>();
-                for (int i = 0; i < p.Segments; i++)
+                foreach (bool pipe in new[] { false, true })
                 {
-                    int j = p.Wrap(i + 1);
-                    if (!p.HasTube(i) && !p.HasTube(j)) continue;
-                    TubeSlice a = p.Tubes[i], b = p.Tubes[j];
-                    for (int k = 0; k < TubeSlice.Strips; k++)
+                    var faces = new List<Vector3>();
+                    for (int i = 0; i < p.Segments; i++)
                     {
-                        Vector3 a0 = p.TubePoint(i, a.Cut(k)), a1 = p.TubePoint(i, a.Cut(k + 1));
-                        Vector3 b0 = p.TubePoint(j, b.Cut(k)), b1 = p.TubePoint(j, b.Cut(k + 1));
-                        if (a0.DistanceSquaredTo(a1) + b0.DistanceSquaredTo(b1) < 1e-4f) continue;
-                        // Cut each piece across the shorter way, so the curve stays smooth.
-                        if (a0.DistanceSquaredTo(b1) < a1.DistanceSquaredTo(b0)) faces.AddRange(new[] { a0, a1, b1, a0, b1, b0 });
-                        else faces.AddRange(new[] { a0, a1, b0, a1, b1, b0 });
+                        int j = p.Wrap(i + 1);
+                        if (!p.HasTube(i) && !p.HasTube(j)) continue;
+                        if ((p.Tubes[i].IsPipe || p.Tubes[j].IsPipe) != pipe) continue;
+                        TubeSlice a = p.Tubes[i], b = p.Tubes[j];
+                        for (int k = 0; k < TubeSlice.Strips; k++)
+                        {
+                            Vector3 a0 = p.TubePoint(i, a.Cut(k)), a1 = p.TubePoint(i, a.Cut(k + 1));
+                            Vector3 b0 = p.TubePoint(j, b.Cut(k)), b1 = p.TubePoint(j, b.Cut(k + 1));
+                            if (a0.DistanceSquaredTo(a1) + b0.DistanceSquaredTo(b1) < 1e-4f) continue;
+                            // Cut each piece across the shorter way, so the curve stays smooth.
+                            if (a0.DistanceSquaredTo(b1) < a1.DistanceSquaredTo(b0)) faces.AddRange(new[] { a0, a1, b1, a0, b1, b0 });
+                            else faces.AddRange(new[] { a0, a1, b0, a1, b1, b0 });
+                        }
                     }
-                }
 
-                if (faces.Count == 0) continue;
-                var body = new IceRun { Name = "IceRun", _path = p, CollisionLayer = TrackBuilder.RoadLayer, PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.02f, Bounce = 0.0f } };
-                body.AddToGroup(TrackBuilder.TrackGroup);
-                body.AddToGroup(TrackBuilder.IceGroup);
-                var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
-                shape.SetFaces(faces.ToArray());
-                body.AddChild(new CollisionShape3D { Shape = shape });
-                root.AddChild(body);
+                    if (faces.Count == 0) continue;
+                    var body = new IceRun { Name = pipe ? "Pipe" : "IceRun", _path = p, Pipe = pipe, CollisionLayer = TrackBuilder.RoadLayer, PhysicsMaterialOverride = new PhysicsMaterial { Friction = 0.02f, Bounce = 0.0f } };
+                    body.AddToGroup(TrackBuilder.TrackGroup);
+                    if (!pipe) body.AddToGroup(TrackBuilder.IceGroup);
+                    var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
+                    shape.SetFaces(faces.ToArray());
+                    body.AddChild(new CollisionShape3D { Shape = shape });
+                    root.AddChild(body);
+                }
             }
         }
     }

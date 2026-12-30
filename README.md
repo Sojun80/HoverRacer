@@ -1,7 +1,7 @@
 # Hover Racer
 
 A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Seven tracks (Oval, Figure 8,
-Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow and Rustfall Waste City), eleven cars, time trials with ghosts, races against AI
+Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow, Rustfall Waste City and the test track Pipe Oval), eleven cars, time trials with ghosts, races against AI
 drivers, and network races for up to eight PCs.
 
 Working on it with Claude Code? It reads [CLAUDE.md](CLAUDE.md) by itself. How the work is shared is in
@@ -47,7 +47,7 @@ Download and Install**. If Godot is somewhere else, say where first:
 ## Main menu
 
 The game opens on the main menu. **Time trial** leads to the track list:
-1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass, 6 Redbark Hollow, 7 Rustfall Waste City. **Race** is you against AI
+1 Oval, 2 Figure 8, 3 Riviera Keys, 4 Midnight Skyway, 5 Icefall Pass, 6 Redbark Hollow, 7 Rustfall Waste City, 8 Pipe Oval. **Race** is you against AI
 racers on this PC, and **Network race** is up to eight people on their own PCs, with AI racers if the
 host wants them (how to join is in `tools/release/README.txt`). Under **Developer**, **Test space** is the open
 floor with pillars and turn poles. Move with the arrow keys, D-pad or left
@@ -192,7 +192,7 @@ backward over the start line or a checkpoint never counts. Not in the test space
 | Top speed back to craft.cfg | 0 | D-pad left |
 | Restart (on a track: back to the start line) | R | Back / View |
 | Pause menu (resume, restart, choose track, main menu) | Esc or P | Start / Menu |
-| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass / Redbark Hollow / Rustfall Waste City (same numbers as the menu) | 1 / 2 / 3 / 4 / 5 / 6 / 7, or Tab to cycle | Y to cycle |
+| Quick switch: oval / figure 8 / Riviera Keys / Midnight Skyway / Icefall Pass / Redbark Hollow / Rustfall Waste City / Pipe Oval (same numbers as the menu) | 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8, or Tab to cycle | Y to cycle |
 | Quick switch: test space | ` (the key left of 1) | |
 | Reload tuning | T | |
 | Rear-view mirror on / off | M | |
@@ -217,6 +217,15 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
 - The ski resort is on the hill inside the lap: three groomed runs with skiers and chairlifts, a hotel over the
   village, a ski jump, lodges, an ice rink and chalets. It's all in `SnowResort.cs`, placed by x and z on the map, so
   check it again if the road moves. The hill itself is `RaiseSkiHill` in `SnowTerrain.cs`; it stays 45 m clear of any road.
+
+## Pipe Oval: driving upside down
+
+A test track: a long oval with a pipe on each straight. At speed the pipe holds the car to its wall, so you can steer up the side,
+over the ceiling and down again, and the view rolls over with you. The amber lane is the bottom, the blue one the ceiling. The
+first pipe has boost pads along the ceiling, the second has them a quarter turn apart, all the way round. Below about 100 km/h
+the car slides round the wall to the bottom, right way up; it never drops off. Where the ceiling is about to end its marks turn
+red and the car is eased down the wall in time. The numbers are `pipe_hold_speed` and `pipe_hold` under `[surface]` and
+`pipe_roll` under `[camera]` in `craft.cfg`. AI racers keep to the lower part of the pipes for now.
 
 ## Rustfall Waste City: heavy machines and steel bowls
 

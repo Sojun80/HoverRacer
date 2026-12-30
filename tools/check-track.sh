@@ -26,6 +26,7 @@ done
 if [ "$name" = oval ]; then map=1; fi
 if [ "$name" = redbark ]; then map=6; fi
 if [ "$name" = rustfall ]; then map=7; fi
+if [ "$name" = pipes ]; then map=9; fi
 if [ -n "$map" ]; then what="mode=$map"; else what="mode=8 track=$name"; fi
 
 if [ -z "${GODOT:-}" ]; then

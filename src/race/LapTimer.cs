@@ -229,7 +229,7 @@ namespace HoverRacer
             float past = Mathf.Abs((pos - road.Points[at]).Dot(road.Rights[at])) - road.HalfWidth(at);
             bool fell = road.FallPutsBack && (pos.Y < road.Points[at].Y - FallenOff || (raised && craft.GroundedRays == 0 && past > ThrownOff));
             _past = Mathf.Clamp((pos - road.Points[at]).Dot(road.Tangents[at]), -0.5f * TrackPath.Step, 0.5f * TrackPath.Step);
-            float dist = road.Points[at].DistanceTo(pos);
+            float dist = craft.InPipe ? 0.0f : road.Points[at].DistanceTo(pos); // anywhere on the wall of a pipe is on the road
             if (Path.OffRoad && !fell && dist > road.HalfWidth(at) + ReacquireDistance)
             {
                 // A long way from where we thought: a cut across open ground. Find the
@@ -316,7 +316,7 @@ namespace HoverRacer
             // or off a high edge onto the ground far below).
             bool below = pos.Y < road.Points[at].Y - 4.0f && (!Path.OffRoad || craft.GroundedRays == 0 || pos.Y < road.Points[at].Y - LowGround);
             // Or tipped over / stuck on its side against a wall.
-            bool flipped = craft.GlobalTransform.Basis.Y.Dot(Vector3.Up) < 0.5f && !craft.OnIceRun; // up the wall of an ice run is fine
+            bool flipped = craft.GlobalTransform.Basis.Y.Dot(Vector3.Up) < 0.5f && !craft.OnIceRun && !craft.InPipe; // up the wall of an ice run is fine, and any way up in a pipe
             bool stuck = craft.GroundedRays == 0 && craft.LinearVelocity.Length() < 3.0f;
             // Off-road tracks: the ground beside the road is fair game, only wandering
             // far from both routes counts as off.

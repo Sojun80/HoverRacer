@@ -13,6 +13,8 @@ namespace HoverRacer
     {
         public const float EdgeRoom = 2.4f; // metres kept between the car's middle and the road edge
 
+        private const float PipeRoom = 7.0f;     // and how far to each side it may go in a pipe: some way up the walls, enough to pass
+
         public readonly TrackPath Track;
         public readonly bool Alternate;
         public readonly int Count;
@@ -58,7 +60,7 @@ namespace HoverRacer
                 (TrackPath p, int i, int main) = road[j];
                 Centre[j] = p.Points[i]; Right[j] = p.Rights[i]; Up[j] = p.Ups[i]; Along[j] = p.Tangents[i];
                 Run[j] = p.HasTube(i);
-                float half = Run[j] ? p.Tubes[i].Floor + EdgeRoom : p.HalfWidth(i); // on a run the line stays on the floor; speed takes the car up the wall
+                float half = !Run[j] ? p.HalfWidth(i) : (p.HasPipe(i) ? Mathf.Max(PipeRoom, p.Tubes[i].Floor) : p.Tubes[i].Floor) + EdgeRoom; // on a run the line stays on the floor; speed takes the car up the wall
                 Left[j] = Mathf.Min(-half + EdgeRoom, 0.0f);
                 RightEdge[j] = Mathf.Max(half - EdgeRoom, 0.0f);
                 Main[j] = main;

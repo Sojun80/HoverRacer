@@ -75,6 +75,7 @@ clean lap stumbles in Icefall Pass's ice cave, so a put-back just before it look
 T (laps), Edge (open road edges), Road (road under every point), Holes and Drop (Riviera Keys
 ground), SnowHoles (Icefall Pass ground, or Redbark Hollow with `mode=6`), Reach (ground out past the put-back line), Launch (throws a car off the road all round a track; it must never stay under the land), Pocket (cars beside the road at Redbark Hollow's hollow log must get out), Held (the going-nowhere put-back fires for a boxed-in car, not a parked one), Scouts (where the loading screen looks from on each map; `hitch=1` checks the long-frame log),
 ASTRAY (Redbark Hollow: throws hundreds of cars off the road, lets a simple driver try to get back, and times how long each is out of play; `raw=1` leaves the put-backs out and shows what holds a car for good),
+PIPE (`Pipe.cs.txt`: drives a car upside down in a pipe, all round it and out of the end: `mode=9 car=heavy runs=hold,slow,round,slide`; it must never lose the wall or come out tipped over),
 Solid (nothing drawn from one side only is built inside out, or it looks hollow and seems to turn with you),
 Fps (frame rate at each DETAIL step, needs a real graphics card),
 Stuck (hundreds of cars dropped crooked on a stretch of any track: does each get going again?), MJ (Skyway jump), Qt (clean quit), Gr (ghost save), En (engine toggle), Wh (wall hits),
