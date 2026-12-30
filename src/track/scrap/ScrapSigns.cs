@@ -1,11 +1,12 @@
 using Godot;
+using System.Collections.Generic;
 
 namespace HoverRacer
 {
     /// <summary>The boards over a Scrap track's road: its name, the jumps, and which way each route goes. The signs before the turns are in TurnSigns.</summary>
     public static partial class ScrapScenery
     {
-        private static void AddSigns(Node3D city, TrackPath path, ScrapTerrain land, Material painted, Material lit)
+        private static void AddSigns(Node3D city, TrackPath path, ScrapTerrain land, List<(Vector2 at, float room)> machines, List<(Vector2 at, float room)> stands, Material painted, Material lit)
         {
             SurfaceTool steel = CoastKit.Begin(), boards = CoastKit.Begin();
             void Board(int i, float from, float to, float height, Color color, string text)
@@ -50,14 +51,32 @@ namespace HoverRacer
 
             CoastKit.Show(city, "Signs", steel, painted, true);
             CoastKit.Show(city, "Boards", boards, lit);
-            TurnSigns.Build(city, path, Ground, painted, lit);
-            if (path.Branch != null) TurnSigns.Build(city, path.Branch, Ground, painted, lit);
+            TurnSigns.Build(city, path, Ground, Blocked, painted, lit, stands);
+            if (path.Branch != null) TurnSigns.Build(city, path.Branch, Ground, Blocked, painted, lit, stands);
 
-            // Where a sign may stand: not on a road, nor on a bridge's edge or a cliff too deep for its legs.
+            // Where a sign may stand: not on a bridge's edge or a cliff too deep for its legs.
             float? Ground(Vector3 p)
             {
                 float g = land.Height(p);
-                return Near(land, p, 0.6f) || p.Y - g > 14.0f ? null : g;
+                return p.Y - g > 14.0f ? null : g;
+            }
+
+            // On a road or short cut, in a machine, or in front of an engine maker's board.
+            bool Blocked(Vector3 p)
+            {
+                var at = new Vector2(p.X, p.Z);
+                foreach (var (middle, room) in machines) if (at.DistanceSquaredTo(middle) < room * room) return true;
+                foreach (TrackPath road in path.Branch != null ? new[] { path, path.Branch } : new[] { path })
+                {
+                    foreach (BrandPlace b in road.Brands)
+                    {
+                        if (b.Kind != "board") continue;
+                        Vector3 board = CoastKit.Beside(road, b.At, b.Side * (road.HalfWidth(b.At) + b.Out + 5.0f), 0.0f);
+                        if (at.DistanceSquaredTo(new Vector2(board.X, board.Z)) < 36.0f) return true;
+                    }
+                }
+
+                return Near(land, p, 0.6f);
             }
         }
     }

@@ -245,6 +245,10 @@ There are rails where there is something to hit or a long drop, and open ground 
 | 5,500 to 5,710 | the last bowl, dropping 13 m |
 | 5,920 | under the bucket wheel excavator and home |
 
+Tyres and wrecked hover cars beside the road give way: run into them and they fly off, for a little of your speed. Stacks, containers,
+pipes, lamps and machines stay solid. What ends up on the road is moved to the roadside once no car is within 80 m, and a restart puts
+everything back. In a network race each PC moves its own, so a tyre can lie elsewhere on the other PC. It can't block or tip a car on either.
+
 AI racers don't take the short cuts. The road is `tracks/rustfall.track`; everything round it is in `src/track/scrap/` and follows the road when that is edited.
 
 ## Redbark Hollow: the forest

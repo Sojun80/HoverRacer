@@ -85,6 +85,7 @@ namespace HoverRacer
             _sinceFinish = 0.0;
             _resultsShown = false;
             _hud.SetRace(_race);
+            _loose?.PutBack();
             _countdown.Stop();
             _startLights?.Show(0, false);
             if (countdown)
@@ -132,6 +133,7 @@ namespace HoverRacer
 
         private void CountDown()
         {
+            _loose?.PutBack();
             CraftTuning t = _craft.Tuning;
             _countdown.Begin(t.StartStepTime, t.StartGoTime);
             _startLights?.Show(_countdown.Lit, false);

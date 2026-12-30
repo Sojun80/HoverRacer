@@ -30,6 +30,7 @@ void fragment() {
 ";
         private static Shader _ghostShader;
         private bool _seeThrough;
+        public bool IsSeeThrough => _seeThrough;
 
         /// <summary>Show the car as a ghost, tinted with its own colour, or solid again.</summary>
         public void SeeThrough(bool on, Color color)

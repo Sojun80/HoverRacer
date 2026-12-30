@@ -143,7 +143,7 @@ namespace HoverRacer
             }
 
             IceRun.AddBody(root, path);
-            if (path.Signs && !path.Scrap) TurnSigns.Build(root, path, _ => 0.0f, CoastKit.Paint(), CoastKit.Glow());
+            if (path.Signs && !path.Scrap) TurnSigns.Build(root, path, _ => 0.0f, p => TurnSigns.Beside(path, p, 0.6f), CoastKit.Paint(), CoastKit.Glow());
             AddStartLine(root, path);
             if (path.NightCity)
             {

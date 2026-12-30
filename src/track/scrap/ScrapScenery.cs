@@ -54,8 +54,9 @@ namespace HoverRacer
             AddFlood(city, land);
             var machines = new ScrapMachines(city, path, land);
             machines.Place(paint, lit);
-            new ScrapProps(city, path, land, machines.Taken).Place(paint, lit);
-            AddSigns(city, path, land, paint, lit);
+            var signs = new List<(Vector2 at, float room)>();
+            AddSigns(city, path, land, machines.Taken, signs, paint, lit);
+            new ScrapProps(city, path, land, machines.Taken, signs).Place(paint, lit);
             city.AddChild(new ScrapRain(roads) { Name = "Rain" });
             _cellsOf = null;
             _cells = null;

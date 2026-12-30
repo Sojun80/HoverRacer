@@ -41,7 +41,8 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
   `tools/check-track.sh NAME` after. `oval` (map 1), `redbark` (map 6) and `rustfall` (map 7) are in use; the other maps are still in C#. Read by `src/track/TrackFile*.cs`.
 - `src/track/TrackDefinitions*.cs`: track layouts as straights and arcs. `TrackPath.cs` builds the path,
   `TrackBuilder.cs` the road. Scenery: `City*.cs` (Skyway), `coast/` (Riviera Keys), `snow/` (Icefall Pass), `forest/` (Redbark Hollow), `scrap/` (Rustfall Waste City).
-  `TurnSigns.cs`: arrows that show how hard a turn is, for any track file with `signs`.
+  `TurnSigns.cs`: arrows that show how hard a turn is, for any track file with `signs`. They stand clear of the road, rails, machines and brand boards; check with the `SIGNS` test scene.
+  `LooseItems.cs`: things a car knocks away instead of hitting (Rustfall's tyres and wrecks). A new kind is one `LooseKind`; see `ScrapProps.Place`, and the `LOOSE` test scene.
 - `src/brand/`: the engine makers' logos and their signs along the tracks. After moving one, run the `BRANDS` test scene.
 - `src/race/`: laps, grid, places, countdown. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).
 - `src/ui/`: menus and HUD. `src/ghost/`: best laps and ghosts. `src/audio/`: sound. `src/detail/`: the DETAIL steps.
