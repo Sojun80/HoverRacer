@@ -58,11 +58,19 @@ best lap on each track, which is kept when you quit.
 
 ## Start countdown
 
-Every time trial starts with three red lights over the start line (and a big
-3, 2, 1 on screen), then all green for GO. The craft hovers on the line and
-can't move until GO, and the lap clock starts at GO, so holding the throttle
-early does nothing. Restarting (R, or Restart in the pause menu) runs a quicker
-countdown. The test space has none. Timings are in `[start]` in craft.cfg.
+Every time trial and race starts with GET READY for a second, then three red lights
+over the start line (and a big 3, 2, 1 on screen), then all green for GO. The craft
+hovers on the line and can't move until GO, and the lap clock starts at GO.
+Restarting (R, or Restart in the pause menu) leaves out GET READY. The test space
+has no countdown. Timings are in `[start]` in craft.cfg.
+
+**Timed start:** you start with 30% energy. Press the gas between 2 and 1 and keep it
+down until green for more: 30% at exactly 1.5 seconds before GO, 5% less for each tenth
+of a second you're off, and nothing outside 2 to 1. The screen shows what the press was
+worth. Only the first press counts, and letting go before green loses it. If the gas was
+already down when the countdown began, let go of it before 2 and you still have your press.
+AI racers time theirs too: about 24 to 29% on Hard, 17 to 27% on Medium, 6 to 24% on Easy.
+In a network race each PC judges its own driver. `src/race/StartBoost.cs`.
 
 A map you haven't driven yet gets ready behind a loading screen first (`src/Main.Loading.cs`): it's built, looked
 at once all round the track, and run until it's smooth. The countdown starts when the loading screen goes. In a
@@ -411,7 +419,7 @@ leaves you slow.
   none. A full bar runs with colour, beats and says FULL, with the same colours either side of the car,
   because energy that comes in then is wasted; it stays lit until you boost.
   **Braking for a corner pays energy too:** what the brake takes off shows as a pale piece at the end of the bar, and goes in, lighting the bar
-  green, as the car turns. Up to 15% for one corner. On a straight, off the road or while boosting it pays nothing, and slides still pay none. The numbers are in `[energy]` in craft.cfg.
+  green, as the car turns. Up to 13.5% for one corner. On a straight, off the road or while boosting it pays nothing, and slides still pay none. The numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
   graphics card took to draw the last frame) beside it. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).

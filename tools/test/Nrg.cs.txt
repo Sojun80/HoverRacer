@@ -17,12 +17,12 @@ public partial class Nrg : Node3D
         if (_set > 0 && --_set == 0) _c.LinearVelocity = new Vector3(0, 0, -_v / 3.6f);
         switch (_step)
         {
-            case 0: if (s > 0.5) { Buttons(); _c.Tuning.Energy.FastRefillTime = 0; Say(L == 1, $"starts full ({L:0.00})"); Hold(InputSetup.Throttle, true); Run(270); Next(); } break;
+            case 0: if (s > 0.5) { Buttons(); _c.Tuning.Energy.FastRefillTime = 0; Say(L > 0.29f && L < 0.33f, $"starts with 30% ({L:0.00})"); _c.Energy.Earn(1); Hold(InputSetup.Throttle, true); Run(270); Next(); } break;
             case 1: if (s > 1.5) { _a = k; Hold(InputSetup.Boost, true); Next(); } break;
             case 2:
                 if (s > 1.0 && _b == 0) _b = k;
                 if (!_c.Energy.Boosting && s > 0.1) { Say(Math.Abs(s - 4) < 0.1, $"full bar lasts {s:0.00} s"); GD.Print($"     {_a:0} km/h before, {_b:0} after 1 s, {k:0} at the end"); Next(); } break;
-            case 3: if (s > 6) { Say(!_c.Energy.Boosting && L > 0.13f && L < 0.17f, $"held on empty: stays off, refilled to {L:0.00} in 6 s"); Hold(InputSetup.Boost, false); Next(); } break;
+            case 3: if (s > 6) { Say(!_c.Energy.Boosting && L > 0.12f && L < 0.16f, $"held on empty: stays off, refilled to {L:0.00} in 6 s"); Hold(InputSetup.Boost, false); Next(); } break;
             case 4: if (s > 0.1) { Hold(InputSetup.Boost, true); Next(); } break;
             case 5: if (s > 0.1) { Say(_c.Energy.Boosting, "let go and press again: boosts"); Hold(InputSetup.Boost, false); Empty(); Next(); } break;
             case 6: if (s > 0.1) { _a = _c.Energy.Refusals; Hold(InputSetup.Boost, true); Next(); } break;
@@ -35,12 +35,12 @@ public partial class Nrg : Node3D
             case 13: if (s > 0.2) { GetTree().Paused = false; Next(); } break;
             case 14: if (s > 0.2) { Say(!_c.Energy.Boosting, "button still down from the pause menu: ignored"); Hold(InputSetup.Boost, false); Empty(); _c.RequestTeleport(new Transform3D(Basis.Identity, new Vector3(0, 1.3f, 1500))); Next(); } break;
             case 15: if (s > 0.2) { Say(L < 0.07f, $"put back after a fall: energy kept ({L:0.00})"); _m.RestartRun(); Next(); } break;
-            case 16: if (s > 0.2) { Say(L == 1, $"restart: full again ({L:0.00})"); Slide(0.9f); Next(); } break;
+            case 16: if (s > 0.2) { Say(L > 0.29f && L < 0.32f, $"restart: 30% again ({L:0.00})"); Slide(0.9f); Next(); } break;
             case 17: if (Slid(s)) Next(); break;
             case 18: if (s > 0.2) { Slide(2.2f); Next(); } break;
             case 19: if (Slid(s)) Next(); break;
             // Speed fills it: at 90% of max_speed + max_extra, each car by its own numbers.
-            case 20: { string say = ""; bool ok = true; foreach (var (car, want) in new[] { (CarProfile.Light, 279), (CarProfile.Heavy, 301), (CarProfile.First, 288) }) { _m.SetCar(car); say += $" {car.Name} {_c.FillSpeedKmh:0}"; ok &= Math.Abs(_c.FillSpeedKmh - want) < 1; } Say(ok, "fill speeds:" + say); _slow = _c.Tuning.Energy.RefillTime; _quick = _c.Tuning.Energy.FastRefillTime; Hold(InputSetup.Throttle, true); Next(); } break;
+            case 20: { string say = ""; bool ok = true; foreach (var (car, want) in new[] { (CarProfile.Light, 279), (CarProfile.Heavy, 301), (CarProfile.First, 288) }) { _m.SetCar(car); say += $" {car.Name} {_c.FillSpeedKmh:0}"; ok &= Math.Abs(_c.FillSpeedKmh - want) < 1; } Say(ok, "fill speeds:" + say); _slow = _c.Tuning.Energy.RefillTime / _c.Tuning.Energy.RefillShare; _quick = _c.Tuning.Energy.FastRefillTime / _c.Tuning.Energy.RefillShare; Hold(InputSetup.Throttle, true); Next(); } break;
             case 21: if (s > 0.5) { Run(300); Next(); } break;
             case 22: Extra(14); if (s > 0.2) { Empty(); Next(); } break;
             case 23: Extra(14); if (s > 2) { float want = 0.05f + 2 / _slow + 2 / _quick; Say(_c.Energy.FillingFast && Math.Abs(L - want) < 0.01f, $"{k:0} km/h: filling, 0.05 to {L:0.00} in 2 s"); Hold(InputSetup.Boost, true); Next(); } break;

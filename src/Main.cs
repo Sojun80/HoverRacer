@@ -62,6 +62,7 @@ namespace HoverRacer
         private MainMenu _menu;
         private GameAudio _audio;
         private readonly StartCountdown _countdown = new StartCountdown();
+        private readonly StartBoost _startBoost = new StartBoost();
         private LooseItems _loose; // what cars can knock about on this track, or nothing
         private StartLights _startLights;
         private LapBoard _lapBoard;
@@ -126,7 +127,7 @@ namespace HoverRacer
             var spot = new SpotMarker { Name = "SpotMarker", Craft = _craft, Hud = _hud, Context = () => (_track, _lapTimer ?? _race?.Player?.Laps, _mode) };
             AddChild(spot);
             AddChild(new HitchLog { Name = "HitchLog", Spot = spot, Quiet = () => IsLoading || GetTree().Paused });
-            _hud.SetCountdown(_countdown);
+            _hud.SetCountdown(_countdown, _startBoost);
 
             _audio = new GameAudio { Name = "Audio", Craft = _craft };
             AddChild(_audio);
@@ -224,7 +225,7 @@ namespace HoverRacer
         }
 
         /// <summary>Back to the start line with a fresh lap. On a track this runs the
-        /// countdown again: the short one for a quick restart, the full one otherwise.</summary>
+        /// countdown again: without GET READY for a quick restart, the full one otherwise.</summary>
         public void RestartRun(bool quick = true)
         {
             _craft.RequestReset();
@@ -233,10 +234,11 @@ namespace HoverRacer
             BeginCountdown(quick);
         }
 
-        /// <summary>Hold the craft on the line and count 3, 2, 1, GO (time trial tracks only).</summary>
+        /// <summary>Hold the craft on the line and count GET READY, 3, 2, 1, GO (time trial tracks only).</summary>
         private void BeginCountdown(bool quick)
         {
             _loose?.PutBack();
+            _startBoost.Begin();
             if (_lapTimer == null)
             {
                 _countdown.Stop();
@@ -245,9 +247,15 @@ namespace HoverRacer
             }
 
             CraftTuning t = _craft.Tuning;
-            _countdown.Begin(quick ? t.StartRestartStepTime : t.StartStepTime, t.StartGoTime);
+            _countdown.Begin(quick ? t.StartRestartStepTime : t.StartStepTime, t.StartGoTime, quick ? t.StartRestartReadyTime : t.StartReadyTime);
             _craft.Held = true;
             _startLights?.Show(_countdown.Lit, false);
+        }
+
+        /// <summary>Judge the gas on the start line. Before the countdown moves on: the gas and the seconds left are then of the same tick.</summary>
+        private void TimeTheStart(HoverCraft craft)
+        {
+            if (_countdown.Counting) _startBoost.Tick(craft.Tuning, craft.Controls.Throttle, (float)_countdown.SecondsLeft);
         }
 
         public void SetHudVisible(bool visible)
@@ -338,7 +346,7 @@ namespace HoverRacer
 
             if (_lapTimer == null)
             {
-                _audio.Race(_mode, _countdown, null, delta);
+                _audio.Race(_mode, _countdown, _startBoost, null, delta);
                 _hud.SetRaceText("");
                 _hud.SetLap(0);
                 _hud.SetWrongWay(false);
@@ -348,9 +356,11 @@ namespace HoverRacer
             // Start countdown: the craft is held and the lap clock waits for GO.
             // Nothing else runs meanwhile, so the wall rescue can't fire either.
             bool counting = _countdown.Counting;
+            TimeTheStart(_craft);
             if (_countdown.Update(delta))
             {
                 _craft.Held = false;
+                _craft.Energy.Earn(_startBoost.Go());
                 _lapTimer.StartClock();
             }
 
@@ -365,7 +375,7 @@ namespace HoverRacer
                 _hud.ShowStatus(_lapTimer.LastEvent);
             }
 
-            _audio.Race(_mode, _countdown, _lapTimer, delta);
+            _audio.Race(_mode, _countdown, _startBoost, _lapTimer, delta);
             if (_lapTimer.BestLapTime > 0 && (_bestLaps[_mode] < 0 || _lapTimer.BestLapTime < _bestLaps[_mode]))
             {
                 _bestLaps[_mode] = _lapTimer.BestLapTime;

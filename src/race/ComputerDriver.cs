@@ -25,6 +25,8 @@ namespace HoverRacer
         public string Doing { get; private set; } = "";
         public int Sample => _i;
         public RacingLine Line => _line;
+        /// <summary>Energy from its timed start, as a share of the bar. Quick reactions time it better: about 24 to 29% on Hard, 6 to 24% on Easy.</summary>
+        public float StartBonus { get; }
 
         private readonly AiField _field;
         private readonly Racer _me;
@@ -66,6 +68,7 @@ namespace HoverRacer
             _room = Mathf.Lerp(4.0f, 3.1f, racer.Bold);
             _reaction = skill.Reaction * (0.25f + 0.75f * Roll());
             _nextSlip = 8.0 + NextSlip();
+            StartBonus = StartBoost.Worth(me.Craft.Tuning, me.Craft.Tuning.StartBoostAt + 0.6f * (float)_reaction);
         }
 
         private float Roll() => (float)_random.NextDouble();

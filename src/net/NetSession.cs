@@ -26,7 +26,7 @@ namespace HoverRacer
         private const long JoinTime = 7000;            // ms to wait for a host to answer
         private const long SilentTime = 8000;          // ms without a word before a PC counts as gone
         private const long LoadTime = 60000;           // the same while a race is loading, when a PC can go quiet
-        private const double GoLead = 0.6;              // seconds between everyone being ready and the first light
+        private const double GoLead = 0.6;              // seconds between everyone being ready and the first light, at least
 
         public Phase Now { get; private set; } = Phase.Off;
         public bool On => Now != Phase.Off;
@@ -414,7 +414,8 @@ namespace HoverRacer
                 return;
             }
 
-            _goAt = SharedNow + GoLead + StartCountdown.Steps * _race.Racers[0].Craft.Tuning.StartStepTime;
+            CraftTuning t = _race.Racers[0].Craft.Tuning; // GET READY fills the wait
+            _goAt = SharedNow + Math.Max(GoLead, t.StartReadyTime) + StartCountdown.Steps * t.StartStepTime;
             SendAll(NetPacket.Make(NetMessage.Go, w => { w.Write(_raceNumber); w.Write(_goAt); }), true);
             Racing();
         }

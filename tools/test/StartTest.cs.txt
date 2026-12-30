@@ -1,0 +1,48 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Linq; using System.Reflection;
+// The timed start, by the real gas button: godot --headless --path . --fixed-fps 120 res://START.tscn
+// Each try is a list of "press at" and "let go at" times in seconds before GO, and the energy it should leave the line with.
+public partial class StartTest : Node3D
+{
+    sealed record Try(string Name, float[] Press, float[] LetGo, int Energy, bool Before = false, bool Quick = false);
+    static readonly Try[] Tries =
+    {
+        new("never pressed", new float[0], new float[0], 30), new("1.5", new[] { 1.5f }, new float[0], 60), new("1.6", new[] { 1.6f }, new float[0], 55), new("1.4", new[] { 1.4f }, new float[0], 55),
+        new("1.98", new[] { 1.98f }, new float[0], 36), new("1.02", new[] { 1.02f }, new float[0], 36), new("2.1, held", new[] { 2.1f }, new float[0], 30), new("0.9, held", new[] { 0.9f }, new float[0], 30),
+        new("1.5, let go at 0.3", new[] { 1.5f }, new[] { 0.3f }, 30), new("1.5, let go at 0.3, pressed again", new[] { 1.5f, 0.2f }, new[] { 0.3f }, 30), new("mashed: 2.5, 2.1, 1.7, 1.5", new[] { 2.5f, 2.1f, 1.7f, 1.5f }, new[] { 2.3f, 1.9f, 1.6f }, 30),
+        new("during GET READY, then 1.5", new[] { 3.5f, 1.5f }, new[] { 3.2f }, 30), new("held since before", new float[0], new float[0], 30, true), new("held since before, let go, then 1.5", new[] { 1.5f }, new[] { 2.6f }, 60, true),
+        new("restart, 1.5", new[] { 1.5f }, new float[0], 60, false, true), new("restart, held", new float[0], new float[0], 30, true, true),
+    };
+    Main _m; StartCountdown _cd; StartBoost _sb; HoverCraft _c; int _bad, _k = -1; float _was; readonly List<string> _seen = new(); bool _race; double _ready; string _words = "";
+    object F(string n) => typeof(Main).GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m);
+    static void Gas(bool on) { if (on) Input.ActionPress(InputSetup.Throttle); else Input.ActionRelease(InputSetup.Throttle); }
+    public override void _Ready()
+    {
+        ProcessPhysicsPriority = -10; _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)F("_menu")).Show(MainMenu.Screen.Hidden); GetTree().Paused = false; _m.SetCar(CarProfile.First);
+        _m.SetMode(1); _cd = (StartCountdown)F("_countdown"); _sb = (StartBoost)F("_startBoost"); _c = _m.GetNode<HoverCraft>("HoverCraft"); Next();
+    }
+    void Next()
+    {
+        _k++; _was = 99; _words = ""; _ready = 0; _seen.Clear(); if (_k >= Tries.Length) { _race = true; Gas(false); _m.StartSoloRace(1, 1, 8, AiLevel.Medium, true); return; }
+        Gas(Tries[_k].Before); _m.RestartRun(Tries[_k].Quick);
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (_m == null || _m.IsLoading || _cd == null) return;
+        if (_cd.Counting)
+        {
+            float left = (float)_cd.SecondsLeft; bool Now(float at) => _was > at && left <= at; if (_cd.Text == "GET READY") _ready += d;
+            if (_race) { if (Now(1.5f)) Gas(true); }
+            else { if (Tries[_k].Press.Any(Now)) Gas(true); if (Tries[_k].LetGo.Any(Now)) Gas(false); }
+            _was = left; if (_sb.Words != _words) _seen.Add(_words = _sb.Words); return;
+        }
+        if (_was > 90) return;
+        int got = Mathf.RoundToInt(_c.Energy.Level * 100); if (_sb.Words != _words) _seen.Add(_sb.Words);
+        if (_race)
+        {
+            foreach (Racer r in _m.CurrentRace.Racers) GD.Print($"     {r.Name}: leaves with {r.Craft.Energy.Level * 100:0}%"); GD.Print($"{(got is 59 or 60 ? "ok  " : "FAIL")} race: 1.5 leaves with {got}%, GET READY for {_ready:0.00} s"); if (got is < 59 or > 60) _bad++;
+            GD.Print(_bad == 0 ? "START all good" : $"START {_bad} FAILED"); Gas(false); GetTree().Quit(); _m = null; return;
+        }
+        Try t = Tries[_k]; bool ok = Math.Abs(got - t.Energy) <= 1 && Math.Abs(_ready - (t.Quick ? 0 : 1)) < 0.03; if (!ok) _bad++;
+        GD.Print($"{(ok ? "ok  " : "FAIL")} {t.Name}: leaves with {got}%, GET READY for {_ready:0.00} s, says: {string.Join(" / ", _seen)}"); Next();
+    }
+}

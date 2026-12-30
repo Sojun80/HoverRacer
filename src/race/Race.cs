@@ -168,6 +168,7 @@ namespace HoverRacer
             foreach (Racer racer in _racers)
             {
                 racer.Craft.Held = false;
+                if (racer.Craft.Controls is ComputerDriver ai && racer.RunHere) racer.Craft.Energy.Earn(ai.StartBonus);
                 racer.Laps.StartClock();
             }
         }

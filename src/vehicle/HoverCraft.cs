@@ -461,7 +461,7 @@ namespace HoverRacer
             _padTimer = Mathf.Max(0.0f, _padTimer - dt);
 
             bool canBoost = !Held && (!IsOffRoad || t.Energy.OffRoadPush > 0.0f) && Controls.Brake < 0.3f;
-            Energy.Step(t.Energy, Controls.Boost, canBoost, grounded > 0, SpeedKmh >= FillSpeedKmh, dt);
+            Energy.Step(t.Energy, Controls.Boost, canBoost, grounded > 0, SpeedKmh >= FillSpeedKmh, !Held, dt);
 
             if (grounded == 0)
             {
@@ -573,11 +573,13 @@ namespace HoverRacer
                 }
             }
 
+            // Straight on, coast_share of the glide's slow-down counts. In a slide all of it does, so slides feel as they did.
+            float coastShare = Mathf.Lerp(t.CoastShare, 1.0f, Mathf.SmoothStep(3.0f, 10.0f, Mathf.Abs(SlipAngleDeg)));
             if (throttle < 0.01f && brake < 0.01f)
             {
                 // Coasting: a gentle glide, plus a small steady slow-down so it comes to rest.
-                dv -= forwardSpeed * t.CoastDrag * dt;
-                dv -= Mathf.Sign(forwardSpeed) * Mathf.Min(t.CoastStop * dt, Mathf.Abs(forwardSpeed + dv));
+                dv -= forwardSpeed * t.CoastDrag * coastShare * dt;
+                dv -= Mathf.Sign(forwardSpeed) * Mathf.Min(t.CoastStop * coastShare * dt, Mathf.Abs(forwardSpeed + dv));
             }
 
             // Drift: hold the drift button while steering to kick into a slide (a
@@ -659,7 +661,7 @@ namespace HoverRacer
             {
                 // Coasting drag acts on sideways speed too, so turning off the
                 // throttle never slows you less than coasting straight.
-                newSideSpeed -= newSideSpeed * t.CoastDrag * dt;
+                newSideSpeed -= newSideSpeed * t.CoastDrag * coastShare * dt;
             }
 
             LinearVelocity = linearVelocity + fwd * dv + right * (newSideSpeed - sideSpeed);

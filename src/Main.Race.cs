@@ -87,6 +87,7 @@ namespace HoverRacer
             _hud.SetRace(_race);
             _loose?.PutBack();
             _countdown.Stop();
+            _startBoost.Begin();
             _startLights?.Show(0, false);
             if (countdown)
             {
@@ -135,7 +136,8 @@ namespace HoverRacer
         {
             _loose?.PutBack();
             CraftTuning t = _craft.Tuning;
-            _countdown.Begin(t.StartStepTime, t.StartGoTime);
+            _countdown.Begin(t.StartStepTime, t.StartGoTime, t.StartReadyTime);
+            _startBoost.Begin();
             _startLights?.Show(_countdown.Lit, false);
         }
 
@@ -166,12 +168,14 @@ namespace HoverRacer
         private void TickRace(double delta)
         {
             CraftTuning t = _craft.Tuning;
+            if (_race.Player != null) TimeTheStart(_craft);
             bool go = Net.On && !_race.Started
-                ? Net.Now == NetSession.Phase.Racing && _countdown.CountTo(Net.UntilGo, t.StartStepTime, t.StartGoTime)
+                ? Net.Now == NetSession.Phase.Racing && _countdown.CountTo(Net.UntilGo, t.StartStepTime, t.StartGoTime, t.StartReadyTime)
                 : _countdown.Update(delta);
             if (go)
             {
                 _race.Go();
+                _race.Player?.Craft.Energy.Earn(_startBoost.Go());
             }
 
             _startLights?.Show(_countdown.Lit, !_countdown.Counting && _countdown.Lit > 0);
@@ -183,7 +187,7 @@ namespace HoverRacer
 
             _race.Tick(delta);
             Net.RaceTick();
-            _audio.Race(_mode, _countdown, me?.Laps, delta);
+            _audio.Race(_mode, _countdown, _startBoost, me?.Laps, delta);
             _hud.SetWrongWay(_race.Started && me != null && !me.Finished && me.Laps.WrongWay);
             ShowLapBoard();
             _hud.SetTrouble(Net.Trouble ? "CONNECTION TROUBLE" : "");

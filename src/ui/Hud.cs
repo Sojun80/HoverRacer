@@ -180,9 +180,10 @@ namespace HoverRacer
             }
         }
 
-        /// <summary>The start countdown to draw in the middle of the screen.</summary>
-        public void SetCountdown(StartCountdown countdown)
+        /// <summary>The start countdown to draw in the middle of the screen, and the timed start that goes with it.</summary>
+        public void SetCountdown(StartCountdown countdown, StartBoost boost)
         {
+            _countdown.Boost = boost;
             _countdown.Countdown = countdown;
         }
 

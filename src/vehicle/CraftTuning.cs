@@ -27,6 +27,7 @@ namespace HoverRacer
         public float MaxSpeed = 75.0f;
         public float CoastDrag = 0.10f;
         public float CoastStop = 1.0f;
+        public float CoastShare = 0.85f;
         public float BrakeDecel = 45.0f;
         public float ReverseAcceleration = 12.0f;
         public float ReverseMaxSpeed = 15.0f;
@@ -141,8 +142,14 @@ namespace HoverRacer
 
         // [start]
         public float StartStepTime = 1.0f;
-        public float StartRestartStepTime = 0.4f;
+        public float StartRestartStepTime = 1.0f;
+        public float StartReadyTime = 1.0f;
+        public float StartRestartReadyTime = 0.0f;
         public float StartGoTime = 0.8f;
+        public float StartBoostEnergy = 0.3f;
+        public float StartBoostAt = 1.5f;
+        public float StartBoostWindow = 0.5f;
+        public float StartBoostEdge = 0.05f;
 
         // [hud]
         public bool HudMirror = true;
@@ -213,6 +220,7 @@ namespace HoverRacer
             MaxSpeed = Mathf.Max(1.0f, Get(file, "drive", "max_speed", MaxSpeed));
             CoastDrag = Get(file, "drive", "coast_drag", CoastDrag);
             CoastStop = Mathf.Clamp(Get(file, "drive", "coast_stop", CoastStop), 0.0f, 20.0f);
+            CoastShare = Mathf.Clamp(Get(file, "drive", "coast_share", CoastShare), 0.0f, 2.0f);
             BrakeDecel = Get(file, "drive", "brake_decel", BrakeDecel);
             ReverseAcceleration = Get(file, "drive", "reverse_acceleration", ReverseAcceleration);
             ReverseMaxSpeed = Get(file, "drive", "reverse_max_speed", ReverseMaxSpeed);
@@ -319,7 +327,13 @@ namespace HoverRacer
 
             StartStepTime = Mathf.Clamp(Get(file, "start", "step_time", StartStepTime), 0.1f, 3.0f);
             StartRestartStepTime = Mathf.Clamp(Get(file, "start", "restart_step_time", StartRestartStepTime), 0.1f, 3.0f);
+            StartReadyTime = Mathf.Clamp(Get(file, "start", "ready_time", StartReadyTime), 0.0f, 5.0f);
+            StartRestartReadyTime = Mathf.Clamp(Get(file, "start", "restart_ready_time", StartRestartReadyTime), 0.0f, 5.0f);
             StartGoTime = Mathf.Clamp(Get(file, "start", "go_time", StartGoTime), 0.0f, 3.0f);
+            StartBoostEnergy = Mathf.Clamp(Get(file, "start", "boost_energy", StartBoostEnergy), 0.0f, 1.0f);
+            StartBoostAt = Mathf.Clamp(Get(file, "start", "boost_at", StartBoostAt), 0.0f, 9.0f);
+            StartBoostWindow = Mathf.Clamp(Get(file, "start", "boost_window", StartBoostWindow), 0.02f, 3.0f);
+            StartBoostEdge = Mathf.Clamp(Get(file, "start", "boost_edge", StartBoostEdge), 0.0f, 1.0f);
 
             HudMirror = Get(file, "hud", "mirror", HudMirror ? 1.0f : 0.0f) > 0.5f;
             HudMirrorWidth = Mathf.RoundToInt(Get(file, "hud", "mirror_resolution", HudMirrorWidth));

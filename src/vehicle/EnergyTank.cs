@@ -63,7 +63,7 @@ namespace HoverRacer
             Paying = false;
         }
 
-        /// <summary>Put some in at once. Nothing in the game does today, only the tests.</summary>
+        /// <summary>Put some in at once: what a well timed start is worth.</summary>
         public void Earn(float share)
         {
             Level = Mathf.Min(1.0f, Level + share);
@@ -79,8 +79,9 @@ namespace HoverRacer
         /// One physics tick. allowed: boosting makes sense here (not held on the line
         /// or braking). pushing: the craft is on the ground, so the boost does something.
         /// fast: at or over fast_share of the car's full speed, however it got there.
+        /// fills: false on the start line, so everyone leaves it with the same.
         /// </summary>
-        public void Step(EnergyTuning e, bool pressed, bool allowed, bool pushing, bool fast, float dt)
+        public void Step(EnergyTuning e, bool pressed, bool allowed, bool pushing, bool fast, bool fills, float dt)
         {
             if (!pressed)
             {
@@ -98,10 +99,10 @@ namespace HoverRacer
             Boosting = wanted;
             // The kick at the start spends as much more as it pushes more, so tapping the button gains nothing.
             Strength = 1.0f + (e.KickTime > 0.0f ? e.Kick * Mathf.Clamp(1.0f - _boosted / e.KickTime, 0.0f, 1.0f) : 0.0f);
-            FillingFast = !Boosting && fast && e.FastRefillTime > 0.0f && Level < 1.0f;
+            FillingFast = !Boosting && fills && fast && e.FastRefillTime > 0.0f && Level < 1.0f;
             if (!Boosting)
             {
-                float fill = (e.RefillTime > 0.0f ? dt / e.RefillTime : 0.0f) + (FillingFast ? dt / e.FastRefillTime : 0.0f);
+                float fill = !fills ? 0.0f : e.RefillShare * ((e.RefillTime > 0.0f ? dt / e.RefillTime : 0.0f) + (FillingFast ? dt / e.FastRefillTime : 0.0f));
                 Level = Mathf.Min(1.0f, Level + fill);
             }
             else if (pushing)
@@ -122,20 +123,21 @@ namespace HoverRacer
         public void Brake(EnergyTuning e, float slowed, float turned, float dt)
         {
             Paying = false;
-            if (Boosting || e.BrakeGain <= 0.0f)
+            if (Boosting || e.BrakeGain * e.RefillShare <= 0.0f)
             {
                 Aside = _turned = 0.0f;
                 return;
             }
 
+            float most = e.BrakeMost * e.RefillShare;
             _sinceBrake = slowed > 0.0f ? 0.0f : _sinceBrake + dt;
-            Aside = Mathf.Min(e.BrakeMost, Aside + slowed * e.BrakeGain);
-            if (_sinceBrake > e.BrakeKeep) Aside = Mathf.MoveToward(Aside, 0.0f, dt * e.BrakeMost); // no corner came
+            Aside = Mathf.Min(most, Aside + slowed * e.BrakeGain * e.RefillShare);
+            if (_sinceBrake > e.BrakeKeep) Aside = Mathf.MoveToward(Aside, 0.0f, dt * most); // no corner came
 
             // Weaving down a straight turns back and forth and never adds up to a corner.
             _turned = turned * _turned < 0.0f ? turned : _turned * Mathf.Exp(-dt / 2.0f) + turned;
             if (Aside <= 0.0f || Mathf.Abs(_turned) < CornerFrom) return;
-            float paid = Mathf.Min(Aside, e.BrakeMost * Mathf.Abs(turned) / PayOver);
+            float paid = Mathf.Min(Aside, most * Mathf.Abs(turned) / PayOver);
             Paying = paid > 0.0f && Level < 1.0f;
             Aside -= paid;
             Braked += Mathf.Min(paid, 1.0f - Level);

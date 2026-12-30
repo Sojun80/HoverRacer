@@ -1,0 +1,14 @@
+using Godot; using HoverRacer; using System; using System.Reflection;
+// Speed lost off the gas on the flat, every car: godot --headless --path . --fixed-fps 120 res://GLIDE.tscn
+public partial class Glide : Node3D
+{
+    Main _m; HoverCraft _c; double _t; int _k; bool _go; readonly CarProfile[] _cars = CarProfile.All; float _v0; string _s="";
+    public override void _Ready() { ProcessPhysicsPriority = -10; _m = new Main { Name = "Main" }; AddChild(_m); ((MainMenu)typeof(Main).GetField("_menu", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_m)).Show(MainMenu.Screen.Hidden); GetTree().Paused = false; _m.SetMode(0); _c = _m.GetNode<HoverCraft>("HoverCraft"); Put(); }
+    void Put() { _m.SetCar(_cars[_k]); _c.RequestTeleport(new Transform3D(Basis.Identity, new Vector3(0, 1.3f, 1500))); _t = 0; _go = false; }
+    public override void _PhysicsProcess(double d)
+    {
+        double was = _t; _t += d; if (!_go && _t > 0.5) { _go = true; _t = was = 0; _c.LinearVelocity = new Vector3(0, 0, -270 / 3.6f); return; }
+        if (!_go) return; foreach (var at in new[] { 1.0, 2.0, 3.0 }) if (was < at && _t >= at) _s += $" {270 - _c.SpeedKmh:0.0}";
+        if (_t > 3.05) { GD.Print($"GLIDE {_cars[_k].Name}: km/h lost from 270 after 1, 2, 3 s:{_s}"); _s = ""; if (++_k >= _cars.Length) { GetTree().Quit(); return; } Put(); }
+    }
+}

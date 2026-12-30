@@ -73,6 +73,7 @@ namespace HoverRacer
         // What the race was doing last tick.
         private int _mode = -1, _lit, _lap = 1;
         private bool _counting;
+        private int _startMessages;
         private float _wrongWayTimer;
 
         public override void _Ready()
@@ -366,7 +367,7 @@ namespace HoverRacer
         // ---------------------------------------------------------------- race
 
         /// <summary>Called by Main every physics tick while driving.</summary>
-        public void Race(int mode, StartCountdown countdown, LapTimer laps, double delta)
+        public void Race(int mode, StartCountdown countdown, StartBoost start, LapTimer laps, double delta)
         {
             if (_quitting) return;
             if (!Driving)
@@ -389,6 +390,13 @@ namespace HoverRacer
             else if (_counting && countdown.ShowingGo)
             {
                 Play("go", _raceLevel);
+            }
+
+            if (start.Messages != _startMessages)
+            {
+                _startMessages = start.Messages;
+                if (!start.Good) Play("charge_lost", _chargeLevel);
+                else if (start.Holding) Play(start.Bonus > 0.2f ? "level_2" : "level_1", _chargeLevel);
             }
 
             _counting = countdown.Counting;
@@ -746,7 +754,7 @@ namespace HoverRacer
                 if (stream != null) stream.Loop = true;
                 _music[_musicNow].Stream = stream;
                 _musicFade[_musicNow] = 0.0f;
-                float lead = _mode > 0 ? StartCountdown.Steps * (Craft?.Tuning.StartStepTime ?? 1.0f) : 0.0f;
+                float lead = _mode > 0 ? StartCountdown.Steps * (Craft?.Tuning.StartStepTime ?? 1.0f) + (Craft?.Tuning.StartReadyTime ?? 1.0f) : 0.0f;
                 float from = BigMoment.TryGetValue(wanted, out float big) ? Mathf.Max(0.0f, big - lead) : 0.0f;
                 if (stream != null) _music[_musicNow].Play(from);
             }

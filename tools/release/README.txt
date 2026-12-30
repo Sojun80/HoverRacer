@@ -18,10 +18,15 @@ While driving, Esc, P or Start pauses: Resume, Restart, Choose Track,
 Main Menu. Best laps show in the menus for this session only.
 
 START
-Each time trial starts with three red lights over the line (3, 2, 1),
-then green for GO. You can't move until GO and the clock starts at GO.
-Restarting gives a quicker countdown. No countdown in the test space.
-Timings: [start] step_time, restart_step_time, go_time in craft.cfg.
+GET READY shows for a second, then three red lights over the line
+(3, 2, 1), then green for GO. You can't move until GO and the clock
+starts at GO. Restarting leaves out GET READY. No countdown in the test space.
+START BOOST: you start with 30% energy. Press the gas between 2 and 1 and
+HOLD IT until green for more. Exactly halfway (1.5) adds 30%, and each
+tenth of a second off costs 5%. Only your first press counts, and letting
+go before green loses it.
+Timings: [start] ready_time, step_time, boost_energy, boost_at and the
+others there in craft.cfg.
 
 WRONG WAY
 Head back down the track for about a second and a flashing WRONG WAY
@@ -113,13 +118,13 @@ boost when you let go.
 ENERGY BOOST
 Hold Ctrl or Enter (A on a controller) to spend energy on speed: up to
 45 km/h past your top speed, and about 4 seconds from a full bar. The bar
-refills by itself in about 40 seconds. Slides give no energy, only their
+refills by itself in about 44 seconds. Slides give no energy, only their
 drift boost. Speed fills the bar faster: at 90% of your car's full speed or more (Swift 279 km/h,
 Kestrel 284, Kingfisher 288, Osprey 295, Condor 301, Magpie O 288, Magpie U 284,
 Magpie X2 297, Lyrebird 287, Magpie 283, Magpie Offset 289; the cyan mark inside the speed gauge) arrows run
-along the bar and it fills in about 9 seconds (Swift 12, Kestrel 11, Osprey 8, Condor 7, Magpie X2 7,
-Magpie O, Magpie U and Lyrebird 10). Not while
-you boost. You start full. A full bar runs with colour, and so do the
+along the bar and it fills in about 10 seconds (Swift 14, Kestrel 12, Osprey 9, Condor 7, Magpie X2 8,
+Magpie O, Magpie U and Lyrebird 11). Not while
+you boost. You start with 30%, more with a well timed start. A full bar runs with colour, and so do the
 gauges beside the car, until you use it: energy that comes in while it's full is wasted. With the bar almost empty (under the small mark)
 it won't start. Nothing is
 spent in the air. Off the road the boost is weak: it helps a slow or stuck
@@ -197,12 +202,13 @@ TUNING (craft.cfg next to the .exe, saves apply live)
   Tighter drift turns ............ [jets] drift_turn_push
   Steering in the air ............ [jets] air_control
   Quicker side swaps ............. [jets] swap_push, swap_kick
-  Coasting slow-down ............ [drive] coast_drag, coast_stop
+  Coasting slow-down ............ [drive] coast_share (every car), coast_drag, coast_stop
   Off-throttle slide slow-down ... [steering] slide_coast_drag
   More or less slide ............. [steering] grip, [drift] grip
   Drift boost strength ........... [boost] push_1, push_2, time_1, time_2
   Drift boost charge times ....... [boost] charge_time_1, charge_time_2
-  Energy boost and refill ........ [energy] boost_time, push, offroad_push, refill_time, fast_share, fast_refill_time
+  Energy boost and refill ........ [energy] boost_time, push, offroad_push, refill_share (all of it), refill_time, fast_share, fast_refill_time, start_level
+  Timed start and countdown ...... [start] boost_energy, boost_at, boost_window, boost_edge, ready_time, step_time
   Slide speed loss on throttle ... [steering] slide_speed_loss
   Size of the drift pop .......... [drift] hop, bump_height
   Momentum climb and ceiling ..... [momentum] climb_rate, max_extra
