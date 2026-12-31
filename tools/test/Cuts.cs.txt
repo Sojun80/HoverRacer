@@ -1,0 +1,53 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq;
+// Is it ever faster to cut across a tight bend of Icefall Pass than to drive round it? Cars leave the road at every few samples before
+// the bend and head straight for the road after it, throttle and boost held; others drive the racing line. Prints the quickest of each,
+// with the put-backs on (as in the game) and, for cars that would have been put back, whether the cut alone was quicker.
+//   godot --headless --path . res://CUTS.tscn --fixed-fps 120 -- bend=280 before=60 after=70 car=car_1
+public partial class Cuts : Node3D
+{
+    class Hand : CarControls { public void Set(float t, float b, float s, bool d, bool boost) { Throttle = t; Brake = b; Steer = s; Drift = d; Boost = boost; } public override void Update(HoverCraft c, double d) { } }
+    class Run { public HoverCraft C; public Hand H; public LapTimer Laps; public int Off, On, At; public double T, Start = -1; public bool Cutting, Done; public string Back = ""; public double Time = -1; public bool Boost; }
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; int I(string k, int d) => int.Parse(S(k, d.ToString()));
+    TrackPath _p; RacingLine _line; readonly List<Run> _runs = new(); int _from, _to; double _t;
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        InputSetup.EnsureActions(); _p = TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
+        var car = Array.Find(CarProfile.All, q => q.Id == S("car", "car_1")); var tune = new CraftTuning(); tune.Load("res://tuning/craft.cfg", out _, car.Id); _line = new RacingLine(_p, tune, false);
+        int bend = I("bend", 280), before = I("before", 60), after = I("after", 70); _from = bend - before - 30; _to = bend + after + 25;
+        var todo = new List<(int off, int on, bool boost)> { (-1, -1, false), (-1, -1, true) };
+        for (int off = bend - before; off <= bend - 8; off += I("step", 7)) for (int on = bend + 8; on <= bend + after; on += I("step", 7)) todo.Add((off, on, true));
+        foreach (var (off, on, boost) in todo)
+        {
+            var c = new HoverCraft(); AddChild(c); c.SetCar(car, tune); var h = new Hand(); c.Controls = h; Vector3 f = _p.Tangents[_from];
+            c.GlobalTransform = new Transform3D(Basis.LookingAt(f, _p.Ups[_from]), Line(_from) + _p.Ups[_from] * 1.3f); c.LinearVelocity = f * Mathf.Min(_line.Speed[_from], 66.0f); c.Energy.Refill(tune.Energy); c.Energy.Earn(1);
+            var laps = new LapTimer(_p); laps.Restart(_from); laps.StartClock(); int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= _from) cp++;
+            foreach (var (n, val) in new (string, object)[] { ("_nextCheckpoint", cp % _p.Checkpoints.Length), ("_lastCheckpoint", cp - 1), ("_safeIndex", _from) }) typeof(LapTimer).GetField(n, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(laps, val);
+            _runs.Add(new Run { C = c, H = h, Laps = laps, Off = off, On = on, At = _from, Boost = boost });
+        }
+    }
+    Vector3 Line(int i) { i = _p.Wrap(i); return _line.Centre[i] + _line.Right[i] * _line.Offset[i]; }
+    int Near(Vector3 q, int at, int back, int ahead) { int b = at; float bd = 1e9f; for (int k = at - back; k <= at + ahead; k++) { float d = _p.Points[_p.Wrap(k)].DistanceSquaredTo(q); if (d < bd) { bd = d; b = k; } } return b; }
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d; if (_t < 0.1) return; bool any = false;
+        foreach (var r in _runs)
+        {
+            if (r.Done) continue; any = true; r.T += d; Vector3 pos = r.C.GlobalPosition, nose = -r.C.GlobalTransform.Basis.Z, v = r.C.LinearVelocity; float sp = v.Length();
+            if (r.Back == "") { if (r.Laps.Update(r.C, d).HasValue) r.Back = r.Laps.LastEvent; }
+            if (!r.Cutting) { r.At = Near(pos, r.At, 4, 12); if (r.Off > 0 && r.At >= r.Off && r.At < r.On) { r.Cutting = true; } }
+            else if (Near(pos, r.On, 12, 12) is int n && _p.Points[_p.Wrap(n)].DistanceTo(pos) < _p.HalfWidth(n) + 1) { r.Cutting = false; r.At = n; }
+            Vector3 to = (r.Cutting ? _p.Points[_p.Wrap(r.On)] : Line(r.At + 5 + (int)(sp * 0.18f))) - pos; to.Y = nose.Y = 0; Vector3 way = sp > 5 ? (v / sp).Lerp(nose, 0.5f) : nose; way.Y = 0;
+            float off = -way.SignedAngleTo(to, Vector3.Up), steer = Mathf.Clamp(off * 4, -1, 1), want = r.Cutting ? 999 : _line.Speed[_p.Wrap(r.At + 3)], slow = sp > want + 2 ? Mathf.Clamp((sp - want) / 6, 0.2f, 1) : 0;
+            r.H.Set(slow > 0 ? 0 : 1, slow, steer, !r.Cutting && Mathf.Abs(steer) > 0.45f && sp > 18, r.Boost && slow == 0 && (r.Cutting || want > sp + 6));
+            if (r.At >= _to && !r.Cutting) { r.Time = r.T; r.Done = true; r.C.QueueFree(); } else if (r.T > 25) { r.Done = true; r.C.QueueFree(); }
+        }
+        if (any) return;
+        var road = _runs.Where(r => r.Off < 0).ToList(); double best = road.Min(r => r.Time < 0 ? 99 : r.Time);
+        GD.Print($"CUTS bend {I("bend", 280)}: by road {best:0.00} s ({string.Join(", ", road.Select(r => $"{r.Time:0.00}"))}); {_runs.Count - 2} cuts, {_runs.Count(r => r.Off > 0 && r.Time < 0)} never got there in 25 s");
+        var ok = _runs.Where(r => r.Off > 0 && r.Time > 0).OrderBy(r => r.Time).ToList();
+        GD.Print("  allowed by the checkpoints: " + string.Join("  ", ok.Where(r => r.Back == "").Take(6).Select(r => $"{r.Off}>{r.On} {r.Time:0.00}")));
+        GD.Print($"  put back for it: {ok.Count(r => r.Back != "")}, of which quicker than the road without that: {ok.Count(r => r.Back != "" && r.Time < best)}: " + string.Join("  ", ok.Where(r => r.Back != "").Take(5).Select(r => $"{r.Off}>{r.On} {r.Time:0.00} {r.Back}")));
+        GetTree().Quit(); SetPhysicsProcess(false);
+    }
+}

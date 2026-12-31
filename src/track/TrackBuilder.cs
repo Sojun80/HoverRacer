@@ -79,6 +79,13 @@ namespace HoverRacer
                 Vector3 onMain = path.Points[om] + path.Rights[om] * path.HalfWidth(om), onBranch = path.Branch.Points[ok] + path.Branch.Rights[ok] * path.Branch.HalfWidth(ok);
                 Solid(wallFaces, onMain, onBranch, onBranch + path.Branch.Ups[ok] * path.Branch.RightWalls[ok], onMain + path.Ups[om] * path.RightWalls[om]);
 
+                if (end == 0 && path.ForkSigns)
+                {
+                    wallBody.AddChild(new CollisionShape3D { Shape = new ConvexPolygonShape3D { Points = ForkSigns.Solid(path) } });
+                    continue;
+                }
+
+                if (end == 1 && path.OpenMeet) continue;
                 (Vector3 tip, Vector3 main, Vector3 side, Vector3 up, float height) = path.Nose(end == 0);
                 foreach (Vector3 to in new[] { main, side })
                 {

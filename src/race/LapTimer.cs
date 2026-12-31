@@ -235,7 +235,9 @@ namespace HoverRacer
             bool fell = road.FallPutsBack && (pos.Y < road.Points[at].Y - FallenOff || (raised && craft.GroundedRays == 0 && past > ThrownOff));
             _past = Mathf.Clamp((pos - road.Points[at]).Dot(road.Tangents[at]), -0.5f * TrackPath.Step, 0.5f * TrackPath.Step);
             float dist = craft.InPipe ? 0.0f : road.Points[at].DistanceTo(pos); // anywhere on the wall of a pipe is on the road
-            if (Path.OffRoad && !fell && dist > road.HalfWidth(at) + ReacquireDistance)
+            // Not for a car that ran wide where the snow is banked up for it to come back: the road up the hill beyond may be nearer.
+            bool wide = !_onBranch && dist < road.HalfWidth(at) + OffRoadLimit && (Path.BankBeside(_safeIndex, -1) != null || Path.BankBeside(_safeIndex, 1) != null);
+            if (Path.OffRoad && !fell && !wide && dist > road.HalfWidth(at) + ReacquireDistance)
             {
                 // A long way from where we thought: a cut across open ground. Find the
                 // nearest piece of either route again, anywhere round the lap.
@@ -502,6 +504,7 @@ namespace HoverRacer
         public const float SolidPast = OffRoadLimit + 20.0f; // open ground stays solid this far past the road edge, so you're put back before it ends
         private const float LowGround = 10.0f;         // this far below the road, even on the ground, counts as off
         private const int PutBackBehind = 8;           // samples (2 m each) behind where you left the road
+        private const float TightGateMargin = 14.0f;   // the same for the middle of a tight bend: room to clip it, not to cut it
         private const float GateMargin = 35.0f;        // how far past the road edge a checkpoint still counts
 
         /// <summary>Did the craft go through checkpoint sample cp (on the road, or close beside it)?</summary>
@@ -510,7 +513,9 @@ namespace HoverRacer
             Vector3 offset = pos - Path.Points[cp];
             float across = Mathf.Abs(offset.Dot(Path.Rights[cp]));
             float along = Mathf.Abs(offset.Dot(Path.Tangents[cp]));
-            return across <= Path.HalfWidth(cp) + GateMargin && along <= 30.0f;
+            // Round a tight bend the inside is the short way: only a clip of it counts. Running wide is no gain.
+            float margin = !Path.TightGates.Contains(cp) ? GateMargin : (offset.Dot(Path.Rights[cp]) * Path.BendAt(cp) > 0.0f ? TightGateMargin : OffRoadLimit);
+            return across <= Path.HalfWidth(cp) + margin && along <= 30.0f;
         }
 
         /// <summary>Find the nearest sample of either route to pos, anywhere round the lap.</summary>

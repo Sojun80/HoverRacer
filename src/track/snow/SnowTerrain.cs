@@ -48,6 +48,7 @@ namespace HoverRacer
                 }
             }
 
+            if (path.Snowfields.Frame is Rect2 frame) (min, max) = (frame.Position, frame.End);
             _origin = min - new Vector2(Margin, Margin);
             _nx = Mathf.CeilToInt((max.X - min.X + 2.0f * Margin) / Cell) + 1;
             _nz = Mathf.CeilToInt((max.Y - min.Y + 2.0f * Margin) / Cell) + 1;
@@ -57,12 +58,13 @@ namespace HoverRacer
             // Straight ahead as you come out of the Chute, across the lake.
             int out_ = path.Snowfields.LakeFrom + 26;
             IcefallFacing = -CoastKit.Flat(path.Tangents[out_]);
-            Icefall = path.Points[out_] - IcefallFacing * 236.0f;
+            Icefall = path.Points[out_] - IcefallFacing * 262.0f;
             Icefall = new Vector3(Icefall.X, _lake, Icefall.Z);
             Shape();
             RaiseIcefall();
             Carve();
             RaiseSkiHill(); // needs the distances to the road
+            RaiseRidges();
             Widen();
             Blunt();
             ShapeMouths();
@@ -96,6 +98,33 @@ namespace HoverRacer
                 float d = At(n).DistanceTo(SkiHill) / 128.0f;
                 if (d > 3.0f) continue;
                 _height[n] += Mathf.Min(74.0f * Mathf.Exp(-d * d), 62.0f) * Mathf.SmoothStep(45.0f, 130.0f, _far[n]);
+            }
+        }
+
+        /// <summary>Points along the middle of a ridge, every other sample.</summary>
+        public static List<Vector2> RidgeLine(TrackPath path, SnowRidge r)
+        {
+            var line = new List<Vector2>();
+            for (int k = r.From; k <= r.To; k += 2)
+            {
+                Vector3 p = (path.Points[path.Wrap(r.Bend - k)] + path.Points[path.Wrap(r.Bend + k)]) * 0.5f;
+                line.Add(new Vector2(p.X, p.Z));
+            }
+
+            return line;
+        }
+
+        private void RaiseRidges()
+        {
+            foreach (SnowRidge r in _path.Snowfields.Ridges)
+            {
+                List<Vector2> line = RidgeLine(_path, r);
+                for (int n = 0; n < _height.Length; n++)
+                {
+                    float d = float.MaxValue;
+                    foreach (Vector2 q in line) d = Mathf.Min(d, q.DistanceTo(At(n)));
+                    if (d < 40.0f) _height[n] += r.Tall * Mathf.Exp(-d * d / 200.0f) * Mathf.SmoothStep(9.0f, 20.0f, _far[n]);
+                }
             }
         }
 

@@ -8,6 +8,19 @@ namespace HoverRacer
         public float LakeLevel;
         public int CaveFrom, CaveTo;        // the ice cave, on the alternate route
         public (int From, int To) Village, Stadium, Pines;
+        public SnowRidge[] Ridges = System.Array.Empty<SnowRidge>();
+        public Godot.Rect2? Frame;          // the land is laid out round this, so that it stays put when a road inside it is moved
         public (int Sample, int Count, float Spread)[] Snowmen; // where they cross, how many, over how many metres of road
+    }
+
+    /// <summary>
+    /// A ridge of snow with rocks and thick trees between the two legs of a tight bend, so that nobody can drive straight
+    /// across. It runs along the middle between the legs, starting far enough in that the inside can still be clipped.
+    /// </summary>
+    public struct SnowRidge
+    {
+        public int Bend;     // the sample in the middle of the bend
+        public int From, To; // samples before and after it: the ridge runs from halfway between the first two to halfway between the last two
+        public float Tall;
     }
 }

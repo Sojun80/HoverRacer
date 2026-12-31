@@ -236,6 +236,22 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
   has a full version for close by and a simple one for further off, and DETAIL sets how far the full ones reach
   (`CraftedCrowd.cs`; at PLAIN there are only simple ones). The `MODELS` test scene takes a picture of any of them alone.
 
+Parts of Icefall Pass that other tracks can take over later:
+
+- **Snow banked up to the road** (`TrackPath.SideBanks`, `src/track/SideBank.cs`): no wall, and the snow lies level with
+  the road's edge, so a car that ran wide can steer back on. The snow is slow, so it still costs time. A trial on the
+  outside of the first hairpin only.
+- **No cutting across** (`Snowfields.Ridges`, `TrackPath.TightGates`): a ridge with rocks and trees between the two legs of
+  a tight bend, and a checkpoint in the middle of it that has to be passed within 14 m of the road on the inside.
+  Clipping the inside is fine.
+- **The fork** (`TrackPath.ForkSigns`, `src/track/ForkSigns.cs`): arrows on the road, blue for the lake and green for the
+  cave, and a tall solid divider. A car heading straight at its tip is eased over to one side.
+- **Where the two roads part and meet** (`src/track/RoadJoin.cs`): marks, wheel lines and snow run on from one road to
+  the other. `SnowDrifts.cs` blows snow over every spot where tarmac turns into ice.
+  With `TrackPath.OpenMeet` there are no walls where they meet, so a car that slid off the cave road just drives on to the main one.
+- **The lake bend:** easy at first, then sharp (`m.LakeTurn`). If you change it, cut the straights before and after it so
+  that its end stays where it is, or the cave and the rest of the lap move.
+
 **Snowmen** (`src/track/snow/Snowmen.cs`) waddle across the village straight and the frozen lake, with a yellow sign
 150 m before each spot. Hitting one costs 10% of your speed and throws snow over your screen for about three seconds
 (`src/ui/SnowOnScreen.cs`). They are obstacles (`src/race/Obstacles.cs`): in a race when OBSTACLES is on in the race
