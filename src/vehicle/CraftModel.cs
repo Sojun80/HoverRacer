@@ -258,8 +258,51 @@ namespace HoverRacer
                 material.ClearcoatEnabled = detail >= 2;
                 material.Clearcoat = detail == 3 ? 0.55f : 0.28f;
                 material.ClearcoatRoughness = 0.22f;
+                if (_shape.Glitter)
+                {
+                    material.Metallic = 0.28f;
+                    material.Roughness = 0.235f;
+                    material.ClearcoatEnabled = detail > 0;
+                    material.Clearcoat = 0.85f;
+                    material.ClearcoatRoughness = 0.14f;
+                    material.NextPass = detail > 0 ? GlitterCoat : null;
+                }
             }
         }
+
+        // Object-space flakes stay in the paint as the car moves. Fade subpixel
+        // glints on distant opponents and leave the base material available for race tints.
+        private static ShaderMaterial _glitterCoat;
+        private static ShaderMaterial GlitterCoat => _glitterCoat ??= new ShaderMaterial
+        {
+            Shader = new Shader
+            {
+                Code = """
+                    shader_type spatial;
+                    render_mode blend_add, unshaded, depth_draw_never, shadows_disabled;
+                    varying vec3 local_position;
+                    void vertex()
+                    {
+                        local_position = VERTEX;
+                    }
+                    void fragment()
+                    {
+                        vec3 pos = local_position * 34.0;
+                        vec3 cell = fract(floor(pos) * vec3(0.1031, 0.1030, 0.0973));
+                        cell += dot(cell, cell.yxz + 33.33);
+                        vec3 seed = fract((cell.xxy + cell.yxx) * cell.zyx);
+                        float dist = length(fract(pos) - (0.22 + seed * 0.56));
+                        float pixel = max(length(dFdx(pos)), length(dFdy(pos)));
+                        float fleck = 1.0 - smoothstep(0.09, 0.19 + min(pixel, 0.28) * 0.5, dist);
+                        float angle = dot(NORMAL, VIEW) * 10.0 + seed.x * 31.4;
+                        float flash = pow(max(cos(angle), 0.0), 8.0);
+                        float paint = smoothstep(0.35, 0.7, max(COLOR.r, COLOR.b));
+                        ALBEDO = mix(vec3(0.6, 0.9, 1.0), vec3(1.0, 0.76, 0.92), seed.y);
+                        ALPHA = paint * fleck * (0.24 + 0.76 * flash) * (1.0 - smoothstep(0.32, 1.0, pixel));
+                    }
+                    """
+            }
+        };
 
         internal static float WingTipZ => Z(200);
 

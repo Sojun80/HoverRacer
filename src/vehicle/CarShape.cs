@@ -45,6 +45,7 @@ namespace HoverRacer
         public CarNozzle[] Nozzles { get; init; }
         public float TrailGap { get; init; } = 0.275f;
         internal HullBuilder Hull { get; init; }
+        internal bool Glitter { get; init; }
 
         public static readonly CarShape Kingfisher = new CarShape
         {

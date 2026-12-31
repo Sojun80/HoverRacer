@@ -3,6 +3,10 @@
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
 as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-29, build 16.
 
+## Codex
+
+Chickadee, Flamingo and Starling are on `cc/pastel-racers`, based on the car-detail branch with the local lift jet changes. Awaiting Sojun's driving feedback.
+
 ## Taken by the cloud side (leave these files alone until it's merged)
 
 | What | Branch | Waits for |

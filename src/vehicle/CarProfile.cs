@@ -52,13 +52,26 @@ namespace HoverRacer
             "Holds a clean line at speed. Easy on energy, modest drift boosts.", FlightHulls.Lyrebird,
             EngineBrand.Ilumeen.Of(EngineSize.Medium));
 
+        public static readonly CarProfile Chickadee = new CarProfile("chickadee", "Chickadee",
+            "Jumps off the line and darts through tight turns. Short legs on the straights.", PastelHulls.Chickadee,
+            EngineBrand.Ilumeen.Of(EngineSize.Small, tune: 1.06f));
+
+        public static readonly CarProfile Flamingo = new CarProfile("flamingo", "Flamingo",
+            "Balanced speed and steering. Smooth through bends, with a little extra braking bite.", PastelHulls.Flamingo,
+            EngineBrand.Drumlok.Of(EngineSize.Medium, tune: 1.04f));
+
+        public static readonly CarProfile Starling = new CarProfile("starling", "Starling",
+            "Slow launch, big top speed. Turn in early and let the triple jets run.", PastelHulls.Starling,
+            EngineBrand.Varrow.Of(EngineSize.Big, tune: 1.04f));
+
         /// <summary>Every car, in the order the menu goes through them.</summary>
         public static readonly CarProfile[] All =
         {
             Light, Kestrel, First, Osprey, Heavy,
             MagpieO, MagpieU, MagpieX2,
             Lyrebird,
-            Magpie, MagpieOffset
+            Magpie, MagpieOffset,
+            Chickadee, Flamingo, Starling
         };
 
         /// <summary>
