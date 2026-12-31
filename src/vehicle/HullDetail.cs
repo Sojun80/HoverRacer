@@ -12,13 +12,13 @@ namespace HoverRacer
         private static readonly Color Edge = new Color("#bacfdb");
         private static readonly Color Bronze = new Color("#cd7542");
 
-        public static void Build(CarShape shape, MeshPart paint, MeshPart lines, MeshPart panels)
+        public static void Build(CarShape shape, MeshPart paint, MeshPart panels)
         {
             for (int j = 0; j < shape.Jets.Length; j++)
             {
                 Basis b = shape.JetOrientation(j, paint.Detail);
                 var ring = new Ring(shape.JetMount(j, paint.Detail), b.X * shape.JetRadius, b.Z * shape.JetRadius, b.Y);
-                LiftFan(ring, paint, lines, j % 2 == 0 ? 1 : -1);
+                JetRim(ring, paint);
             }
             foreach (CarNozzle n in shape.Nozzles)
             {
@@ -28,7 +28,7 @@ namespace HoverRacer
             }
         }
 
-        // Same tool for a tilted fan, an elliptical exhaust and a round intake.
+        // Same tool for a tilted lift jet and an elliptical exhaust.
         private readonly record struct Ring(Vector3 Origin, Vector3 X, Vector3 Y, Vector3 Axis)
         {
             public Vector3 Radial(float angle) => X * Mathf.Cos(angle) + Y * Mathf.Sin(angle);
@@ -50,38 +50,14 @@ namespace HoverRacer
             }
         }
 
-        private static void LiftFan(Ring ring, MeshPart p, MeshPart light, int turn)
+        // Leave the original jet disc open. SetJet controls its colour and glow.
+        private static void JetRim(Ring ring, MeshPart p)
         {
             int n = p.Sides(12);
             ring.Band(p, Carbon, n, 1.19f, 0.006f, 1.12f, 0.039f);
             ring.Band(p, Edge, n, 1.12f, 0.039f, 1.04f, 0.039f);
             ring.Band(p, Titanium, n, 1.04f, 0.039f, 0.94f, 0.014f);
-            ring.Band(p, Titanium, n, 0.31f, 0.007f, 0.23f, 0.038f);
-            ring.Band(p, Edge, n, 0.23f, 0.038f, 0.0f, 0.05f);
-
-            // Keep the disc visible between swept blades so steering input still reads.
-            float step = Mathf.Tau / (n / 3) * turn;
-            for (int i = 0; i < n / 3; i++)
-            {
-                float a = i * step;
-                Vector3 root = ring.Point(a, 0.25f, 0.02f);
-                Vector3 tip = ring.Point(a + step * 0.72f, 0.98f, 0.012f);
-                Vector3 edge = ring.Point(a + step * 1.01f, 0.98f, 0.022f);
-                p.Quad(root, ring.Point(a + step * 0.62f, 0.25f, 0.03f), edge, tip, ring.Axis, Titanium);
-                if (p.Detail < 2) continue;
-                p.Tri(root, edge, ring.Point(a + step * 1.15f, 0.98f, 0.012f), ring.Axis, Edge);
-                if (i % 2 == 0)
-                {
-                    light.Quad(ring.Point(a, 1.13f, 0.037f), ring.Point(a + step * 0.84f, 1.13f, 0.037f),
-                        ring.Point(a + step * 0.84f, 1.19f, 0.024f), ring.Point(a, 1.19f, 0.024f),
-                        ring.Axis, Colors.White);
-                }
-            }
-            if (p.Detail == 3)
-            {
-                ring.Band(p, Carbon, n, 0.19f, 0.044f, 0.105f, 0.051f);
-                ring.Band(light, Colors.White, n, 0.105f, 0.051f, 0, 0.054f);
-            }
+            ring.Band(p, Carbon, n, 0.94f, 0.014f, 0.94f, 0.003f);
         }
 
         private static void Afterburner(Ring ring, MeshPart p, MeshPart power)

@@ -577,9 +577,9 @@ and 4x anti-aliasing, and costs the most.
 
 Cars follow the same DETAIL row in the garage and on the track. PLAIN and
 LOW keep the Build 16 models. MEDIUM introduces curved bodies and canopies,
-rounded housings, lift fans, exhaust petals and cooling vents. HIGH and MAX
+rounded lift jet housings, exhaust petals and cooling vents. HIGH and MAX
 sample the curves more finely. HIGH adds clearcoat and illuminated trim.
-MAX adds finer blades, hub lights and inner nozzle vanes.
+MAX adds finer jet rims and inner exhaust vanes.
 These changes are visual only and leave handling and collision unchanged.
 
 Above PLAIN, Riviera Keys and Midnight Skyway also get their finer road surfaces:

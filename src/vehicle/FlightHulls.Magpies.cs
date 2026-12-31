@@ -49,7 +49,7 @@ namespace HoverRacer
         }
 
         // The O has a narrow prow flowing into two broad jet decks. Roll the
-        // blue shoulders under the white skin, then draw in behind the rear fans.
+        // blue shoulders under the white skin, then draw in behind the rear jets.
         private static void OverheadDeck(MeshPart paint, MeshPart panels)
         {
             Vector3[] Deck(float z, float width, float crown, float top, float keel)

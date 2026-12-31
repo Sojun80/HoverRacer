@@ -30,7 +30,7 @@ namespace HoverRacer
         public Vector3[] Jets { get; init; }
         public float JetRadius { get; init; }
         // Bank the Swift's whole assembly with the curved wing. The disc and
-        // halo use the same frame as the fan and its housing.
+        // halo use the same frame as the jet housing.
         internal Vector3 JetMount(int jet, int detail)
         {
             return detail > 0 && this == CarHulls.Kite ? Jets[jet] + Vector3.Up * 0.062f : Jets[jet];

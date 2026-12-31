@@ -219,7 +219,7 @@ namespace HoverRacer
             if (detail > 0)
             {
                 paint.Side = lines.Side = panels.Side = 1;
-                HullDetail.Build(_shape, paint, lines, panels);
+                HullDetail.Build(_shape, paint, panels);
             }
 
             Color accent = _shape.Accent;
@@ -303,7 +303,7 @@ namespace HoverRacer
                     lines.Quad(wing[i] + lift, wing[j] + lift, inset[j] + lift, inset[i] + lift, up, Cyan);
                     lines.Quad(wing[i] + lift, wing[j] + lift, wing[j] - lift, wing[i] - lift, outward, Cyan);
 
-                    // Keep the swept wing below the lift fans.
+                    // Keep the swept wing below the lift jets.
                     Color tone = i % 2 == 0 ? Navy : Navy.Lerp(NavyDark, 0.35f);
                     paint.Quad(inset[i] + lift, inset[j] + lift, Low(skirt[j]), Low(skirt[i]), up, tone);
                     if (paint.Detail == 0)
