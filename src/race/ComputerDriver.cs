@@ -62,7 +62,7 @@ namespace HoverRacer
             _random = _field.Dice();
             _turnToThink = me.Index;
             _form = 1.0f + skill.Spread * (racer.Form + 0.2f * (Roll() * 2.0f - 1.0f)); // good and bad days, but the best stay the best
-            _carPace = AiRoster.CarPace.GetValueOrDefault(me.Craft.Profile.Id, 1.0f);
+            _carPace = AiRoster.CarPace.GetValueOrDefault(me.Craft.Profile.TuningId, 1.0f);
             _room = Mathf.Lerp(4.0f, 3.1f, racer.Bold);
             _reaction = skill.Reaction * (0.25f + 0.75f * Roll());
             _nextSlip = 8.0 + NextSlip();

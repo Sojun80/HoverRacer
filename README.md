@@ -1,7 +1,7 @@
 # Hover Racer
 
 A futuristic hover racing game for Windows, made with Godot 4.8 and C#. Seven tracks (Oval, Figure 8,
-Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow and Rustfall Waste City), fourteen cars, time trials with ghosts, races against AI
+Riviera Keys, Midnight Skyway, Icefall Pass, Redbark Hollow and Rustfall Waste City), eighteen cars, time trials with ghosts, races against AI
 drivers, and network races for up to eight PCs.
 
 Working on it with Claude Code? It reads [CLAUDE.md](CLAUDE.md) by itself. How the work is shared is in
@@ -119,7 +119,12 @@ keyboard or controller. It's remembered. Each car has its own best times and gho
 - **Flamingo** has twin stripes and heart-shaped exhausts with pink flames. Balanced steering and acceleration with a little more braking bite.
 - **Starling** has violet wings and three turbines with glowing star rings. Turn in early and give it a long straight to reach top speed.
 
-`tuning/craft.cfg` holds the Kingfisher's handling. The other thirteen start from the same numbers and
+- **Twinkle**, **Butterfly** and **Moon Bunny** share Starling's handling. Twinkle has swept fins and three small stars, Butterfly has petal wings and a single star, and Moon Bunny has ear fins and a fluffy tail between twin stars.
+- **Ladybug** drives like Chickadee with a spotted cherry-red shell, pink-tipped antennae and lashes on the headlights.
+
+Each variant has its own CAR selection and time trial ghosts. Tuning changes to Starling or Chickadee also apply to their variants.
+
+`tuning/craft.cfg` holds the Kingfisher's handling. The other thirteen base cars start from the same numbers and
 change what's in their own sections at the end, such as `[light.drive]` and `[osprey.boost]`.
 
 To add a car: a line in `src/vehicle/CarProfile.cs`, a body in `src/vehicle/CarHulls.cs`, `RaptorHulls.cs` or `FlightHulls*.cs` (built from
@@ -152,7 +157,7 @@ everyone is home.
 
 ## AI racers
 Races can be filled up with AI racers: Vesper, Rook, Juno, Pike, Tansy, Brick and Dot, each with its own
-colour and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route). Each new grid rotates through the 14 cars, with no repeats among AI racers or matches with your car.
+colour and habits (Rook covers the line, Pike makes more mistakes, Tansy likes the alternate route). Each new grid rotates through the 18 cars, with no repeats among AI racers or matches with your car.
 RACE AGAIN on one PC keeps the cars it had. Who is quick and who is slow stays the same whichever car they get.
 They use the same controls and the same cars as you, energy boost included, and get no extra speed.
 
@@ -580,8 +585,8 @@ shading in corners. MAX adds a sharper shadow map
 and 4x anti-aliasing, and costs the most.
 
 Cars follow the same DETAIL row in the garage and on the track. PLAIN and
-LOW use the simplest models. From MEDIUM up, Chickadee, Flamingo and Starling
-have glossy, sparkling paint and star inlays. MEDIUM introduces curved bodies and canopies,
+LOW use the simplest models. From MEDIUM up, Chickadee, Flamingo, Starling and their variants
+have glossy, sparkling paint. MEDIUM introduces curved bodies and canopies,
 rounded lift jet housings, exhaust petals and cooling vents. HIGH and MAX
 sample the curves more finely. HIGH adds clearcoat and illuminated trim.
 MAX adds finer jet rims and inner exhaust vanes.
@@ -608,8 +613,8 @@ and are saved between runs.
 - **Engine:** pitch follows speed and jumps a little with the throttle. It keeps
   climbing past 270 km/h as momentum builds. On the start line the throttle revs it.
   There are three makes of engine, each in small, medium and big. A bigger one is deeper, has more low end and takes longer to wind up:
-  - **Varrow** has a turbine whine and roar. Magpie O (small), Kingfisher and Magpie Offset (medium), Magpie X2 and Starling (big).
-  - **Ilumeen** has a clean electric hum. Swift and Chickadee (small), Lyrebird (medium), Condor (big).
+  - **Varrow** has a turbine whine and roar. Magpie O (small), Kingfisher and Magpie Offset (medium), Magpie X2, Starling, Twinkle, Butterfly and Moon Bunny (big).
+  - **Ilumeen** has a clean electric hum. Swift, Chickadee and Ladybug (small), Lyrebird (medium), Condor (big).
   - **Drumlok** pulses faster as you speed up. Kestrel and Magpie U (small), Magpie and Flamingo (medium), Osprey (big).
 
   Cars with the same make and size are set a little apart. The make and size show with the car in the menu. A new car needs one

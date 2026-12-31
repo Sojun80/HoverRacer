@@ -64,6 +64,23 @@ namespace HoverRacer
             "Slow launch, big top speed. Turn in early and let the triple jets run.", PastelHulls.Starling,
             EngineBrand.Varrow.Of(EngineSize.Big, tune: 1.04f));
 
+        // Variants have their own saved selection and ghosts but follow the original car's tuning.
+        public string TuningId { get; init; } = Id;
+
+        private static CarProfile Variant(CarProfile original, string id, string name, string about, CarShape shape)
+        {
+            return new CarProfile(id, name, about, shape, original.Engines) { TuningId = original.TuningId };
+        }
+
+        public static readonly CarProfile Twinkle = Variant(Starling, "twinkle", "Twinkle",
+            "Starling with swept fins and three little stars. Turn in early.", PastelHulls.Twinkle);
+        public static readonly CarProfile Butterfly = Variant(Starling, "butterfly", "Butterfly",
+            "Pastel wings and one bright star. The same long turns and top speed as Starling.", PastelHulls.Butterfly);
+        public static readonly CarProfile MoonBunny = Variant(Starling, "moon_bunny", "Moon Bunny",
+            "Bunny ears and twin stars. Give this Starling room to run.", PastelHulls.MoonBunny);
+        public static readonly CarProfile Ladybug = Variant(Chickadee, "ladybug", "Ladybug",
+            "Spots, lashes and a smile. Quick off the line and nimble like Chickadee.", PastelHulls.Ladybug);
+
         /// <summary>Every car, in the order the menu goes through them.</summary>
         public static readonly CarProfile[] All =
         {
@@ -71,7 +88,8 @@ namespace HoverRacer
             MagpieO, MagpieU, MagpieX2,
             Lyrebird,
             Magpie, MagpieOffset,
-            Chickadee, Flamingo, Starling
+            Chickadee, Flamingo, Starling,
+            Twinkle, Butterfly, MoonBunny, Ladybug
         };
 
         /// <summary>

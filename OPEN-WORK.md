@@ -5,7 +5,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 
 ## Codex
 
-Chickadee, Flamingo and Starling are on `cc/pastel-racers`, based on the car-detail branch with the local lift jet changes. Awaiting Sojun's driving feedback.
+Chickadee, Flamingo, Starling and four selectable variants (Twinkle, Butterfly, Moon Bunny and Ladybug) are on `cc/pastel-racers`, based on the car-detail branch with the local lift jet changes. Awaiting Sojun's driving feedback.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 

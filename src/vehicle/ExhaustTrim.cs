@@ -40,8 +40,10 @@ namespace HoverRacer
 
         // A single tapered sleeve with a narrow polished lip. The dark face sits
         // behind both layers of the illuminated star.
-        private static void StarHousing(MeshPart paint, CarNozzle nozzle)
+        private static void StarHousing(MeshPart paint, CarNozzle nozzle, bool petite)
         {
+            Color sleeve = petite ? new Color("#794db3") : Violet;
+            float edge = petite ? 0.92f : 0.95f;
             int sides = 24 + 12 * paint.Detail;
             Vector3 centre = nozzle.Centre;
             Vector3[] Ring(float scale, float depth)
@@ -52,8 +54,8 @@ namespace HoverRacer
             var root = Ring(1.08f, -0.32f);
             var shoulder = Ring(1.03f, 0.036f);
             var rim = Ring(1, 0.06f);
-            var face = Ring(0.95f, 0.06f);
-            var inset = Ring(0.95f, 0.04f);
+            var face = Ring(edge, 0.06f);
+            var inset = Ring(edge, 0.04f);
             HullKit.Cap(paint, root, Vector3.Forward, Recess);
             HullKit.Cap(paint, inset, Vector3.Back, Recess);
             for (int i = 0; i < sides; i++)
@@ -62,17 +64,17 @@ namespace HoverRacer
                 Vector3 a = (rim[i] - centre).Slide(Vector3.Back).Normalized();
                 Vector3 b = (rim[j] - centre).Slide(Vector3.Back).Normalized();
                 Vector3 u = (a + Vector3.Back).Normalized(), v = (b + Vector3.Back).Normalized();
-                paint.SmoothQuad(root[i], root[j], shoulder[j], shoulder[i], a, b, b, a, Violet);
-                paint.SmoothQuad(shoulder[i], shoulder[j], rim[j], rim[i], a, b, v, u, Violet);
+                paint.SmoothQuad(root[i], root[j], shoulder[j], shoulder[i], a, b, b, a, sleeve);
+                paint.SmoothQuad(shoulder[i], shoulder[j], rim[j], rim[i], a, b, v, u, sleeve);
                 paint.Quad(rim[i], rim[j], face[j], face[i], Vector3.Back, Silver);
                 paint.Quad(face[i], face[j], inset[j], inset[i], -a, Recess);
             }
         }
 
-        public static void Bezel(MeshPart paint, MeshPart power, NozzleStyle style, CarNozzle nozzle)
+        public static void Bezel(MeshPart paint, MeshPart power, CarShape car, CarNozzle nozzle)
         {
-            bool heart = style == NozzleStyle.Heart;
-            if (!heart) StarHousing(paint, nozzle);
+            bool heart = car.ExhaustStyle == NozzleStyle.Heart;
+            if (!heart) StarHousing(paint, nozzle, car != PastelHulls.Starling);
             Vector3 centre = nozzle.Centre + Vector3.Back * (heart ? 0 : 0.055f);
             for (int i = 0; i < Segments; i++)
             {

@@ -4,7 +4,7 @@ using MeshPart = HoverRacer.CraftModel.MeshPart;
 
 namespace HoverRacer
 {
-    internal static class PastelHulls
+    internal static partial class PastelHulls
     {
         private static readonly Color Sky = new("#61c2fe");
         private static readonly Color Rose = new("#ff348f");
@@ -88,7 +88,7 @@ namespace HoverRacer
                 }
                 else
                 {
-                    ExhaustTrim.Bezel(p, power, car.ExhaustStyle, nozzle);
+                    ExhaustTrim.Bezel(p, power, car, nozzle);
                 }
             }
         }
@@ -184,16 +184,31 @@ namespace HoverRacer
 
         private static void Compact(MeshPart p, MeshPart g, MeshPart light, MeshPart power)
         {
-            var body = Shell(p, Sky, Pearl,
+            Compact(p, g, light, power, Chickadee);
+        }
+
+        private static void Compact(MeshPart p, MeshPart g, MeshPart light, MeshPart power, CarShape car)
+        {
+            bool bug = car == Ladybug;
+            Color paint = bug ? Cherry : Sky;
+            Color trim = bug ? Ink : Rose;
+            var body = Shell(p, paint, bug ? Ink : Pearl,
                 new(-1.83f, 0, 0.38f, 0.17f, -0.09f), new(-1.65f, 0, 0.81f, 0.35f, -0.19f),
                 new(-1.12f, 0, 1.01f, 0.48f, -0.25f), new(0, 0, 1.07f, 0.52f, -0.26f),
                 new(1, 0, 1.04f, 0.5f, -0.24f), new(1.51f, 0, 0.88f, 0.41f, -0.18f),
                 new(1.68f, 0, 0.57f, 0.27f, -0.11f));
-            Cabin(p, g, Rose, new("#384978"),
-                new(-1.08f, 0, 0.5f, 0.44f, 0.19f), new(-0.74f, 0, 0.75f, 0.79f, 0.19f),
-                new(-0.33f, 0, 0.81f, 1.04f, 0.2f), new(0.19f, 0, 0.84f, 1.12f, 0.2f),
-                new(0.72f, 0, 0.81f, 1.01f, 0.18f), new(1.12f, 0, 0.71f, 0.75f, 0.18f),
-                new(1.45f, 0, 0.5f, 0.39f, 0.12f));
+            if (bug)
+            {
+                LadybugCanopy(p, g);
+            }
+            else
+            {
+                Cabin(p, g, Rose, new("#384978"),
+                    new(-1.08f, 0, 0.5f, 0.44f, 0.19f), new(-0.74f, 0, 0.75f, 0.79f, 0.19f),
+                    new(-0.33f, 0, 0.81f, 1.04f, 0.2f), new(0.19f, 0, 0.84f, 1.12f, 0.2f),
+                    new(0.72f, 0, 0.81f, 1.01f, 0.18f), new(1.12f, 0, 0.71f, 0.75f, 0.18f),
+                    new(1.45f, 0, 0.5f, 0.39f, 0.12f));
+            }
             // A crescent grille below the two big round lamps.
             for (int i = -8; i < 8; i++)
             {
@@ -201,20 +216,29 @@ namespace HoverRacer
                 Vector3 a = Smile(i / 8f), b = Smile((i + 1) / 8f);
                 p.Quad(a, b, b + Vector3.Down * 0.042f, a + Vector3.Down * 0.042f, Vector3.Forward, Ink);
             }
-            Star(light, body, 1.57f, 0, 0.094f, Pearl);
+            if (!bug) Star(light, body, 1.57f, 0, 0.094f, Pearl);
             for (int side = -1; side <= 1; side += 2)
             {
                 p.Side = light.Side = power.Side = side;
-                var front = Shell(p, Sky, Rose,
+                var front = Shell(p, paint, trim,
                     new(-1.67f, 0.75f, 0.19f, 0.31f, -0.04f), new(-1.35f, 0.84f, 0.37f, 0.42f, -0.14f),
                     new(-0.92f, 0.9f, 0.38f, 0.41f, -0.16f), new(-0.48f, 0.91f, 0.32f, 0.32f, -0.13f),
                     new(-0.14f, 0.92f, 0.13f, 0.13f, -0.06f));
-                var rear = Shell(p, Sky, Rose,
+                var rear = Shell(p, paint, trim,
                     new(0.13f, 0.91f, 0.14f, 0.15f, -0.04f), new(0.61f, 0.92f, 0.32f, 0.37f, -0.13f),
                     new(0.95f, 0.91f, 0.38f, 0.43f, -0.15f), new(1.38f, 0.83f, 0.36f, 0.39f, -0.1f),
                     new(1.61f, 0.74f, 0.18f, 0.26f, 0));
-                Lamp(p, light, new(0.787f, 0.213f, -1.711f), new(0.19f, 0.38f, -1), 0.206f, 0.203f, Pearl, Pearl);
+                Vector3 eye = new(0.787f, 0.213f, -1.711f);
+                Vector3 axis = new(0.19f, 0.38f, -1);
+                Lamp(p, light, eye, axis, 0.206f, 0.203f, Pearl, bug ? Ink : Pearl);
                 Lamp(p, power, new(0.745f, 0.17f, 1.627f), new(0.24f, 0.28f, 1), 0.169f, 0.148f, Pearl, Rose);
+                if (bug)
+                {
+                    Lashes(p, eye, axis.Normalized());
+                    LadybugDetails(p, body, front, rear);
+                    Mirror(p, g, -0.34f, 0.588f, Cherry);
+                    continue;
+                }
                 Star(p, front, 1.52f, 2.4f, 0.068f, Pearl);
                 Star(p, rear, 2.52f, 2.15f, 0.078f, Pearl);
                 Star(p, rear, 2.99f, 2.48f, 0.035f, Pearl);
@@ -235,7 +259,7 @@ namespace HoverRacer
                         root + d * 0.052f - v * 0.023f, Vector3.Right, Gold);
                 }
             }
-            Hardware(p, power, Chickadee, Pearl);
+            Hardware(p, power, car, bug ? Ink : Pearl);
         }
 
         private static void Coupe(MeshPart p, MeshPart g, MeshPart light, MeshPart power)
