@@ -24,11 +24,33 @@ namespace HoverRacer
             var glow = new StandardMaterial3D { AlbedoColor = Amber, EmissionEnabled = true, Emission = Amber, EmissionEnergyMultiplier = 3.0f };
             var post = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.10f, 0.06f), Roughness = 0.9f };
             lights.Show("Marks", new BoxMesh { Size = new Vector3(0.22f, 0.10f, 1.6f) }, glow, lights._marks);
-            lights.Show("Posts", new BoxMesh { Size = new Vector3(0.18f, 4.4f, 0.18f) }, post, lights._posts);
-            lights.Show("Globes", new BoxMesh { Size = new Vector3(0.42f, 0.55f, 0.42f) }, glow, lights._globes);
+            if (track.Snow) lights.AddStreetLanterns();
+            else
+            {
+                lights.Show("Posts", new BoxMesh { Size = new Vector3(0.18f, 4.4f, 0.18f) }, post, lights._posts);
+                lights.Show("Globes", new BoxMesh { Size = new Vector3(0.42f, 0.55f, 0.42f) }, glow, lights._globes);
+            }
+
             foreach (OmniLight3D lamp in lights._lamps) lamp.LightEnergy = 17.0f * Mathf.Lerp(DayLight.LampStrength, 1.0f, 0.3f);
             lights.Follow(SceneryDetail.Level);
             return lights;
+        }
+
+        /// <summary>In the mountains: cast iron lanterns with snow on their hats and a soft glow round them.</summary>
+        private void AddStreetLanterns()
+        {
+            var crowd = new CraftedCrowd { Name = "Lanterns" };
+            crowd.Define("Lantern", WinterThings.Lantern(true, true), WinterThings.Lantern(false, true), SnowProps.Crafted, 90.0f, 0.0f, 80.0f, false);
+            crowd.Define("LanternGlow", WinterThings.Glow(3.4f), null, CraftedLook.Halo(), 260.0f, 0.0f, 80.0f, false, 2.0f);
+            foreach (Transform3D at in _posts)
+            {
+                Vector3 foot = at.Origin - Vector3.Up * 1.9f;
+                crowd.Add("Lantern", new Transform3D(new Basis(Vector3.Up, foot.X * 0.7f + foot.Z), foot), Colors.White);
+                crowd.Add("LanternGlow", new Transform3D(Basis.Identity, foot + Vector3.Up * 4.3f), Colors.White);
+            }
+
+            crowd.Commit();
+            AddChild(crowd);
         }
 
         public override void _Ready() { SceneryDetail.Changed += Follow; }

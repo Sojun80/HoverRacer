@@ -35,6 +35,7 @@ namespace HoverRacer
                 PositionalShadowAtlasSize = 0,
             };
             AddChild(_viewport);
+            RenderingServer.ViewportSetMeasureRenderTime(_viewport.GetViewportRid(), true);
             // Wide and short like a real mirror: the field of view is set across the width.
             _camera = new Camera3D { Fov = 70.0f, KeepAspect = Camera3D.KeepAspectEnum.Width, Near = 0.3f, Far = 900.0f, Current = true, CullMask = 0xFFFFF & ~DetailKit.SmallLayer & ~OwnCarLayer };
             _camera.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
@@ -77,6 +78,12 @@ namespace HoverRacer
             Visible = on;
             _viewport.RenderTargetUpdateMode = on ? SubViewport.UpdateMode.Once : SubViewport.UpdateMode.Disabled;
         }
+
+        /// <summary>What the mirror's own picture costs the graphics card a frame, in ms. 0 when it's off.</summary>
+        public double GpuTime => Visible ? RenderingServer.ViewportGetMeasuredRenderTimeGpu(_viewport.GetViewportRid()) : 0.0;
+
+        /// <summary>The same for the processor, which has to hand every piece to the graphics card.</summary>
+        public double CpuTime => Visible ? RenderingServer.ViewportGetMeasuredRenderTimeCpu(_viewport.GetViewportRid()) : 0.0;
 
         public override void _Process(double delta)
         {

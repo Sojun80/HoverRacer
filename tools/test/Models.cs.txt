@@ -1,0 +1,31 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
+// MODELS: pictures of the crafted models on their own, without building a map. show=Chalet0,Church out=/tmp/x time=4 (0 the track's own, 4 night) turn=0.5 (turns round) far=1 (the simple versions) back=20 (metres away) up=3 count=1 (only the triangles)
+public partial class Models : Node3D
+{
+    readonly Dictionary<string, string> A = new(); float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d; readonly List<(string n, Node3D node, float size)> _all = new(); int _k = -1, _w; Camera3D _c;
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('=', 2); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        bool fine = F("far", 0) < 0.5f; SceneryDetail.Level = F("detail", 0.75f); var asm = typeof(Main).Assembly; Mesh Of(string type, string method, params object[] a) => (Mesh)asm.GetType("HoverRacer." + type).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static).Invoke(null, a);
+        var make = new Dictionary<string, Func<Mesh>> { ["Chalet0"] = () => Of("AlpineHouses", "Chalet", 0, fine), ["Chalet1"] = () => Of("AlpineHouses", "Chalet", 1, fine), ["Chalet2"] = () => Of("AlpineHouses", "Chalet", 2, fine), ["Church"] = () => Of("AlpineHouses", "Church", fine), ["Lodge"] = () => Of("AlpineHouses", "Lodge", fine), ["Hotel"] = () => Of("AlpineHouses", "Hotel", fine), ["Skier"] = () => Of("WinterPeople", "Skier", fine), ["LiftHouse"] = () => Of("AlpineHouses", "LiftHouse", fine) };
+        for (int k = 0; k < 9; k++) { int p = k; if (asm.GetType("HoverRacer.WinterPeople") != null) make["Person" + k] = () => Of("WinterPeople", "Person", p, fine); }
+        foreach (var n in new[] { "Lantern", "Pole", "Banner", "Parasol", "SkiRack", "SnowCat", "Gate", "Bench", "Chair", "Cabin" }) if (asm.GetType("HoverRacer.WinterThings") != null) make[n] = () => n == "Lantern" ? Of("WinterThings", n, fine, true) : Of("WinterThings", n, fine);
+        var env = SnowScenery.MakeEnvironment(); var sun = new DirectionalLight3D { ShadowEnabled = true, LightEnergy = SnowScenery.SunEnergy, LightColor = SnowScenery.SunColor, RotationDegrees = SnowScenery.SunAngle, DirectionalShadowMaxDistance = 200 }; AddChild(sun);
+        GraphicsQuality.Apply(SceneryDetail.Level, sun, GetViewport(), new(), new(), new(), env, new()); var track = TrackDefinitions.IcefallPass(); AddChild(new WorldEnvironment { Environment = DayLight.Dress(env, sun, track, LightChoice.From((int)F("time", 0), 0)) });
+        AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(400, 400) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.8f, 0.83f, 0.87f), Roughness = 0.9f } });
+        if (F("time", 0) > 3.5f) AddChild(new OmniLight3D { Position = new Vector3(5, 5, 16), OmniRange = 30, LightEnergy = 6, LightColor = new Color(1, 0.7f, 0.4f) });
+        foreach (string n in A["show"].Split(','))
+        {
+            var t = Time.GetTicksMsec(); Mesh mesh = make[n](); var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = 1 }; multi.SetInstanceTransform(0, Transform3D.Identity); multi.SetInstanceCustomData(0, new Color(F("r", 0.75f), F("g", 0.16f), F("b", 0.12f), F("own", 0.3f)));
+            var node = new MultiMeshInstance3D { Multimesh = multi, MaterialOverride = CraftedLook.Make(!n.StartsWith("Person"), n.StartsWith("Person")), Visible = false }; AddChild(node); _all.Add((n, node, mesh.GetAabb().Size.Length())); GD.Print($"MODEL {n} {mesh.GetFaces().Length / 3} triangles, {Time.GetTicksMsec() - t} ms, {mesh.GetAabb()}");
+        }
+        AddChild(_c = new Camera3D { Fov = F("fov", 50), Far = 2000 }); if (F("count", 0) > 0) GetTree().Quit();
+    }
+    public override void _Process(double d)
+    {
+        if (_k >= 0 && ++_w < 4) return; _w = 0;
+        if (_k >= 0) { RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SaveJpg($"{A["out"]}/{_all[_k].n}{(A.ContainsKey("tag") ? A["tag"] : "")}.jpg", 0.9f); _all[_k].node.Visible = false; }
+        if (++_k >= _all.Count) { GetTree().Quit(); return; }
+        var m = _all[_k]; m.node.Visible = true; float a = F("turn", 0.5f), back = F("back", m.size * 1.05f); Aabb box = ((MultiMeshInstance3D)m.node).Multimesh.Mesh.GetAabb(); float high = F("at", Mathf.Max(box.End.Y * 0.42f, 0.3f)); _c.LookAtFromPosition(new Vector3(Mathf.Sin(a) * back, F("up", high + back * 0.08f), Mathf.Cos(a) * back), new Vector3(F("x", 0), high, 0), Vector3.Up);
+    }
+}

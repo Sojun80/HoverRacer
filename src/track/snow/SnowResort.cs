@@ -13,22 +13,15 @@ namespace HoverRacer
         private static readonly Color Dark = new Color(0.22f, 0.14f, 0.09f), Red = new Color(0.85f, 0.16f, 0.14f), Blue = new Color(0.10f, 0.42f, 0.82f);
         private int _runs;
 
-        private void Resort(SurfaceTool fence, SurfaceTool glass, List<Vector3> faces)
+        private void Resort(SurfaceTool glass, List<Vector3> faces)
         {
-            StandardMaterial3D paint = CoastKit.Paint(), lit = CoastKit.Glow();
-            void Kind(string name, System.Func<bool, Mesh> make, float range)
-            {
-                _kit.Define(name, make(false), paint, true, range);
-                _kit.Define(name + "Lights", make(true), lit, false, range);
-            }
-
-            Kind("Hotel", Hotel, 0.0f);
-            Kind("Lodge", Lodge, 900.0f);
-            Kind("LiftHouse", LiftHouse, 900.0f);
-            _kit.Define("Gate", Gate(), paint, true, 400.0f);
-            _kit.Define("Parasol", Parasol(), paint, true, 260.0f);
-            _kit.Define("SkiRack", SkiRack(), paint, false, 220.0f);
-            _kit.Define("SnowCat", SnowCat(), paint, true, 400.0f);
+            _crowd.Define("Hotel", AlpineHouses.Hotel(true), AlpineHouses.Hotel(false), Crafted, 330.0f, 0.0f, 1.0f);
+            _crowd.Define("Lodge", AlpineHouses.Lodge(true), AlpineHouses.Lodge(false), Crafted, 190.0f, 900.0f, 1.0f);
+            _crowd.Define("LiftHouse", AlpineHouses.LiftHouse(true), AlpineHouses.LiftHouse(false), Crafted, 150.0f, 900.0f, 1.0f);
+            _crowd.Define("Gate", WinterThings.Gate(true), WinterThings.Gate(false), Crafted, 60.0f, 400.0f, 60.0f, false, 0.5f);
+            _crowd.Define("Parasol", WinterThings.Parasol(true), WinterThings.Parasol(false), Crafted, 80.0f, 300.0f, 30.0f);
+            _crowd.Define("SkiRack", WinterThings.SkiRack(true), WinterThings.SkiRack(false), Crafted, 80.0f, 260.0f, 30.0f, false);
+            _crowd.Define("SnowCat", WinterThings.SnowCat(true), WinterThings.SnowCat(false), Crafted, 120.0f, 450.0f, 1.0f);
 
             // Down to the village, down to the home bend, and down to the lake.
             var village = Run(new[] { new Vector2(276, -212), new Vector2(236, -226), new Vector2(185, -205), new Vector2(135, -214), new Vector2(88, -190) }, 17.0f, 16, Blue);
@@ -47,16 +40,16 @@ namespace HoverRacer
             // Home bend side, with the rink.
             Terrace(262, 4, new Vector2(0.9f, -0.5f), 5);
             Rink(new Vector2(228, 22), 15.0f);
-            AddFence(Points((206, 47), (222, 49), (240, 50), (260, 50), (280, 49), (300, 49), (320, 49), (340, 48), (358, 46), (372, 42)), fence, glass, faces);
+            AddFence(Points((206, 47), (222, 49), (240, 50), (260, 50), (280, 49), (300, 49), (320, 49), (340, 48), (358, 46), (372, 42)), glass, faces);
             // Lake side.
             Terrace(530, -108, new Vector2(0.5f, -1), 4);
-            AddFence(Points((500, -72), (516, -78), (532, -84), (548, -90), (564, -96), (580, -102), (594, -110)), fence, glass, faces);
+            AddFence(Points((500, -72), (516, -78), (532, -84), (548, -90), (564, -96), (580, -102), (594, -110)), glass, faces);
 
             SkiJump(new Vector2(252, -352), new Vector2(-1, 0.10f), 34.0f, 58.0f);
             Chalets();
             foreach (var (x, z, turn) in new[] { (205f, -190f, 0.4f), (326f, -100f, 2.6f), (490f, -214f, 1.9f) })
             {
-                _kit.Add("SnowCat", new Transform3D(new Basis(Vector3.Up, turn), Ground(new Vector2(x, z)) + Vector3.Up * 0.1f), Colors.White);
+                _crowd.Add("SnowCat", new Transform3D(new Basis(Vector3.Up, turn), Ground(new Vector2(x, z)) + Vector3.Up * 0.1f), Colors.White);
             }
 
             foreach (List<Vector3> run in new[] { village, home, lake })
@@ -66,7 +59,7 @@ namespace HoverRacer
                 for (int n = 0; n < 16; n++)
                 {
                     var p = new Vector2(end.X, end.Z) + Vector2.FromAngle(_resort.Randf() * Mathf.Tau) * _resort.RandfRange(4.0f, 15.0f);
-                    _kit.Add("Fan", new Transform3D(new Basis(Vector3.Up, _resort.Randf() * Mathf.Tau), Ground(p) + Vector3.Up * 0.1f), Coat());
+                    Person(new Transform3D(new Basis(Vector3.Up, _resort.Randf() * Mathf.Tau), Ground(p) + Vector3.Up * 0.1f), Coat());
                 }
             }
         }
@@ -101,8 +94,8 @@ namespace HoverRacer
                 t.Origin = new Vector3(t.Origin.X, Mathf.Max(t.Origin.Y, _land.Height(p.X, p.Z) - 0.3f), t.Origin.Z);
             }
 
-            _kit.Add(kind, t, Colors.White);
-            _kit.Add(kind + "Lights", t, Colors.White);
+            _crowd.Add(kind == "Chalet" ? ChaletAt(t.Origin) : kind, t, Shutters(t.Origin), Dice(t.Origin, 3));
+            Bank(t, solid.X, solid.Z, kind == "Lodge");
             _solid.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = (solid + Vector3.Up * 8.0f) * size }, Transform = new Transform3D(t.Basis.Orthonormalized(), t.Origin + Vector3.Up * (solid.Y * 0.5f - 4.0f) * size) });
             _taken.Add((at, room));
             return t;
@@ -153,7 +146,7 @@ namespace HoverRacer
                 for (int side = -1; side <= 1; side += 2)
                 {
                     Vector3 p = middle[k] + Side(k) * side * Half(k);
-                    _kit.Add("Gate", new Transform3D(new Basis(Vector3.Up, _resort.Randf() * 6.0f), OnLand(p)), poles);
+                    _crowd.Add("Gate", new Transform3D(new Basis(Vector3.Up, _resort.Randf() * 6.0f), OnLand(p)), poles);
                 }
             }
 
@@ -166,7 +159,7 @@ namespace HoverRacer
         private void Lift(string name, Vector2 foot, Vector2 top, int towers, int chairs)
         {
             Vector2 way = (top - foot).Normalized();
-            _parent.AddChild(Ropeway.Build(name, _land, Ground(foot), Ground(top), towers, 9.5f, 4.4f, Blue, Ropeway.Chair(), chairs, 3.2f));
+            _parent.AddChild(Ropeway.Build(name, _land, Ground(foot), Ground(top), towers, 9.5f, 4.4f, Blue, WinterThings.Chair, chairs, 3.2f));
             Stand("LiftHouse", foot.X - way.X * 3.0f, foot.Y - way.Y * 3.0f, way, 9.0f, new Vector3(9, 8, 10));
             Stand("LiftHouse", top.X + way.X * 3.0f, top.Y + way.Y * 3.0f, -way, 9.0f, new Vector3(9, 8, 10));
             for (float d = 8.0f; d < foot.DistanceTo(top); d += 8.0f)
@@ -189,17 +182,17 @@ namespace HoverRacer
                 for (int row = 0; row < 2; row++)
                 {
                     Vector3 p = OnLand(t * new Vector3((k - (wide - 1) * 0.5f) * 4.6f, 0.0f, 11.0f + row * 5.0f));
-                    _kit.Add("Parasol", new Transform3D(Basis.Identity, p), Coat());
+                    _crowd.Add("Parasol", new Transform3D(Basis.Identity, p), Coat());
                     for (int n = 0; n < 3; n++)
                     {
                         if (_resort.Randf() < 0.4f) continue;
                         Vector3 q = OnLand(p + Vector3.Right.Rotated(Vector3.Up, n * 2.1f + k) * 1.7f);
-                        _kit.Add("Fan", new Transform3D(new Basis(Vector3.Up, _resort.Randf() * Mathf.Tau), q), Coat());
+                        Person(new Transform3D(new Basis(Vector3.Up, _resort.Randf() * Mathf.Tau), q), Coat());
                     }
                 }
             }
 
-            for (int k = -1; k <= 1; k += 2) _kit.Add("SkiRack", new Transform3D(t.Basis, OnLand(t * new Vector3(k * 14.5f, 0.0f, 8.0f))), Colors.White);
+            for (int k = -1; k <= 1; k += 2) _crowd.Add("SkiRack", new Transform3D(t.Basis, OnLand(t * new Vector3(k * 14.5f, 0.0f, 8.0f))), Colors.White);
         }
 
         /// <summary>A round ice rink with a low blue and white wall, lamps and people skating round.</summary>
@@ -228,10 +221,10 @@ namespace HoverRacer
             for (int k = 0; k < 18; k++)
             {
                 float a = _resort.Randf() * Mathf.Tau, r = _resort.RandfRange(3.0f, radius - 2.0f);
-                _kit.Add("Fan", new Transform3D(new Basis(Vector3.Up, -a), new Vector3(at.X + Mathf.Cos(a) * r, level, at.Y + Mathf.Sin(a) * r)), Coat());
+                Person(new Transform3D(new Basis(Vector3.Up, -a), new Vector3(at.X + Mathf.Cos(a) * r, level, at.Y + Mathf.Sin(a) * r)), Coat());
             }
 
-            for (int k = 0; k < 8; k++) _kit.Add("Flag", new Transform3D(new Basis(Vector3.Up, k), P(k * 4, radius + 1.5f, 0.0f)), Coat());
+            for (int k = 0; k < 8; k++) _crowd.Add("Flag", new Transform3D(new Basis(Vector3.Up, k), P(k * 4, radius + 1.5f, 0.0f)), Coat());
             _taken.Add((at, radius + 5.0f));
         }
 
@@ -311,201 +304,13 @@ namespace HoverRacer
             Run(new[] { lip + way * 5.0f, lip + way * 28.0f, lip + way * 54.0f, lip + way * 76.0f }, 11.0f, 3, Red);
         }
 
-        // ---- What it's built of --------------------------------------------------
-
-        /// <summary>Five floors of plaster and timber with a middle block, two towers and steep snowy roofs. It faces +z.</summary>
-        private static Mesh Hotel(bool lights)
-        {
-            var s = new Shape();
-            Color base_ = Stone, wall = Plaster, wood = Log * 0.9f, dark = Dark, roof = new Color(0.20f, 0.42f, 0.38f), snow = White;
-            const float w = 50.0f, d = 15.0f, floor = 3.4f;
-            const int floors = 5;
-            float eaves = floors * floor + 1.0f;
-            if (lights)
-            {
-                for (int f = 0; f < floors; f++)
-                {
-                    for (int k = -8; k <= 8; k++)
-                    {
-                        float x = k * 2.8f, front = Mathf.Abs(k) <= 2 ? d * 0.5f + 2.5f : d * 0.5f;
-                        if ((k * 7 + f * 5) % 11 == 3 || Mathf.Abs(k) == 3) continue; // someone's out skiing
-                        s.Box(new Vector3(x, 2.6f + f * floor, front + 0.08f), new Vector3(1.35f, 1.7f, 0.08f), Lamp);
-                        s.Box(new Vector3(x, 2.6f + f * floor, -d * 0.5f - 0.08f), new Vector3(1.35f, 1.7f, 0.08f), Lamp);
-                    }
-
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        for (int k = -1; k <= 1; k++) s.Box(new Vector3(side * (w * 0.5f + 0.08f), 2.6f + f * floor, k * 4.0f), new Vector3(0.08f, 1.7f, 1.35f), Lamp);
-                        s.Box(new Vector3(side * (w * 0.5f - 2.0f), 3.0f + f * 3.9f, d * 0.5f + 3.6f), new Vector3(1.2f, 1.9f, 0.08f), Lamp);
-                    }
-                }
-
-                return s.Done();
-            }
-
-            s.Box(new Vector3(0, -4.0f, 0), new Vector3(w + 1.0f, 10.0f, d + 1.0f), base_);
-            s.Box(new Vector3(0, eaves * 0.5f, 0), new Vector3(w, eaves, d), wall);
-            s.Box(new Vector3(0, (eaves + 3.0f) * 0.5f, 1.25f), new Vector3(13.6f, eaves + 3.0f, d + 2.5f), wall);
-            for (int f = 1; f < floors; f++)
-            {
-                float y = 1.2f + f * floor;
-                foreach (float x in new[] { -15.4f, 15.4f })
-                {
-                    s.Box(new Vector3(x, y, d * 0.5f + 0.7f), new Vector3(16.0f, 0.22f, 1.5f), dark);
-                    s.Box(new Vector3(x, y + 0.65f, d * 0.5f + 1.4f), new Vector3(16.0f, 0.75f, 0.12f), wood);
-                }
-            }
-
-            void Roof(float x0, float x1, float z, float half, float y, float high)
-            {
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    Vector3 a = new Vector3(x0, y - 0.6f, z + side * half), b = new Vector3(x0, y + high, z), c = new Vector3(x1, y + high, z), e = new Vector3(x1, y - 0.6f, z + side * half), up = Vector3.Up * 0.8f;
-                    s.Quad(a, b, c, e, dark);
-                    s.Quad(a + up, b + up, c + up, e + up, snow);
-                    s.Quad(a, a + up, e + up, e, snow);
-                    s.Quad(a, b, b + up, a + up, snow);
-                    s.Quad(e, c, c + up, e + up, snow);
-                }
-
-                s.Tri(new Vector3(x0 + 1.2f, y - 0.6f, z - half + 1.2f), new Vector3(x0 + 1.2f, y + high, z), new Vector3(x0 + 1.2f, y - 0.6f, z + half - 1.2f), wood);
-                s.Tri(new Vector3(x1 - 1.2f, y - 0.6f, z - half + 1.2f), new Vector3(x1 - 1.2f, y + high, z), new Vector3(x1 - 1.2f, y - 0.6f, z + half - 1.2f), wood);
-            }
-
-            Roof(-w * 0.5f - 1.2f, w * 0.5f + 1.2f, 0.0f, d * 0.5f + 1.6f, eaves, 7.0f);
-            // The middle block's gable looks out to the front.
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 a = new Vector3(side * 8.4f, eaves + 2.2f, d * 0.5f + 4.0f), b = new Vector3(0, eaves + 10.5f, d * 0.5f + 4.0f), c = new Vector3(0, eaves + 10.5f, -d * 0.5f), e = new Vector3(side * 8.4f, eaves + 2.2f, -d * 0.5f), up = Vector3.Up * 0.8f;
-                s.Quad(a, b, c, e, dark); s.Quad(a + up, b + up, c + up, e + up, snow); s.Quad(a, b, b + up, a + up, snow); s.Quad(a, a + up, e + up, e, snow);
-            }
-
-            s.Tri(new Vector3(-6.8f, eaves + 3.0f, d * 0.5f + 2.5f), new Vector3(0, eaves + 9.6f, d * 0.5f + 2.5f), new Vector3(6.8f, eaves + 3.0f, d * 0.5f + 2.5f), wood);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * (w * 0.5f - 2.0f);
-                s.Frustum(new Vector3(x, -8.0f, d * 0.5f), 7.0f, 7.0f, 7.0f, 7.0f, eaves + 12.0f, Vector3.Zero, wall);
-                s.Frustum(new Vector3(x, eaves + 4.0f, d * 0.5f), 8.6f, 8.6f, 0.2f, 0.2f, 11.0f, Vector3.Zero, roof);
-                s.Frustum(new Vector3(x, eaves + 4.2f, d * 0.5f), 8.8f, 8.8f, 5.2f, 5.2f, 4.4f, Vector3.Zero, snow);
-                s.Bar(new Vector3(x, eaves + 14.5f, d * 0.5f), new Vector3(x, eaves + 17.0f, d * 0.5f), 0.2f, new Color(0.95f, 0.75f, 0.25f));
-            }
-
-            foreach (float x in new[] { -17.0f, -9.5f, 11.0f, 18.5f })
-            {
-                s.Box(new Vector3(x, eaves + 7.0f, -2.6f), new Vector3(1.6f, 6.0f, 1.6f), base_);
-                s.Box(new Vector3(x, eaves + 10.2f, -2.6f), new Vector3(1.9f, 0.5f, 1.9f), snow);
-            }
-
-            return s.Done();
-        }
-
-        /// <summary>A long low timber lodge with big windows and a deep roof. It faces +z.</summary>
-        private static Mesh Lodge(bool lights)
-        {
-            var s = new Shape();
-            const float w = 22.0f, d = 10.0f;
-            if (lights)
-            {
-                for (int k = -4; k <= 4; k++) s.Box(new Vector3(k * 2.3f, 2.1f, d * 0.5f + 0.06f), new Vector3(1.8f, 2.4f, 0.06f), Lamp);
-                for (int k = -1; k <= 1; k++) s.Box(new Vector3(k * 1.8f, 6.3f - Mathf.Abs(k) * 0.4f, d * 0.5f + 2.06f), new Vector3(1.3f, 1.5f, 0.06f), Lamp);
-                for (int side = -1; side <= 1; side += 2) s.Box(new Vector3(side * (w * 0.5f + 0.06f), 2.1f, 0), new Vector3(0.06f, 2.0f, 4.0f), Lamp);
-                return s.Done();
-            }
-
-            s.Box(new Vector3(0, -3.0f, 0), new Vector3(w + 0.6f, 7.0f, d + 0.6f), Stone);
-            s.Box(new Vector3(0, 2.2f, 0), new Vector3(w, 4.4f, d), Log);
-            s.Box(new Vector3(0, -2.2f, d * 0.5f + 7.0f), new Vector3(w + 2.0f, 4.6f, 13.0f), Dark); // the deck in front
-            void Slope(Vector3 a, Vector3 b, Vector3 c, Vector3 e)
-            {
-                Vector3 up = Vector3.Up * 0.7f;
-                s.Quad(a, b, c, e, Dark); s.Quad(a + up, b + up, c + up, e + up, White);
-                s.Quad(a, b, b + up, a + up, White); s.Quad(a, a + up, e + up, e, White); s.Quad(e, c, c + up, e + up, White);
-            }
-
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Slope(new Vector3(-w * 0.5f - 1.4f, 3.7f, side * (d * 0.5f + 1.8f)), new Vector3(-w * 0.5f - 1.4f, 8.2f, 0), new Vector3(w * 0.5f + 1.4f, 8.2f, 0), new Vector3(w * 0.5f + 1.4f, 3.7f, side * (d * 0.5f + 1.8f)));
-                Slope(new Vector3(side * 5.6f, 4.4f, d * 0.5f + 3.4f), new Vector3(0, 9.4f, d * 0.5f + 3.4f), new Vector3(0, 9.4f, -1.0f), new Vector3(side * 5.6f, 4.4f, -1.0f));
-                s.Tri(new Vector3(side * w * 0.5f, 4.4f, -d * 0.5f), new Vector3(side * w * 0.5f, 7.9f, 0), new Vector3(side * w * 0.5f, 4.4f, d * 0.5f), Log);
-                s.Bar(new Vector3(side * 4.4f, 0, d * 0.5f + 2.0f), new Vector3(side * 4.4f, 5.4f, d * 0.5f + 2.0f), 0.5f, Dark);
-            }
-
-            s.Tri(new Vector3(-4.7f, 4.8f, d * 0.5f + 2.0f), new Vector3(0, 9.0f, d * 0.5f + 2.0f), new Vector3(4.7f, 4.8f, d * 0.5f + 2.0f), Log);
-            s.Box(new Vector3(7.0f, 7.6f, -1.8f), new Vector3(1.6f, 5.0f, 1.6f), Stone);
-            s.Box(new Vector3(7.0f, 10.3f, -1.8f), new Vector3(1.9f, 0.4f, 1.9f), White);
-            return s.Done();
-        }
-
-        /// <summary>Where a chairlift turns round: a roof over the big wheel, open toward the cable (+z).</summary>
-        private static Mesh LiftHouse(bool lights)
-        {
-            var s = new Shape();
-            if (lights)
-            {
-                for (int side = -1; side <= 1; side += 2) s.Box(new Vector3(side * 4.06f, 2.4f, -2.0f), new Vector3(0.06f, 1.3f, 3.0f), Lamp);
-                return s.Done();
-            }
-
-            s.Box(new Vector3(0, -3.0f, 0), new Vector3(9.0f, 7.0f, 10.0f), Stone);
-            s.Box(new Vector3(0, 2.4f, -2.5f), new Vector3(8.0f, 4.0f, 5.0f), Log);
-            foreach (float x in new[] { -3.8f, 3.8f }) s.Bar(new Vector3(x, 0.4f, 4.4f), new Vector3(x, 7.0f, 4.4f), 0.5f, Dark);
-            s.Tube(new Vector3(0, 7.0f, 1.0f), new Vector3(0, 7.5f, 1.0f), 2.2f, 2.2f, 14, Red, true);
-            s.Bar(new Vector3(0, 0.4f, 1.0f), new Vector3(0, 10.0f, 1.0f), 0.9f, new Color(0.55f, 0.60f, 0.66f));
-            s.Box(new Vector3(0, 10.6f, 0), new Vector3(9.6f, 1.0f, 11.6f), Blue);
-            s.Box(new Vector3(0, 11.5f, 0), new Vector3(9.8f, 0.9f, 11.8f), White);
-            s.Box(new Vector3(0, 7.2f, -4.7f), new Vector3(8.0f, 6.0f, 0.5f), Log);
-            return s.Done();
-        }
-
-        /// <summary>A pole at the edge of a run with a small flag; white, so each run has its colour.</summary>
-        private static Mesh Gate()
-        {
-            var s = new Shape();
-            s.Bar(new Vector3(0, -0.6f, 0), new Vector3(0, 2.6f, 0), 0.13f, Colors.White);
-            s.Box(new Vector3(0.45f, 2.1f, 0), new Vector3(0.8f, 0.75f, 0.05f), Colors.White);
-            return s.Done();
-        }
-
-        private static Mesh Parasol()
-        {
-            var s = new Shape();
-            s.Bar(new Vector3(0, -0.3f, 0), new Vector3(0, 2.9f, 0), 0.10f, new Color(0.8f, 0.8f, 0.82f));
-            s.Tube(new Vector3(0, 2.3f, 0), new Vector3(0, 3.0f, 0), 1.7f, 0.05f, 8, Colors.White);
-            s.Box(new Vector3(0, 0.85f, 0), new Vector3(1.5f, 0.10f, 1.5f), new Color(0.50f, 0.34f, 0.22f));
-            return s.Done();
-        }
-
-        private static Mesh SkiRack()
-        {
-            var s = new Shape();
-            for (int k = -1; k <= 1; k += 2) s.Bar(new Vector3(k * 2.2f, -0.4f, 0), new Vector3(k * 2.2f, 1.3f, 0), 0.14f, Dark);
-            s.Bar(new Vector3(-2.3f, 1.2f, 0), new Vector3(2.3f, 1.2f, 0), 0.12f, Dark);
-            Color[] colors = { Red, Blue, new Color(1.0f, 0.78f, 0.12f), new Color(0.15f, 0.72f, 0.42f), White };
-            for (int k = 0; k < 13; k++) s.Bar(new Vector3(-1.95f + k * 0.32f, 0.0f, 0.35f), new Vector3(-1.95f + k * 0.32f, 2.0f, -0.12f), 0.10f, colors[k % colors.Length]);
-            return s.Done();
-        }
-
-        /// <summary>The machine that grooms the runs.</summary>
-        private static Mesh SnowCat()
-        {
-            var s = new Shape();
-            var rubber = new Color(0.12f, 0.12f, 0.14f);
-            for (int k = -1; k <= 1; k += 2) s.Frustum(new Vector3(k * 1.6f, 0.0f, 0), 1.2f, 5.2f, 1.2f, 4.2f, 1.1f, Vector3.Zero, rubber);
-            s.Box(new Vector3(0, 1.5f, 0), new Vector3(2.8f, 1.0f, 4.6f), Red);
-            s.Frustum(new Vector3(0, 2.0f, 0.7f), 2.6f, 2.4f, 2.2f, 1.7f, 1.6f, Vector3.Zero, new Color(0.18f, 0.28f, 0.38f));
-            s.Box(new Vector3(0, 3.7f, 0.7f), new Vector3(2.4f, 0.2f, 1.9f), Red);
-            s.Quad(new Vector3(-2.8f, 0.1f, 3.9f), new Vector3(-2.8f, 1.5f, 3.6f), new Vector3(2.8f, 1.5f, 3.6f), new Vector3(2.8f, 0.1f, 3.9f), new Color(1.0f, 0.78f, 0.12f));
-            s.Box(new Vector3(0, 0.6f, -3.6f), new Vector3(5.0f, 0.8f, 1.2f), new Color(0.35f, 0.37f, 0.42f));
-            return s.Done();
-        }
-
         /// <summary>From the village up over the hairpins to the ridge.</summary>
         private static Ropeway CableCar(TrackPath path, SnowTerrain land)
         {
             SnowMarks s = path.Snowfields;
             int low = path.Wrap(s.Village.To - 40);
             Vector3 a = path.Points[low] - CoastKit.Flat(path.Rights[low]) * 62.0f, b = path.Points[s.Lip - 70] - CoastKit.Flat(path.Rights[s.Lip - 70]) * 48.0f;
-            return Ropeway.Build("CableCar", land, a, b, 6, 24.0f, 6.0f, Red, Ropeway.Cabin(), 12, 5.0f);
+            return Ropeway.Build("CableCar", land, a, b, 6, 24.0f, 6.0f, Red, WinterThings.Cabin, 12, 5.0f);
         }
     }
 }

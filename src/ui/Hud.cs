@@ -37,7 +37,7 @@ namespace HoverRacer
         private bool _mirrorOn = true;
         private double _statusTimer;
         private bool _measuring;
-        private double _gpuSmooth;
+        private double _gpuSmooth, _cpuSmooth;
         private readonly SnowOnScreen _snow = new SnowOnScreen { Name = "SnowOnScreen" };
 
         /// <summary>Snow over the screen, from running into a snowman.</summary>
@@ -242,9 +242,12 @@ namespace HoverRacer
                     _measuring = true;
                 }
 
-                double gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp);
+                // The mirror is a picture of its own, so it's added. If both numbers stay far under 1000 / FPS, neither is what holds the frame rate back.
+                double gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp) + _mirror.GpuTime;
+                double cpu = RenderingServer.ViewportGetMeasuredRenderTimeCpu(vp) + _mirror.CpuTime + RenderingServer.GetFrameSetupTimeCpu();
                 _gpuSmooth = _gpuSmooth <= 0.0 ? gpu : _gpuSmooth + (gpu - _gpuSmooth) * 0.1;
-                string gpuText = _gpuSmooth > 0.0 ? $"  GPU {_gpuSmooth:0.0} ms" : "";
+                _cpuSmooth = _cpuSmooth <= 0.0 ? cpu : _cpuSmooth + (cpu - _cpuSmooth) * 0.1;
+                string gpuText = _gpuSmooth > 0.0 ? $"  GPU {_gpuSmooth:0.0} ms  CPU {_cpuSmooth:0.0} ms" : "";
                 _stats.Text = $"{Engine.GetFramesPerSecond():0} FPS{gpuText}   slide {Mathf.Abs(Craft.SlipAngleDeg):0}°   hover rays {Craft.GroundedRays}/4{drift}{surface}";
             }
 

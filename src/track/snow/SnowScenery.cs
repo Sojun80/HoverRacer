@@ -17,13 +17,13 @@ namespace HoverRacer
         private static readonly Color CornerColor = new Color(1.0f, 0.55f, 0.03f);
         private static readonly Color BrakeColor = new Color(0.90f, 0.08f, 0.07f);
         private static readonly Color AlternateColor = new Color(0.02f, 0.66f, 0.30f);
-        private static readonly Color PoleColor = new Color(1.0f, 0.36f, 0.05f);
         private static readonly Color Timber = new Color(0.36f, 0.24f, 0.16f);
         private const float BarrierHeight = 2.8f, BarrierSolid = 1.2f;
         private const int Stretch = 60; // samples of road to a mesh
 
         /// <summary>The land of the snow track built last (for tools that check the ground).</summary>
         public static SnowTerrain CurrentLand { get; private set; }
+        internal static ShaderMaterial Ground => _ground;
 
         public static void Build(Node3D root, TrackPath path, DetailSet surfaces)
         {
@@ -73,6 +73,7 @@ namespace HoverRacer
             if (path.Branch != null) AddCave(snow, path, land, solid, lit);
             AddSigns(snow, path, solid, lit);
             CoastKit.Show(snow, "Boards", _boards, lit);
+            snow.AddChild(new MeshInstance3D { Name = "Masts", Mesh = _masts.Done(), MaterialOverride = SnowProps.Crafted });
             CoastKit.Show(snow, "Structures", solid, painted, true);
             snow.AddChild(new Snowfall { Name = "Snowfall" });
             if (path.Snowfields.Snowmen != null) snow.AddChild(new Snowmen(path, path.Snowfields.Snowmen));
@@ -398,11 +399,8 @@ namespace HoverRacer
         /// <summary>Snow poles along both edges, as on a mountain road: thin, orange, nothing to hit.</summary>
         private static void AddPoles(Node3D snow, TrackPath[] roads)
         {
-            var shape = new Shape();
-            shape.Box(new Vector3(0, 1.1f, 0), new Vector3(0.14f, 2.6f, 0.14f), Shape.Of(PoleColor, 1.0f));
-            shape.Box(new Vector3(0, 1.9f, 0), new Vector3(0.17f, 0.42f, 0.17f), Shape.Of(White, 1.0f));
-            var kit = new CoastKit();
-            kit.Define("Pole", shape.Done(), CoastKit.Paint(), false, 420.0f);
+            var kit = new CraftedCrowd { Name = "Poles" };
+            kit.Define("Pole", WinterThings.Pole(true), WinterThings.Pole(false), SnowProps.Crafted, 70.0f, 420.0f, 80.0f, false);
             foreach (TrackPath road in roads)
             {
                 for (int i = 0; i < road.Segments; i += 8)
@@ -416,7 +414,8 @@ namespace HoverRacer
                 }
             }
 
-            kit.Commit(snow);
+            kit.Commit();
+            snow.AddChild(kit);
         }
 
         /// <summary>Blue ice faces below both edges of the road at the jump, and red paint at the lip.</summary>
@@ -452,11 +451,13 @@ namespace HoverRacer
 
         // ---- Signs ------------------------------------------------------------
 
+        private static SmoothShape _masts; // what holds the boards up
         private static SurfaceTool _boards; // lit from inside, so they read in the shade too
 
         private static void AddSigns(Node3D snow, TrackPath path, SurfaceTool paint, Material lit)
         {
             _boards = CoastKit.Begin();
+            _masts = new SmoothShape();
             AddGantry(snow, path, 3, 9.0f, EdgeColor, path.Name.ToUpperInvariant(), paint);
             foreach (int turnIn in path.BrakeBoards)
             {
@@ -485,8 +486,8 @@ namespace HoverRacer
 
             AddBoard(snow, path, at, -half, middle - 0.2f, 8.5f, EdgeColor, "FROZEN LAKE", paint);
             AddBoard(snow, path, at, middle + 0.2f, right, 8.5f, AlternateColor, "ICE CAVE", paint);
-            AddPost(path, at, -half, 11.0f, White, paint);
-            AddPost(path, at, right, 11.0f, White, paint);
+            AddPost(path, at, -half, 11.0f);
+            AddPost(path, at, right, 11.0f);
 
             SurfaceTool glow = CoastKit.Begin();
             for (int end = 0; end < 2; end++)
@@ -518,14 +519,32 @@ namespace HoverRacer
         {
             i = path.Wrap(i);
             float half = path.HalfWidth(i) + 1.2f;
-            AddPost(path, i, -half, height + 2.8f, White, paint);
-            AddPost(path, i, half, height + 2.8f, White, paint);
+            AddPost(path, i, -half, height + 2.8f);
+            AddPost(path, i, half, height + 2.8f);
             AddBoard(snow, path, i, -half, half, height, color, text, paint);
         }
 
-        private static void AddPost(TrackPath path, int i, float x, float height, Color color, SurfaceTool paint)
+        /// <summary>A lattice mast: four tubes with braces between them, on a concrete foot with snow round it.</summary>
+        private static void AddPost(TrackPath path, int i, float x, float height)
         {
-            AddBox(paint, path.SpawnTransform(i, 0.0f) * CoastKit.Box(new Vector3(x, height * 0.5f - 1.0f, 0.0f), new Vector3(0.6f, height + 2.0f, 0.6f)), color);
+            Color steel = SmoothShape.Of(0.86f, 0.89f, 0.94f, SmoothShape.Metal);
+            _masts.At = path.SpawnTransform(i, 0.0f) * new Transform3D(Basis.Identity, new Vector3(x, 0.0f, 0.0f));
+            const float half = 0.24f;
+            Vector3 Leg(int k, float y) => new Vector3(k is 0 or 3 ? -half : half, y, k < 2 ? -half : half);
+            for (int k = 0; k < 4; k++)
+            {
+                _masts.Tube(Leg(k, -2.0f), Leg(k, height), 0.050f, 0.045f, 6, steel);
+                int n = 0;
+                for (float y = 0.3f; y + 0.8f <= height; y += 0.8f, n++)
+                {
+                    _masts.Tube(Leg(k, y), Leg((k + 1) % 4, y), 0.024f, 0.024f, 3, steel);
+                    _masts.Tube(Leg(n % 2 == 0 ? k : (k + 1) % 4, y), Leg(n % 2 == 0 ? (k + 1) % 4 : k, y + 0.8f), 0.024f, 0.024f, 3, steel);
+                }
+            }
+
+            _masts.Box(new Vector3(0, -0.9f, 0), new Vector3(0.72f, 2.3f, 0.72f), SmoothShape.Of(0.55f, 0.55f, 0.57f, SmoothShape.Plaster), 0.04f);
+            _masts.Box(new Vector3(0, height + 0.05f, 0), new Vector3(0.66f, 0.12f, 0.66f), steel);
+            _masts.Ball(new Vector3(0, height + 0.08f, 0), new Vector3(0.74f, 0.44f, 0.74f), 8, 3, AlpineParts.Snow, 0.0f, 1.0f);
         }
 
         private static void AddBoard(Node3D snow, TrackPath path, int i, float from, float to, float height, Color color, string text, SurfaceTool paint)
@@ -533,7 +552,14 @@ namespace HoverRacer
             Transform3D t = path.SpawnTransform(i, 0.0f);
             float middle = (from + to) * 0.5f, size = Mathf.Min(1.75f, (to - from) * 1.25f / text.Length);
             AddBox(_boards, t * CoastKit.Box(new Vector3(middle, height + 1.4f, 0.0f), new Vector3(to - from, 2.8f, 0.5f)), color);
-            AddBox(paint, t * CoastKit.Box(new Vector3(middle, height + 3.0f, 0.0f), new Vector3(to - from + 0.4f, 0.45f, 1.0f)), White); // snow on top
+            // A steel frame round it and snow along the top.
+            Color steel = SmoothShape.Of(0.86f, 0.89f, 0.94f, SmoothShape.Metal);
+            float wide = to - from;
+            _masts.At = t * new Transform3D(Basis.Identity, new Vector3(middle, height, 0.0f));
+            foreach (float y in new[] { -0.04f, 2.84f }) _masts.Box(new Vector3(0, y, 0), new Vector3(wide + 0.2f, 0.16f, 0.72f), steel, 0.03f);
+            for (int side = -1; side <= 1; side += 2) _masts.Box(new Vector3(side * (wide * 0.5f + 0.02f), 1.4f, 0), new Vector3(0.14f, 2.9f, 0.66f), steel, 0.03f);
+            int heaps = Mathf.Max(1, Mathf.RoundToInt(wide / 2.6f));
+            for (int k = 0; k < heaps; k++) _masts.Ball(new Vector3(((k + 0.5f) / heaps - 0.5f) * wide, 2.88f, 0), new Vector3(wide / heaps * 1.25f, 0.70f + 0.18f * (k * 7 % 3), 1.02f), 12, 3, AlpineParts.Snow, 0.0f, 1.0f);
             snow.AddChild(new Label3D
             {
                 Text = text, FontSize = 128, PixelSize = size / 96.0f, OutlineSize = 0, Shaded = false, DoubleSided = false, Modulate = White,

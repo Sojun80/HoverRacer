@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace HoverRacer
 {
@@ -17,9 +18,14 @@ namespace HoverRacer
         private readonly SnowTerrain _land;
         private readonly CoastKit _kit = new CoastKit();
         private readonly ForestCrowd _trees = new ForestCrowd { Name = "Spruces", Square = 120.0f };
+        private readonly CraftedCrowd _crowd = new CraftedCrowd { Name = "Crafted" };
         private readonly RandomNumberGenerator _random = new RandomNumberGenerator { Seed = 77 };
         private readonly StaticBody3D _solid;
         private readonly List<(Vector2 at, float room)> _taken = new List<(Vector2, float)>();
+
+        /// <summary>What the buildings and things on this mountain are drawn with, and the people.</summary>
+        internal static ShaderMaterial Crafted { get; private set; }
+        private static ShaderMaterial _people;
 
         public SnowProps(Node3D parent, TrackPath path, TrackPath[] roads, SnowTerrain land)
         {
@@ -33,6 +39,10 @@ namespace HoverRacer
         public void Place(DetailSet surfaces)
         {
             StandardMaterial3D paint = CoastKit.Paint();
+            Crafted = CraftedLook.Make(true);
+            _people = CraftedLook.Make(false, true);
+            surfaces.Follow(Crafted);
+            surfaces.Follow(_people);
             DefineTrees(surfaces);
             _kit.Define("Rock", Rock(), paint, true, 520.0f);
             Buildings();
@@ -41,6 +51,8 @@ namespace HoverRacer
             _kit.Commit(_parent);
             _trees.Commit();
             _parent.AddChild(_trees);
+            _crowd.Commit();
+            _parent.AddChild(_crowd);
             _parent.AddChild(_solid);
         }
 
@@ -146,35 +158,112 @@ namespace HoverRacer
 
         // ---- Buildings ---------------------------------------------------------
 
-        private static readonly Color Log = new Color(0.45f, 0.27f, 0.15f), Plaster = new Color(0.93f, 0.89f, 0.80f), Stone = new Color(0.50f, 0.49f, 0.50f);
-        private static readonly Color Lamp = new Color(1.0f, 0.78f, 0.42f);
-
         private void Buildings()
         {
-            StandardMaterial3D paint = CoastKit.Paint(), lit = CoastKit.Glow();
-            _kit.Define("Chalet", Chalet(false), paint, true, 700.0f);
-            _kit.Define("ChaletLights", Chalet(true), lit, false, 700.0f);
-            _kit.Define("Church", Church(false), paint, true);
-            _kit.Define("ChurchLights", Church(true), lit, false);
-            _kit.Define("Flag", Flag(), paint, true, 500.0f);
-            _kit.Define("Fan", Fan(), paint, false, 260.0f);
-            var fence = CoastKit.Begin();
+            for (int k = 0; k < 3; k++) _crowd.Define("Chalet" + k, AlpineHouses.Chalet(k, true), AlpineHouses.Chalet(k, false), Crafted, 170.0f, 800.0f, 1.0f);
+            _crowd.Define("Church", AlpineHouses.Church(true), AlpineHouses.Church(false), Crafted, 280.0f, 0.0f, 1.0f);
+            _crowd.Define("Flag", WinterThings.Banner(true), WinterThings.Banner(false), Crafted, 90.0f, 500.0f, 60.0f, true, 1.0f);
+            _crowd.Define("Bench", WinterThings.Bench(true), WinterThings.Bench(false), Crafted, 60.0f, 260.0f, 60.0f);
+            for (int k = 0; k < WinterPeople.Kinds; k++) _crowd.Define("Person" + k, WinterPeople.Person(k), WinterPeople.Person(k, false), _people, 55.0f, 280.0f, 40.0f, true, 0.6f);
             var glass = CoastKit.Begin();
-            var stand = CoastKit.Begin();
+            var stand = new SmoothShape();
             var faces = new List<Vector3>();
-            Village(fence, glass, faces);
-            Stadium(fence, glass, stand, faces);
-            Resort(fence, glass, faces);
-            CoastKit.Show(_parent, "Fences", fence, paint, true);
+            Village(glass, faces);
+            Stadium(glass, stand, faces);
+            Resort(glass, faces);
             CoastKit.Show(_parent, "FenceGlass", glass, CoastKit.Outdoors(1.0f, true));
-            CoastKit.Show(_parent, "Stands", stand, paint, true);
+            Show("Stands", stand);
             SnowScenery.AddBody(_parent, "FenceBody", faces, TrackBuilder.WallLayer, null, 0.05f);
+            _parent.AddChild(new PorchLights(_doors));
             Icefall();
             _parent.AddChild(CableCar(_path, _land));
         }
 
+        private void Show(string name, SmoothShape shape)
+        {
+            var node = new MeshInstance3D { Name = name, Mesh = shape.Done(), MaterialOverride = Crafted };
+            _parent.AddChild(node);
+            SceneryNotes.Add(node, name, null, new[] { SceneryNotes.Number("src/track/snow/SnowProps.cs", name == "Fences" ? "AddFence" : "Stadium") });
+        }
+
+        // ---- Each copy its own ------------------------------------------------------
+
+        /// <summary>A number from 0 to 1 that belongs to a place, so the random numbers that put things where they are stay the same.</summary>
+        private static float Dice(Vector3 p, int which)
+        {
+            float f = Mathf.Sin(p.X * 12.9898f + p.Z * 78.233f + which * 37.719f) * 43758.547f;
+            return f - Mathf.Floor(f);
+        }
+
+        private static string ChaletAt(Vector3 p) => "Chalet" + Mathf.Min((int)(Dice(p, 1) * 3.0f), 2);
+
+        private static Color Shutters(Vector3 p)
+        {
+            var colors = new[] { new Color(0.62f, 0.13f, 0.11f), new Color(0.16f, 0.36f, 0.26f), new Color(0.18f, 0.32f, 0.50f), new Color(0.78f, 0.62f, 0.30f), new Color(0.70f, 0.70f, 0.66f) };
+            return colors[Mathf.Min((int)(Dice(p, 2) * colors.Length), colors.Length - 1)];
+        }
+
+        /// <summary>Someone standing here, facing +z. Those at the races cheer; the others mostly just stand about.</summary>
+        private void Person(Transform3D at, Color coat, bool racing = false, [CallerMemberName] string by = "")
+        {
+            float dice = Dice(at.Origin, 4), size = Dice(at.Origin, 5);
+            int[] kinds = racing ? new[] { 0, 1, 3, 0, 1, 4, 3, 5, 2 } : new[] { 2, 4, 5, 2, 3, 4, 5, 1 };
+            size = size < 0.13f ? 0.66f + size : 0.93f + size * 0.14f; // a few children
+            _crowd.Add("Person" + kinds[Mathf.Min((int)(dice * kinds.Length), kinds.Length - 1)], at.ScaledLocal(Vector3.One * size), coat, Dice(at.Origin, 6), by);
+        }
+
+        // ---- Snow against the walls ----------------------------------------------------
+
+        private readonly List<Vector3> _doors = new List<Vector3>(); // where the village's houses have a lamp
+
+        /// <summary>
+        /// Snow blown up against a building all round, lying on the real land, so no wall just stops at the ground.
+        /// It's lower in front of the door. `deck`: there's a deck in front, so none there.
+        /// </summary>
+        private void Bank(Transform3D t, float wide, float deep, bool deck = false)
+        {
+            SurfaceTool snow = CoastKit.Begin();
+            const int around = 48, rings = 3;
+            var p = new Vector3[around, rings + 1];
+            for (int i = 0; i < around; i++)
+            {
+                float a = i * Mathf.Tau / around, c = Mathf.Cos(a), s = Mathf.Sin(a), n = Mathf.Pow(Mathf.Pow(Mathf.Abs(c), 8.0f) + Mathf.Pow(Mathf.Abs(s), 8.0f), -0.125f);
+                float x = c * n * wide * 0.5f, z = s * n * deep * 0.5f;
+                bool door = s > 0.0f && Mathf.Abs(x) < 2.2f;
+                float lift = (0.35f + 0.75f * Dice(new Vector3(Mathf.Round(i / 4.0f), 0, t.Origin.X), 7)) * (door ? 0.15f : 1.0f) * (deck && s > 0.3f ? 0.0f : 1.0f);
+                float reach = 1.1f + 1.3f * Dice(new Vector3(Mathf.Round(i / 5.0f), 1, t.Origin.Z), 8);
+                var out_ = new Vector2(c * n, s * n).Normalized();
+                for (int k = 0; k <= rings; k++)
+                {
+                    float f = k / (float)rings;
+                    Vector3 q = t * new Vector3(x + out_.X * (f * reach - 0.25f), 0, z + out_.Y * (f * reach - 0.25f));
+                    p[i, k] = new Vector3(q.X, _land.Height(q.X, q.Z) + lift * (1.0f - f) * (1.0f - f) - (k == rings ? 0.25f : 0.0f) + 0.02f, q.Z);
+                }
+            }
+
+            void Point(int i, int k)
+            {
+                Vector3 n = (p[(i + 1) % around, k] - p[(i + around - 1) % around, k]).Cross(p[i, Mathf.Min(k + 1, rings)] - p[i, Mathf.Max(k - 1, 0)]).Normalized();
+                snow.SetNormal(n.Y < 0.0f ? -n : n);
+                snow.SetColor(Colors.Black);
+                snow.AddVertex(p[i, k]);
+            }
+
+            for (int i = 0; i < around; i++)
+            {
+                int j = (i + 1) % around;
+                for (int k = 0; k < rings; k++)
+                {
+                    Point(i, k); Point(j, k); Point(j, k + 1);
+                    Point(i, k); Point(j, k + 1); Point(i, k + 1);
+                }
+            }
+
+            _parent.AddChild(new MeshInstance3D { Name = "Bank", Mesh = snow.Commit(), MaterialOverride = SnowScenery.Ground, CastShadow = CoastKit.Off, VisibilityRangeEnd = 320.0f });
+        }
+
         /// <summary>Chalets down both sides of the start straight, set well back behind one long fence.</summary>
-        private void Village(SurfaceTool fence, SurfaceTool glass, List<Vector3> faces)
+        private void Village(SurfaceTool glass, List<Vector3> faces)
         {
             var (from, to) = _path.Snowfields.Village;
             int length = _path.Wrap(to - from);
@@ -191,7 +280,7 @@ namespace HoverRacer
                     line.Add(Beside(i, side * (_path.HalfWidth(i) + fenceAt + flare)));
                 }
 
-                AddFence(line, fence, glass, faces);
+                AddFence(line, glass, faces);
                 for (int n = 12, k = 0; n < length - 14; n += 11, k++)
                 {
                     int i = _path.Wrap(clear + n);
@@ -203,9 +292,16 @@ namespace HoverRacer
                     facing = facing.Rotated(Vector3.Up, _random.RandfRange(-0.14f, 0.14f));
                     float size = church ? 1.0f : _random.RandfRange(0.9f, 1.25f);
                     var t = new Transform3D(new Basis(Vector3.Up.Cross(facing) * size, Vector3.Up * size, facing * size), at + Vector3.Down * 0.4f);
-                    Color tint = Colors.White * _random.RandfRange(0.88f, 1.06f);
-                    _kit.Add(church ? "Church" : "Chalet", t, tint);
-                    _kit.Add(church ? "ChurchLights" : "ChaletLights", t, Colors.White);
+                    _random.Randf(); // keeps what follows where it always was
+                    _crowd.Add(church ? "Church" : ChaletAt(at), t, Shutters(at), Dice(at, 3));
+                    if (church) { _doors.Add(t * new Vector3(0, 3.6f, 8.8f)); Bank(t * new Transform3D(Basis.Identity, new Vector3(0, 0, 3)), 6.3f, 6.3f); Bank(t * new Transform3D(Basis.Identity, new Vector3(0, 0, -8)), 10.3f, 18.3f, true); }
+                    else
+                    {
+                        Bank(t, 11.0f, 9.0f);
+                        _doors.Add(t * new Vector3(0.6f, 2.7f, 6.4f));
+                        if (k % 2 == 1) _crowd.Add("Bench", new Transform3D(t.Basis.Orthonormalized(), OnLand(t * new Vector3(4.2f, 0, 8.2f))), Colors.White);
+                    }
+
                     _taken.Add((new Vector2(at.X, at.Z), 11.0f * size));
                     if (!church && k % 2 == 0) Row(i, side, _path.HalfWidth(i) + fenceAt + 2.2f);
                 }
@@ -215,7 +311,7 @@ namespace HoverRacer
             for (int n = length / 3; n < length; n += 9)
             {
                 int i = _path.Wrap(from + n);
-                for (int side = -1; side <= 1; side += 2) _kit.Add("Flag", new Transform3D(new Basis(Vector3.Up, _random.RandfRange(-0.3f, 0.3f)), Beside(i, side * (_path.HalfWidth(i) + fenceAt + 1.4f))), Tint());
+                for (int side = -1; side <= 1; side += 2) _crowd.Add("Flag", new Transform3D(new Basis(Vector3.Up, _random.RandfRange(-0.3f, 0.3f)), Beside(i, side * (_path.HalfWidth(i) + fenceAt + 1.4f))), Tint());
             }
         }
 
@@ -232,14 +328,30 @@ namespace HoverRacer
             return new Vector3(p.X, _land.Height(p.X, p.Z), p.Z);
         }
 
-        /// <summary>A few people along the fence.</summary>
+        /// <summary>A few people along the fence, on a low timber stand so they can see over it.</summary>
         private void Row(int i, int side, float at)
         {
+            i = _path.Wrap(i);
+            Vector3 along = CoastKit.Flat(_path.Tangents[i]), away = CoastKit.Flat(_path.Rights[i]) * side, middle = Beside(i, side * (at + 1.0f));
+            float floor = _path.Points[i].Y + 0.42f, low = 0.0f;
+            for (int n = -5; n <= 5; n += 5) { Vector3 q = OnLand(middle + along * n); floor = Mathf.Max(floor, q.Y + 0.3f); low = Mathf.Min(low, q.Y - floor); }
+            var stand = new SmoothShape { At = new Transform3D(new Basis(along, Vector3.Up, along.Cross(Vector3.Up)), new Vector3(middle.X, floor, middle.Z)), Extra = new Vector2(1, 0) };
+            Color plank = AlpineParts.Timber(AlpineParts.Honey, 0.9f), post = AlpineParts.Timber(AlpineParts.Brown, 0.8f);
+            for (int k = 0; k < 9; k++) stand.Box(new Vector3(0, -0.05f, -1.2f + k * 0.3f), new Vector3(11.0f, 0.09f, 0.27f), plank, 0.015f);
+            for (int k = -3; k <= 3; k++)
+            {
+                foreach (float z in new[] { -1.2f, 1.2f }) stand.Box(new Vector3(k * 1.78f, low * 0.5f - 0.4f, z), new Vector3(0.16f, -low + 0.8f, 0.16f), post);
+                stand.Box(new Vector3(k * 1.78f, -0.17f, 0), new Vector3(0.12f, 0.16f, 2.6f), post);
+            }
+
+            Show("Stands", stand);
             for (int n = -4; n <= 4; n++)
             {
                 if (_random.Randf() < 0.35f) continue;
-                Vector3 p = Beside(i, side * (at + _random.RandfRange(0.0f, 1.8f))) + CoastKit.Flat(_path.Tangents[_path.Wrap(i)]) * (n * 1.1f + _random.RandfRange(-0.3f, 0.3f));
-                _kit.Add("Fan", new Transform3D(new Basis(Vector3.Up, _random.Randf() * 0.6f + (side > 0 ? -1.57f : 1.57f)), p + Vector3.Up * 0.1f), Tint());
+                Vector3 p = Beside(i, side * (at + _random.RandfRange(0.0f, 1.8f))) + along * (n * 1.1f + _random.RandfRange(-0.3f, 0.3f));
+                // Turned to the road, more or less.
+                Vector3 to = (-away).Rotated(Vector3.Up, _random.Randf() * 0.8f - 0.4f);
+                Person(new Transform3D(new Basis(Vector3.Up.Cross(to), Vector3.Up, to), new Vector3(p.X, floor, p.Z)), Tint(), true);
             }
         }
 
@@ -247,25 +359,51 @@ namespace HoverRacer
         /// The track's own fence: solid blue and white to 1.2 m, clear above, its top well
         /// over the road. It stands in front of what it protects, not at the road's edge.
         /// </summary>
-        private void AddFence(List<Vector3> line, SurfaceTool st, SurfaceTool glass, List<Vector3> faces)
+        private void AddFence(List<Vector3> line, SurfaceTool glass, List<Vector3> faces)
         {
-            Color blue = new Color(0.10f, 0.42f, 0.82f);
+            var st = new SmoothShape();
+            Color blue = SmoothShape.Of(0.10f, 0.42f, 0.82f, SmoothShape.Paint), white = SmoothShape.Of(0.92f, 0.94f, 0.98f, SmoothShape.Paint), steel = SmoothShape.Of(0.72f, 0.76f, 0.82f, SmoothShape.Metal);
+            var lumps = new FastNoiseLite { Seed = 12, Frequency = 0.35f };
+            // From the ground up: how far out from the middle and how high. A rail below, a padded board, a rail on top.
+            var side = new (float out_, float up)[] { (0.26f, -1.4f), (0.26f, 0.20f), (0.20f, 0.26f), (0.225f, 0.50f), (0.225f, 0.74f), (0.20f, 0.98f), (0.27f, 1.02f), (0.27f, 1.16f), (0.20f, 1.22f), (0.0f, 1.24f) };
             for (int k = 0; k < line.Count - 1; k++)
             {
-                Vector3 a = line[k], b = line[k + 1], across = (b - a).Cross(Vector3.Up).Normalized() * 0.25f;
+                if (k > 0 && k % 20 == 0) { Show("Fences", st); st = new SmoothShape(); } // in lengths, so what's out of view isn't drawn
+                Vector3 a = line[k], b = line[k + 1], across = (b - a).Cross(Vector3.Up).Normalized();
                 a.Y = Mathf.Max(a.Y, _land.Height(a.X, a.Z)); b.Y = Mathf.Max(b.Y, _land.Height(b.X, b.Z));
                 float Top(Vector3 p) { int near = NearestSample(p); return Mathf.Max(p.Y, _path.Points[near].Y); }
                 float ta = Top(a), tb = Top(b);
                 Vector3 Lv(Vector3 p, float y) => new Vector3(p.X, y, p.Z);
                 Vector3 a0 = a + Vector3.Down, b0 = b + Vector3.Down, a1 = Lv(a, ta + 1.2f), b1 = Lv(b, tb + 1.2f), a2 = Lv(a, ta + 2.8f), b2 = Lv(b, tb + 2.8f);
-                Color col = k % 2 == 0 ? blue : White;
-                CoastKit.Quad(st, a0 - across, a1 - across, b1 - across, b0 - across, col);
-                CoastKit.Quad(st, a0 + across, a1 + across, b1 + across, b0 + across, col);
-                CoastKit.Quad(st, a1 - across, a1 + across, b1 + across, b1 - across, White);
-                CoastKit.Fade(glass, a1, b1, a2, b2, new Color(0.55f, 0.82f, 1.0f, 0.45f), new Color(0.8f, 0.97f, 1.0f, 0.12f));
-                CoastKit.Quad(st, a2 - across * 0.3f, a2 + across * 0.3f, b2 + across * 0.3f, b2 - across * 0.3f, White);
+                Color board = k % 2 == 0 ? blue : white;
+                foreach (int way in new[] { -1, 1 })
+                {
+                    for (int n = 0; n < side.Length - 1; n++)
+                    {
+                        Vector3 P(bool far, int m) { Vector3 p = Lv(far ? b : a, (far ? tb : ta) + side[m].up) + across * side[m].out_ * way; if (m == 0) p.Y = (far ? b0 : a0).Y; return p; }
+                        float du = side[n + 1].up - side[n].up, dr = side[n].out_ - side[n + 1].out_;
+                        st.Quad(P(false, n), P(true, n), P(true, n + 1), P(false, n + 1), across * way * Mathf.Max(du, 0.01f) + Vector3.Up * dr, n < 5 ? board : white);
+                    }
+                }
+
+                // Posts, a tube along the top of the clear part, and snow heaped on the ledge between.
+                st.Tube(Lv(a, a0.Y), a2 + Vector3.Up * 0.04f, 0.062f, 0.050f, 6, steel, true);
+                if (k == line.Count - 2) st.Tube(Lv(b, b0.Y), b2 + Vector3.Up * 0.04f, 0.062f, 0.050f, 6, steel, true);
+                st.Tube(a2, b2, 0.040f, 0.040f, 5, steel);
+                st.Tube(a1.Lerp(a2, 0.5f), b1.Lerp(b2, 0.5f), 0.018f, 0.018f, 3, steel);
+                CoastKit.Fade(glass, a1, b1, a2, b2, new Color(0.55f, 0.82f, 1.0f, 0.30f), new Color(0.8f, 0.97f, 1.0f, 0.08f));
+                Vector3 along = b1 - a1;
+                st.Grid((i, m) =>
+                {
+                    float t = Mathf.Pi * i / 5.0f, f = m / 4.0f;
+                    Vector3 p = a1 + along * f;
+                    float heap = 0.10f + 0.16f * Mathf.Abs(lumps.GetNoise2D(p.X * 2.0f, p.Z * 2.0f)) + 0.05f * Mathf.Sin(f * Mathf.Pi);
+                    return p + across * Mathf.Cos(t) * (0.27f + heap * 0.15f) + Vector3.Up * (0.01f + Mathf.Sin(t) * heap);
+                }, 5, 4, AlpineParts.Snow, false, _ => Vector3.Up);
                 SnowScenery.AddFace(faces, a0, a2 + Vector3.Up * 0.3f, b2 + Vector3.Up * 0.3f, b0);
             }
+
+            Show("Fences", st);
         }
 
         private int NearestSample(Vector3 p)
@@ -285,7 +423,7 @@ namespace HoverRacer
         /// Stands inside the Bowl, looking out at the wall you ride: steps of snow and timber
         /// full of people, with a fence round them.
         /// </summary>
-        private void Stadium(SurfaceTool fence, SurfaceTool glass, SurfaceTool stand, List<Vector3> faces)
+        private void Stadium(SurfaceTool glass, SmoothShape stand, List<Vector3> faces)
         {
             var (from, to) = _path.Snowfields.Stadium;
             int middle = (from + to) / 2 - 10;
@@ -303,7 +441,7 @@ namespace HoverRacer
 
             var line = new List<Vector3>();
             for (int k = 0; k <= 26; k++) line.Add(P(k / 26.0f * 1.06f - 0.03f, 36.0f, -1.0f));
-            AddFence(line, fence, glass, faces);
+            AddFence(line, glass, faces);
             for (int row = 0; row < rows; row++)
             {
                 float r0 = 33.0f - row * 1.9f, r1 = r0 - 1.9f, y0 = 0.6f + row * 1.15f, y1 = y0 + 1.15f;
@@ -311,22 +449,25 @@ namespace HoverRacer
                 {
                     float f0 = k / (float)parts, f1 = (k + 1) / (float)parts;
                     bool aisle = k % 7 == 3;
-                    Color step = aisle ? White : new Color(0.52f, 0.36f, 0.23f);
-                    CoastKit.Quad(stand, P(f0, r0, y0 - 1.15f), P(f0, r0, y0), P(f1, r0, y0), P(f1, r0, y0 - 1.15f), row == 0 ? new Color(0.10f, 0.42f, 0.82f) : step);
-                    CoastKit.Quad(stand, P(f0, r0, y0), P(f0, r1, y0), P(f1, r1, y0), P(f1, r0, y0), aisle ? White : new Color(0.62f, 0.45f, 0.30f));
+                    Vector3 toward = P((f0 + f1) * 0.5f, 1.0f, 0.0f) - P((f0 + f1) * 0.5f, 0.0f, 0.0f);
+                    Color step = aisle ? AlpineParts.Snow : AlpineParts.Timber(AlpineParts.Honey, 0.8f);
+                    stand.Extra = new Vector2(1, 0); // swept clear for the crowd
+                    stand.Quad(P(f0, r0, y0 - 1.15f), P(f1, r0, y0 - 1.15f), P(f1, r0, y0), P(f0, r0, y0), toward, row == 0 ? SmoothShape.Of(0.10f, 0.42f, 0.82f, SmoothShape.Paint) : step);
+                    stand.Quad(P(f0, r0, y0), P(f1, r0, y0), P(f1, r1, y0), P(f0, r1, y0), Vector3.Up, aisle ? AlpineParts.Snow : AlpineParts.Timber(AlpineParts.Honey));
+                    if (!aisle) stand.Bar(P(f0, r0 + 0.02f, y0 - 0.06f), P(f1, r0 + 0.02f, y0 - 0.06f), 0.10f, 0.12f, AlpineParts.Timber(AlpineParts.Brown));
                     for (int n = 0; n < 3 && !aisle; n++)
                     {
                         if (_random.Randf() < 0.16f) continue;
                         float f = Mathf.Lerp(f0, f1, (n + 0.5f + _random.RandfRange(-0.2f, 0.2f)) / 3.0f);
                         Vector3 out_ = CoastKit.Flat(P(f, 1.0f, 0.0f) - P(f, 0.0f, 0.0f));
-                        _kit.Add("Fan", new Transform3D(new Basis(Vector3.Up.Cross(out_), Vector3.Up, out_), P(f, (r0 + r1) * 0.5f, y0)), Tint());
+                        Person(new Transform3D(new Basis(Vector3.Up.Cross(out_), Vector3.Up, out_), P(f, (r0 + r1) * 0.5f, y0)), Tint(), true);
                     }
 
-                    if (row == rows - 1) CoastKit.Quad(stand, P(f0, r1, -3.0f), P(f0, r1, y1 + 1.0f), P(f1, r1, y1 + 1.0f), P(f1, r1, -3.0f), new Color(0.42f, 0.28f, 0.18f));
+                    if (row == rows - 1) foreach (Vector3 way in new[] { toward, -toward }) stand.Quad(P(f0, r1, -3.0f), P(f1, r1, -3.0f), P(f1, r1, y1 + 1.0f), P(f0, r1, y1 + 1.0f), way, AlpineParts.Timber(AlpineParts.Brown));
                 }
             }
 
-            for (int k = 0; k <= 10; k++) _kit.Add("Flag", new Transform3D(Basis.Identity, P(k / 10.0f, 19.5f, 7.0f)), Tint());
+            for (int k = 0; k <= 10; k++) _crowd.Add("Flag", new Transform3D(Basis.Identity, P(k / 10.0f, 19.5f, 7.0f)), Tint());
             for (float r = 0.0f; r <= 40.0f; r += 8.0f)
             {
                 for (int k = 0; k < 12; k++)
@@ -335,112 +476,6 @@ namespace HoverRacer
                     _taken.Add((new Vector2(centre.X + Mathf.Cos(a) * r, centre.Z + Mathf.Sin(a) * r), 6.0f));
                 }
             }
-        }
-
-        private static Mesh Chalet(bool lights)
-        {
-            var s = new Shape();
-            Color log = Shape.Of(Log, 1), dark = Shape.Of(Log * 0.7f, 1), snow = Shape.Of(White, 1), wall = Shape.Of(Plaster, 1), lamp = Shape.Of(Lamp, 1);
-            const float w = 11.0f, d = 9.0f;
-            if (lights)
-            {
-                for (int k = -1; k <= 1; k++)
-                {
-                    s.Box(new Vector3(k * 3.3f, 1.7f, d * 0.5f + 0.06f), new Vector3(1.3f, 1.4f, 0.06f), lamp);
-                    s.Box(new Vector3(k * 3.0f, 4.9f, d * 0.5f + 0.06f), new Vector3(1.2f, 1.3f, 0.06f), lamp);
-                }
-
-                s.Box(new Vector3(0, 7.4f, d * 0.5f + 0.06f), new Vector3(1.0f, 1.0f, 0.06f), lamp);
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    for (int k = -1; k <= 1; k += 2) s.Box(new Vector3(side * (w * 0.5f + 0.06f), 4.7f, k * 2.2f), new Vector3(0.06f, 1.2f, 1.2f), lamp);
-                }
-
-                return s.Done();
-            }
-
-            s.Box(new Vector3(0, 1.0f, 0), new Vector3(w, 4.4f, d), wall);
-            s.Box(new Vector3(0, 4.6f, 0), new Vector3(w + 0.3f, 2.9f, d + 0.1f), log);
-            // The gable, then the roof with a thick layer of snow, both hanging well over.
-            float y = 6.0f, top = 9.6f, half = w * 0.5f + 1.6f, deep = d * 0.5f + 1.5f;
-            s.Tri(new Vector3(-w * 0.5f, y, d * 0.5f), new Vector3(0, top - 0.6f, d * 0.5f), new Vector3(w * 0.5f, y, d * 0.5f), log);
-            s.Tri(new Vector3(w * 0.5f, y, -d * 0.5f), new Vector3(0, top - 0.6f, -d * 0.5f), new Vector3(-w * 0.5f, y, -d * 0.5f), log);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 a = new Vector3(side * half, y - 0.9f, deep), b = new Vector3(0, top, deep), c = new Vector3(0, top, -deep), e = new Vector3(side * half, y - 0.9f, -deep), up = Vector3.Up * 0.75f;
-                s.Quad(a, b, c, e, dark); s.Quad(e, c, b, a, dark);
-                s.Quad(a + up, b + up, c + up, e + up, snow); s.Quad(e + up, c + up, b + up, a + up, snow);
-                s.Quad(a, a + up, b + up, b, snow); s.Quad(b, b + up, a + up, a, snow);
-                s.Quad(a, e, e + up, a + up, snow); s.Quad(a + up, e + up, e, a, snow);
-            }
-
-            s.Box(new Vector3(0, 3.35f, d * 0.5f + 0.8f), new Vector3(w + 0.6f, 0.2f, 1.6f), dark); // balcony
-            s.Box(new Vector3(0, 4.1f, d * 0.5f + 1.55f), new Vector3(w + 0.6f, 0.75f, 0.12f), log);
-            s.Box(new Vector3(2.6f, 9.6f, -1.5f), new Vector3(1.1f, 3.0f, 1.1f), Shape.Of(Stone, 1));
-            s.Box(new Vector3(2.6f, 11.25f, -1.5f), new Vector3(1.3f, 0.4f, 1.3f), snow);
-            return s.Done();
-        }
-
-        private static Mesh Church(bool lights)
-        {
-            var s = new Shape();
-            Color wall = Shape.Of(Plaster, 1), snow = Shape.Of(White, 1), lamp = Shape.Of(Lamp, 1), roof = Shape.Of(new Color(0.20f, 0.42f, 0.38f), 1);
-            if (lights)
-            {
-                for (int k = 0; k < 4; k++)
-                {
-                    for (int side = -1; side <= 1; side += 2) s.Box(new Vector3(side * 5.06f, 4.6f, -2.0f - k * 4.0f), new Vector3(0.06f, 4.2f, 1.2f), lamp);
-                }
-
-                s.Box(new Vector3(0, 13.4f, 6.06f), new Vector3(1.6f, 2.6f, 0.06f), lamp);
-                s.Box(new Vector3(0, 2.2f, 6.06f), new Vector3(2.2f, 3.6f, 0.06f), lamp);
-                return s.Done();
-            }
-
-            s.Box(new Vector3(0, 3.0f, -8.0f), new Vector3(10.0f, 10.0f, 18.0f), wall);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 a = new Vector3(side * 6.2f, 7.4f, 1.4f), b = new Vector3(0, 14.0f, 1.4f), c = new Vector3(0, 14.0f, -17.8f), e = new Vector3(side * 6.2f, 7.4f, -17.8f);
-                s.Quad(a, b, c, e, snow); s.Quad(e, c, b, a, snow);
-            }
-
-            s.Tri(new Vector3(-5, 8, -17), new Vector3(0, 13.6f, -17), new Vector3(5, 8, -17), wall);
-            s.Tri(new Vector3(5, 8, -17), new Vector3(0, 13.6f, -17), new Vector3(-5, 8, -17), wall);
-            s.Box(new Vector3(0, 7.5f, 3.0f), new Vector3(6.0f, 19.0f, 6.0f), wall);
-            s.Frustum(new Vector3(0, 17.0f, 3.0f), 7.0f, 7.0f, 0.1f, 0.1f, 15.0f, Vector3.Zero, roof);
-            s.Frustum(new Vector3(0, 17.2f, 3.0f), 7.2f, 7.2f, 4.6f, 4.6f, 4.8f, Vector3.Zero, snow);
-            s.Bar(new Vector3(0, 31.5f, 3.0f), new Vector3(0, 34.5f, 3.0f), 0.25f, Shape.Of(new Color(0.95f, 0.75f, 0.25f), 1));
-            return s.Done();
-        }
-
-        private static Mesh Flag()
-        {
-            var s = new Shape();
-            s.Bar(new Vector3(0, -0.5f, 0), new Vector3(0, 7.0f, 0), 0.14f, Shape.Of(new Color(0.85f, 0.87f, 0.9f), 1));
-            for (int face = 0; face < 2; face++)
-            {
-                // A tall banner, a little bowed by the wind. White, so the instance's colour shows.
-                Vector3[] l = { new Vector3(0.1f, 6.8f, 0), new Vector3(0.8f, 6.7f, 0.16f), new Vector3(1.5f, 6.8f, 0) };
-                for (int k = 0; k < 2; k++)
-                {
-                    Vector3 a = l[k], b = l[k + 1], c = b + Vector3.Down * 4.2f, d = a + Vector3.Down * 4.2f;
-                    if (face == 0) s.Quad(a, b, c, d, Colors.White); else s.Quad(d, c, b, a, Colors.White);
-                }
-            }
-
-            return s.Done();
-        }
-
-        /// <summary>Someone in a thick coat and a hat, arms up now and then.</summary>
-        private static Mesh Fan()
-        {
-            var s = new Shape();
-            s.Frustum(Vector3.Zero, 0.42f, 0.36f, 0.62f, 0.42f, 1.2f, Vector3.Zero, Colors.White);
-            s.Box(new Vector3(0, 1.42f, 0), new Vector3(0.32f, 0.36f, 0.32f), new Color(0.88f, 0.68f, 0.55f));
-            s.Box(new Vector3(0, 1.68f, 0), new Vector3(0.38f, 0.22f, 0.38f), new Color(0.75f, 0.75f, 0.78f));
-            s.Bar(new Vector3(-0.32f, 1.05f, 0), new Vector3(-0.50f, 1.75f, 0.1f), 0.14f, Colors.White);
-            s.Bar(new Vector3(0.32f, 1.05f, 0), new Vector3(0.44f, 0.55f, 0.1f), 0.14f, Colors.White);
-            return s.Done();
         }
 
         // ---- The frozen waterfall ----------------------------------------------
