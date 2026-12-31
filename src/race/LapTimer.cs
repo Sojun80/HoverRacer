@@ -10,6 +10,7 @@ namespace HoverRacer
     public partial class LapTimer
     {
         private const double OffTrackTime = 1.0;
+        private const double AfterFlight = 1.0;       // seconds on the ground after flying off an ice run and past a checkpoint
         private const double JammedTime = 2.0;
         // Going nowhere: trying to drive (throttle or reverse) for this long without getting HeldRadius
         // from where it started trying, or turning round, puts the car back. Catches a car rocking
@@ -85,6 +86,8 @@ namespace HoverRacer
             _started = false;
             _jammed = 0;
             _held = 0;
+            _flewOff = false;
+            _missedInFlight = 0.0;
             _help.Restart();
             _onBranch = false;
             _lastCheckpointOnBranch = false;
@@ -149,6 +152,8 @@ namespace HoverRacer
         }
 
         private bool _putBackAsked;
+        private bool _flewOff;           // thrown off an ice run, and not back on the road yet
+        private double _missedInFlight;  // seconds left on the ground before it is put back for a checkpoint it flew past
 
         /// <summary>Best times saved from earlier runs (-1 for none).</summary>
         public void LoadBests(double best, double main, double alternate)
@@ -256,10 +261,15 @@ namespace HoverRacer
             // backward over the line or a checkpoint never counts.
             int target = Path.Checkpoints[_nextCheckpoint];
             bool missed = false;
+            // Thrown off an ice run, the car may finish its flight before it is put back, and goes back
+            // to where it left the ice even if it flew past a checkpoint.
+            if (craft.ThrownOff) _flewOff = true;
+            if (_missedInFlight > 0.0 && !craft.ThrownOff && (_missedInFlight -= delta) <= 0.0) missed = true;
             if (Passed(previous, _index, target) && Path.OffRoad && !_onBranch && !ThroughGate(target, pos))
             {
                 // Got past this checkpoint without going through it: a cut too far.
-                missed = true;
+                if (_flewOff) _missedInFlight = AfterFlight;
+                else missed = true;
             }
             else if (Passed(previous, _index, target))
             {
@@ -309,6 +319,7 @@ namespace HoverRacer
             {
                 _safeIndex = at;
                 _safeOnBranch = _onBranch;
+                _flewOff = _missedInFlight > 0.0;
             }
 
             // Off the road (on the ground, too far from the line, or fallen) for a moment: put it back.
@@ -316,7 +327,7 @@ namespace HoverRacer
             // or off a high edge onto the ground far below).
             bool below = pos.Y < road.Points[at].Y - 4.0f && (!Path.OffRoad || craft.GroundedRays == 0 || pos.Y < road.Points[at].Y - LowGround);
             // Or tipped over / stuck on its side against a wall.
-            bool flipped = craft.GlobalTransform.Basis.Y.Dot(Vector3.Up) < 0.5f && !craft.OnIceRun && !craft.InPipe // up the wall of an ice run is fine, and any way up in a pipe
+            bool flipped = craft.GlobalTransform.Basis.Y.Dot(Vector3.Up) < 0.5f && !craft.OnIceRun && !craft.InPipe && !craft.ThrownOff // up the wall of an ice run is fine, and any way up in a pipe
                 && (craft.SincePipe > 3.0f || craft.GroundedRays > 0); // or falling out of one: it comes upright on the way down
             bool stuck = craft.GroundedRays == 0 && craft.LinearVelocity.Length() < 3.0f;
             // Off-road tracks: the ground beside the road is fair game, only wandering
@@ -408,8 +419,11 @@ namespace HoverRacer
                 _offTrack = 0;
                 _wrongTime = 0;
                 WrongWay = false;
-                LastEvent = missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? (Path.Scrap ? "Lost in the scrap: back on the track" : Path.Snow ? "Lost in the snow: back on the track" : "Lost in the trees: back on the track") : "Back on the track"))))));
-                if (Path.OffRoad && !missed)
+                LastEvent = _flewOff ? "Flew off the ice: back on the track" : missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? (Path.Scrap ? "Lost in the scrap: back on the track" : Path.Snow ? "Lost in the snow: back on the track" : "Lost in the trees: back on the track") : "Back on the track"))))));
+                bool flew = _flewOff;
+                _flewOff = false;
+                _missedInFlight = 0.0;
+                if (Path.OffRoad && (!missed || flew))
                 {
                     // Back on the road a little before where you left it, facing the right way.
                     _onBranch = _safeOnBranch;

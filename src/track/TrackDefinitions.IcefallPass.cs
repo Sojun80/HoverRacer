@@ -71,10 +71,11 @@ namespace HoverRacer
             BankCorner(b, m.Dogleg, m.DoglegEnd, 6.0f, 22.0f);
             b.Bank(m.End + 10.0f, 0.0f);
 
-            // The Chute. The outside wall of each bend is past upright, so it holds you at any
-            // speed; the inside one is low. It stays up well past each bend, since the craft
-            // needs a moment to come down.
-            const float high = 112.0f, low = 38.0f, both = 72.0f;
+            // The Chute. The outside wall of each bend ends about where it is upright, a little
+            // above where a clean line runs, and there is nothing over it: too fast without
+            // steering in, a slide the wrong way or a push up the wall, and you fly off. The inside
+            // one is low. It stays up well past each bend, since the craft needs a moment to come down.
+            const float high = 100.0f, low = 38.0f, both = 72.0f, bowl = 96.0f;
             b.Tube(m.Chute - 82.0f, 12.0f, 0.0f, 0.0f)
                 .Tube(m.Chute - 28.0f, 4.5f, both, both)
                 .Tube(m.Chute + 12.0f, 4.0f, high, low)
@@ -89,11 +90,11 @@ namespace HoverRacer
                 .Tube(m.ChuteEnd + 106.0f, 5.0f, 45.0f, 40.0f)
                 .Tube(m.ChuteEnd + 130.0f, 12.0f, 0.0f, 0.0f);
 
-            // The Bowl: one wall, all the way round the outside.
+            // The Bowl: one wall, all the way round the outside, and as open at the top.
             b.Tube(m.Bowl - 62.0f, 11.0f, 0.0f, 0.0f)
                 .Tube(m.Bowl - 14.0f, 6.0f, 65.0f, 12.0f)
-                .Tube(m.Bowl + 22.0f, 5.5f, high, 12.0f)
-                .Tube(m.BowlEnd + 40.0f, 5.5f, high, 12.0f)
+                .Tube(m.Bowl + 22.0f, 5.5f, bowl, 12.0f)
+                .Tube(m.BowlEnd + 40.0f, 5.5f, bowl, 12.0f)
                 .Tube(m.BowlEnd + 80.0f, 5.5f, 82.0f, 10.0f)
                 .Tube(m.BowlEnd + 124.0f, 5.5f, 45.0f, 30.0f)
                 .Tube(m.BowlEnd + 158.0f, 13.0f, 0.0f, 0.0f);
@@ -103,6 +104,7 @@ namespace HoverRacer
             TrackPath path = b.Build("Icefall Pass", 22.0f, 0.0f, 1);
             path.Snow = true;
             path.OffRoad = true;
+            path.OpenRuns = true;
             path.OutOfPlay = p => false; // no fence line, but quick help for a car that is lost off the road
             path.Checkpoints = new[]
             {

@@ -18,6 +18,22 @@ namespace HoverRacer
         /// <summary>True while the pads are on an ice run, however far it leans.</summary>
         public bool OnIceRun => RunShare > 0.5f && GroundedRays >= 2;
 
+        /// <summary>Flying after going over the top of an ice run, until it touches down.</summary>
+        public bool ThrownOff => _offRun > ThrownAfter;
+
+        private const float ThrownAfter = 0.2f; // seconds in the air: less than that is a bump
+        private const float OverTheTop = 0.4f;  // seconds the pads may brush the snow behind the wall on the way over it
+        private float _sinceRun = 999.0f;       // seconds since the pads last felt an ice run that is open at the top
+        private bool _wentOver;                 // it left the ground just after that
+        private float _offRun;                  // and seconds in the air since
+
+        private void WatchForThrow(int grounded, int runRays, float dt)
+        {
+            _sinceRun = runRays > 0 && _run != null && _run.Open ? 0.0f : _sinceRun + dt;
+            if (grounded > 0) _wentOver = _sinceRun < OverTheTop;
+            _offRun = grounded == 0 && _wentOver ? _offRun + dt : 0.0f;
+        }
+
         private void UpdateIce(float iceRays, float runRays, float share, float blend)
         {
             IceShare = Mathf.Lerp(IceShare, iceRays * share, blend);
@@ -37,7 +53,8 @@ namespace HoverRacer
         /// <summary>
         /// An ice run carries the craft along: speed across it (up or down the wall) turns
         /// into speed along it, so the craft settles on its line instead of shooting up and
-        /// over the edge. No speed is lost or won. Returns the new velocity.
+        /// over the edge. No speed is lost or won. On an open run it lets go of a car that steers
+        /// up the wall. Returns the new velocity.
         /// </summary>
         private Vector3 CarryAlong(CraftTuning t, Vector3 velocity, Vector3 normal, float dt)
         {
@@ -47,7 +64,9 @@ namespace HoverRacer
             _runAlong = along;
             Vector3 off = normal * velocity.Dot(normal), flat = velocity - off;
             float forward = flat.Dot(along);
-            Vector3 across = (flat - along * forward) * Mathf.Exp(-t.RunCarry * RunShare * dt);
+            Vector3 across = flat - along * forward;
+            float up = _run.Open && across.Y > 0.0f ? Mathf.Max(Controls.Steer * Mathf.Sign(along.Cross(normal).Y), 0.0f) : 0.0f; // steering on up the wall
+            across *= Mathf.Exp(-t.RunCarry * (1.0f - up * t.RunLetGo) * RunShare * dt);
             if (Mathf.Abs(forward) < 5.0f) return velocity;
             forward = Mathf.Sign(forward) * Mathf.Sqrt(Mathf.Max(flat.LengthSquared() - across.LengthSquared(), 0.0f));
             return off + across + along * forward;

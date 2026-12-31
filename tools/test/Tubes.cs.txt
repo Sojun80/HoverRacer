@@ -1,0 +1,77 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq;
+// The ice runs of Icefall Pass: does a clean line hold, and does a mistake throw the car out? Sends cars into the Chute, the
+// Glacier Cave and the Bowl with different drivers, and prints how high up the wall each went and what became of those that left it.
+//   godot --headless --path . res://TUBES.tscn --fixed-fps 120 -- cars=car_1,light show=1
+public partial class Tubes : Node3D
+{
+    class Hands : CarControls
+    {
+        public string Kind; public Func<int> Outside; public Func<bool> Now; double _t, _for;
+        public override void Update(HoverCraft c, double d)
+        {
+            _t += d; Throttle = 1; Steer = 0; Brake = 0; Drift = false; Boost = Kind.StartsWith("boost"); bool now = Now(); _for = now ? _for + d : 0;
+            if (!now) return; int o = Outside();
+            switch (Kind)
+            {
+                case "steer out, half": Steer = 0.5f * o; break;
+                case "steer out, full": case "boost, steer out": Steer = o; break;
+                case "steer out 0.4 s": Steer = _for < 0.4 ? o : 0; break;
+                case "steer in, full": Steer = -o; break;
+                case "steer in, a little": Steer = -0.25f * o; break;
+                case "slide in": Drift = true; Steer = -o; break;
+                case "slide out": Drift = true; Steer = o; break;
+                case "lift off": Throttle = 0; break;
+            }
+        }
+    }
+    class Run { public HoverCraft C; public LapTimer Laps; public TrackPath R; public int At, From, To, Start; public string Where, How, Car; public float V, Lean, Spare = 99, Far; public double Age, Out = -1, Back = -1, On; public int OutAt; public float OutV, OutLean, OutUp; public string End; public bool Tele; }
+    readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d;
+    TrackPath _p; readonly List<Run> _runs = new(), _done = new(); double _t;
+    static readonly string[] Kinds = { "hands off", "boost", "steer out, half", "steer out, full", "steer out 0.4 s", "boost, steer out", "steer in, a little", "steer in, full", "slide in", "slide out", "lift off" };
+    static int Side(TrackPath r, int i) { Vector3 a = r.Tangents[r.Wrap(i - 4)], b = r.Tangents[r.Wrap(i + 4)]; return a.Cross(b).Y > 0 ? 1 : -1; } // the outside of the bend: right when it turns left
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; }
+        InputSetup.EnsureActions(); _p = TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p));
+        var spots = new List<(string, TrackPath, int, int)>();
+        foreach (var r in new[] { _p, _p.Branch }) for (int i = 1; i < r.Count; i++) if (r.HasTube(i) && !r.HasTube(i - 1)) { int e = i; while (e < r.Count - 1 && r.HasTube(e)) e++; spots.Add((r == _p ? (i < 1000 ? "Chute" : "Bowl") : "Cave", r, i, e)); }
+        foreach (string id in S("cars", CarProfile.First.Id).Split(',')) foreach (var (name, r, from, to) in spots) foreach (string kind in S("kinds", string.Join(";", Kinds)).Split(';')) foreach (float v in S("speeds", "200,250,290").Split(',').Select(float.Parse))
+        {
+            var car = Array.Find(CarProfile.All, q => q.Id == id); var tune = new CraftTuning(); tune.Load("res://tuning/craft.cfg", out _, id);
+            var c = new HoverCraft(); AddChild(c); c.SetCar(car, tune); int at = Math.Max(from - 6, 1); Vector3 f = r.Tangents[at], up = r.Ups[at];
+            c.GlobalTransform = new Transform3D(Basis.LookingAt(f, up), r.Points[at] + up * 1.3f); c.LinearVelocity = f * v / 3.6f;
+            int main = r == _p ? at : _p.BranchToMain(at); var laps = new LapTimer(_p); laps.Restart(main); laps.StartClock(); int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= main) cp++;
+            foreach (var (n, val) in new (string, object)[] { ("_nextCheckpoint", cp % _p.Checkpoints.Length), ("_lastCheckpoint", cp - 1), ("_safeIndex", at), ("_safeOnBranch", r != _p), ("_onBranch", r != _p), ("_branchIndex", r != _p ? at : 0) })
+                typeof(LapTimer).GetField(n, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(laps, val);
+            var run = new Run { C = c, Laps = laps, R = r, At = at, From = from, To = to, Where = name, How = kind, Car = id, V = v };
+            bool Bends(int i) { Vector3 a = r.Tangents[r.Wrap(i - 6)], b = r.Tangents[r.Wrap(i + 6)]; return a.AngleTo(b) > 0.12f && r.Tubes[r.Wrap(i)].Curl(Side(r, i)) > 0.9f; }
+            c.Controls = new Hands { Kind = kind, Outside = () => Side(r, run.At), Now = () => run.Out < 0 && Bends(run.At) && Bends(run.At - 10) };
+            _runs.Add(run);
+        }
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        _t += d; if (_t < 0.1) return;
+        for (int k = _runs.Count - 1; k >= 0; k--)
+        {
+            var q = _runs[k]; var r = q.R; Vector3 pos = q.C.GlobalPosition; q.Age += d;
+            float best = 1e9f; int b = q.At; for (int j = q.At - 3; j <= q.At + 6; j++) { float dd = r.Points[r.Wrap(j)].DistanceSquaredTo(pos); if (dd < best) { best = dd; b = r.Wrap(j); } } q.At = b;
+            var s = r.Tubes[b]; Vector3 rel = pos - r.Points[b]; float x = rel.Dot(r.Rights[b]), y = rel.Dot(r.Ups[b]); int side = x < 0 ? -1 : 1; float past = 0, round = s.Round;
+            float lean = Math.Abs(x) > s.Floor ? Mathf.Atan2(Math.Abs(x) - s.Floor, round - y) : 0;
+            if (q.Out < 0 && s.IsTube) { if (Side(r, b) == side) { q.Lean = Math.Max(q.Lean, lean); if (s.Curl(side) > 0.9f) q.Spare = Math.Min(q.Spare, (s.Curl(side) - lean) * round); } if (Math.Abs(x) > s.HalfWidth(side) + 1.0f && (lean > s.Curl(side) || y > 2)) { q.Out = q.Age; q.OutAt = b; q.OutV = q.C.SpeedKmh; q.OutLean = lean; q.OutUp = q.C.LinearVelocity.Y; } }
+            if (A.ContainsKey("log") && q.Out >= 0 && (int)(q.Age * 120) % 12 == 0) GD.Print($"    {q.Where} {q.How} {q.V:0}: {q.Age - q.Out:0.0} s, up {q.C.GlobalTransform.Basis.Y.Y:0.00}, pads {q.C.GroundedRays}, thrown {q.C.ThrownOff}, {q.C.SpeedKmh:0} km/h, height {pos.Y:0.0}, vy {q.C.LinearVelocity.Y:0}, spin {q.C.AngularVelocity.Length():0.0}");
+            var back = A.ContainsKey("raw") ? null : q.Laps.Update(q.C, d); string end = null;
+            if (back.HasValue) end = "put back (" + q.Laps.LastEvent + ": " + q.Laps.OffReason.Split((char)40)[0] + ")";
+            if (q.Out >= 0) { past = Math.Abs(x) - (s.IsTube ? s.HalfWidth(side) : r.HalfWidth(b)); if (r.Points[b].DistanceTo(pos) < 60) q.Far = Math.Max(q.Far, past); if (q.C.OnTrack && q.C.GroundedRays >= 3) { q.On += d; if (q.On > 0.4) end = "back on the ice"; } else q.On = 0; if (q.Age - q.Out > 25) end = "STILL OUT"; }
+            else if (b >= q.To || b < q.From - 20) end = "through";
+            if (end == null && q.Age > 60) end = "slow";
+            if (end != null) { q.End = end; q.C.QueueFree(); _runs.RemoveAt(k); _done.Add(q); }
+        }
+        if (_runs.Count > 0) return;
+        foreach (var g in _done.GroupBy(q => (q.Where, q.How)).OrderBy(g => g.Key.Where).ThenBy(g => Array.IndexOf(Kinds, g.Key.How)))
+            GD.Print($"{g.Key.Where,-6}{g.Key.How,-18} left {g.Count(q => q.Out >= 0),2}/{g.Count(),-3} lean " + string.Join(" ", g.Select(q => q.Out >= 0 ? "OUT" : $"{Mathf.RadToDeg(q.Lean):0}")) + "  least room " + $"{g.Min(q => q.Spare):0.0} m");
+        if (A.ContainsKey("show")) foreach (var q in _done.Where(q => q.Out >= 0 || q.End != "through").OrderBy(q => q.Where)) GD.Print($"  {q.Where} {q.How} {q.Car} {q.V:0}: at {q.OutAt}, {q.OutV:0} km/h, lean {Mathf.RadToDeg(q.OutLean):0}, up {q.OutUp:0} m/s, {q.Far:0} m out, {q.End} after {q.Age - q.Out:0.0} s");
+        GD.Print("ends: " + string.Join(", ", _done.GroupBy(q => q.End).Select(g => $"{g.Key} {g.Count()}")));
+        GetTree().Quit(); SetPhysicsProcess(false);
+    }
+}

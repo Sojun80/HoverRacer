@@ -82,7 +82,7 @@ namespace HoverRacer
             ApplyCentralForce((wanted - gravity) * PipeShare * Mass);
         }
 
-        /// <summary>How fast to turn a craft that fell out of a pipe, so that it is the right way up well before it lands, from upside down too.</summary>
+        /// <summary>How fast to turn a craft that fell out of a pipe or flew off an ice run, so that it is the right way up well before it lands, from upside down too.</summary>
         private Vector3 RollUpright(Vector3 up, Vector3 wayUp)
         {
             float apart = up.AngleTo(wayUp);
