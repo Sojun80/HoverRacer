@@ -11,6 +11,9 @@ namespace HoverRacer
         /// <summary>A bowl of steel plates instead of ice. It drives just the same.</summary>
         public bool Steel => _path.Scrap;
 
+        /// <summary>A car that steers up the wall can fly off over the top.</summary>
+        public bool Open => _path.OpenRuns;
+
         /// <summary>A pipe that holds the car all the way round, not an ice run.</summary>
         public bool Pipe { get; private set; }
 

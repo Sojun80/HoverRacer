@@ -252,6 +252,9 @@ namespace HoverRacer
                 _velocityBefore = _spinBefore = Vector3.Zero;
                 OffRoadShare = WaterShare = SandShare = IceShare = RunShare = 0.0f;
                 _pipeNear = -1;
+                _sinceRun = 999.0f;
+                _wentOver = false;
+                _offRun = 0.0f;
                 ResetPhysicsInterpolation(); // Don't smear the craft across the map after a restart.
             }
 
@@ -432,6 +435,7 @@ namespace HoverRacer
 
             GroundedRays = grounded;
             OnTrack = onTrack;
+            WatchForThrow(grounded, runRays, dt);
             // Share of the hover pads over each kind of surface (smoothed a little, so
             // a pad flicking across an edge doesn't jolt the handling).
             float share = grounded > 0 ? 1.0f / grounded : 0.0f;
@@ -1093,7 +1097,7 @@ namespace HoverRacer
             float newYaw = Mathf.Lerp(yaw, targetYaw, blend);
 
             Vector3 tilt = angularVelocity - wayUp * yaw;
-            Vector3 level = FellFromPipe ? RollUpright(up, wayUp) : up.Cross(wayUp) * t.JetAirLevel;
+            Vector3 level = FellFromPipe || ThrownOff ? RollUpright(up, wayUp) : up.Cross(wayUp) * t.JetAirLevel;
             tilt = tilt.Lerp(level, 1.0f - Mathf.Exp(-6.0f * dt));
             AngularVelocity = tilt + wayUp * newYaw;
             _yawRate = newYaw;

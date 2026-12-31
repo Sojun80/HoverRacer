@@ -136,6 +136,7 @@ namespace HoverRacer
         public float RunGrip = 0.35f;
         public float RunFollow = 4.0f;
         public float RunCarry = 4.0f;
+        public float RunLetGo = 0.6f;     // share of it lost while steering up the wall of an ice run that is open at the top
         public float RunHold = 14.0f;
         public float PipeHoldSpeed = 30.0f;
         public float PipeHold = 40.0f;
@@ -320,6 +321,7 @@ namespace HoverRacer
             IceGrip = Mathf.Clamp(Get(file, "surface", "ice_grip", IceGrip), 0.05f, 1.0f);
             RunGrip = Mathf.Clamp(Get(file, "surface", "run_grip", RunGrip), 0.05f, 1.0f);
             RunCarry = Mathf.Clamp(Get(file, "surface", "run_carry", RunCarry), 0.0f, 20.0f);
+            RunLetGo = Mathf.Clamp(Get(file, "surface", "run_let_go", RunLetGo), 0.0f, 1.0f);
             RunHold = Mathf.Clamp(Get(file, "surface", "run_hold", RunHold), 0.0f, 60.0f);
             RunFollow = Mathf.Clamp(Get(file, "surface", "run_follow", RunFollow), 0.0f, 20.0f);
             PipeHoldSpeed = Mathf.Clamp(Get(file, "surface", "pipe_hold_speed", PipeHoldSpeed), 1.0f, 80.0f);

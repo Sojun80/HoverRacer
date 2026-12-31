@@ -217,8 +217,13 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
 
 - The faster the car takes a bend, the higher it rides up the outside wall. Slow down and it
   comes back to the floor. Steering in keeps it lower, which is the shorter line.
-- Keep the outside wall past 90 degrees (110 or so) until about 25 m after the bend, or a fast car
-  goes over the top. Gravity stays straight down: a run doesn't hold a car upside down.
+- An outside wall past 90 degrees (110 or so) holds a car whatever it does. Keep it up until about
+  25 m after the bend. Gravity stays straight down: a run doesn't hold a car upside down.
+- On Icefall Pass the Chute and the Bowl are open at the top (`OpenRuns`, and walls of only 100 and
+  96 degrees), so a mistake throws you out. Steer into the bend and the ice holds you at any speed.
+  Steer or slide up the wall, or boost without steering in, and you fly off, land in the snow and are put
+  back near where you left. `run_let_go` says how far the ice lets go of a car that steers up the wall.
+  The cave still holds you, since its walls are the tunnel, but its last bend outside can throw you.
 - The numbers are `ice_*` and `run_*` under `[surface]` and `run_tilt` under `[camera]`.
 - The code: `src/track/TrackTube.cs` (shape), `src/track/IceRun.cs` (what the car touches),
   `src/vehicle/HoverCraft.Ice.cs` (how the car drives on it), `src/track/snow/` (how it looks).

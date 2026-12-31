@@ -65,6 +65,9 @@ namespace HoverRacer
         /// <summary>The ice run's shape at each sample, or empty on a track without any.</summary>
         public readonly List<TubeSlice> Tubes = new List<TubeSlice>();
 
+        /// <summary>The ice runs of this road let a car fly off over the top: they don't save one that steers up the wall.</summary>
+        public bool OpenRuns;
+
         public bool HasTube(int i) { return Tubes.Count > 0 && Tubes[Wrap(i)].IsTube; }
 
         /// <summary>A point on the surface of the ice run at sample i, s metres across it and `up` metres off it.</summary>
