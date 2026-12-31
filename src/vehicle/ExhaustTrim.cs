@@ -11,6 +11,7 @@ namespace HoverRacer
         private static readonly Color Silver = new("#e5f4ff");
         private static readonly Color Steel = new("#756e9d");
         private static readonly Color Pink = new("#ff3298");
+        private static readonly Color Violet = new("#392557"); // Below the glitter threshold.
 
         private static Vector3 Heart(int i)
         {
@@ -37,9 +38,41 @@ namespace HoverRacer
             return Corner(edge).Lerp(Corner(edge + 1), (i % steps) / (float)steps);
         }
 
+        // A single tapered sleeve with a narrow polished lip. The dark face sits
+        // behind both layers of the illuminated star.
+        private static void StarHousing(MeshPart paint, CarNozzle nozzle)
+        {
+            int sides = 24 + 12 * paint.Detail;
+            Vector3 centre = nozzle.Centre;
+            Vector3[] Ring(float scale, float depth)
+            {
+                float radius = nozzle.Radius * scale;
+                return HullKit.Ring(centre.X, centre.Y, centre.Z + depth, radius, radius, sides, 0);
+            }
+            var root = Ring(1.08f, -0.32f);
+            var shoulder = Ring(1.03f, 0.036f);
+            var rim = Ring(1, 0.06f);
+            var face = Ring(0.95f, 0.06f);
+            var inset = Ring(0.95f, 0.04f);
+            HullKit.Cap(paint, root, Vector3.Forward, Recess);
+            HullKit.Cap(paint, inset, Vector3.Back, Recess);
+            for (int i = 0; i < sides; i++)
+            {
+                int j = (i + 1) % sides;
+                Vector3 a = (rim[i] - centre).Slide(Vector3.Back).Normalized();
+                Vector3 b = (rim[j] - centre).Slide(Vector3.Back).Normalized();
+                Vector3 u = (a + Vector3.Back).Normalized(), v = (b + Vector3.Back).Normalized();
+                paint.SmoothQuad(root[i], root[j], shoulder[j], shoulder[i], a, b, b, a, Violet);
+                paint.SmoothQuad(shoulder[i], shoulder[j], rim[j], rim[i], a, b, v, u, Violet);
+                paint.Quad(rim[i], rim[j], face[j], face[i], Vector3.Back, Silver);
+                paint.Quad(face[i], face[j], inset[j], inset[i], -a, Recess);
+            }
+        }
+
         public static void Bezel(MeshPart paint, MeshPart power, NozzleStyle style, CarNozzle nozzle)
         {
             bool heart = style == NozzleStyle.Heart;
+            if (!heart) StarHousing(paint, nozzle);
             Vector3 centre = nozzle.Centre + Vector3.Back * (heart ? 0 : 0.055f);
             for (int i = 0; i < Segments; i++)
             {
@@ -65,16 +98,10 @@ namespace HoverRacer
                 }
                 else
                 {
-                    // Fit the star into the existing circular turbine, just above its vanes.
-                    float radius = nozzle.Radius * 0.94f;
-                    Vector3 u = a.Normalized() * radius, v = b.Normalized() * radius;
-                    Vector3 lip = centre + Vector3.Back * 0.014f;
-                    paint.Quad(centre + u, centre + v, lip + v * 0.955f, lip + u * 0.955f, Vector3.Back, Steel);
-                    paint.Quad(lip + u * 0.955f, lip + v * 0.955f, centre + b * 0.89f, centre + a * 0.89f,
-                        Vector3.Back, i % 4 is 0 or 3 ? Recess : new Color("#423069"));
+                    Band(0.89f, -0.015f, 0.89f, 0, Recess);
                     Outline(power, centre, a, b);
                 }
-                Band(0.89f, heart ? 0.012f : 0, 0.83f, 0.009f, heart ? Recess : Silver);
+                Band(0.89f, heart ? 0.012f : 0, 0.83f, 0.009f, Recess);
                 Band(0.83f, 0.009f, 0.83f, 0, Steel);
                 Band(0.83f, 0, 0.51f, 0, Recess);
                 Band(0.51f, 0, 0.47f, -0.009f, Steel);

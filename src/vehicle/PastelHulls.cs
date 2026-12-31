@@ -82,11 +82,11 @@ namespace HoverRacer
             }
             foreach (CarNozzle nozzle in car.Nozzles)
             {
-                if (car.ExhaustStyle != NozzleStyle.Heart)
+                if (car.ExhaustStyle == NozzleStyle.Standard)
                 {
                     Exhaust(p, nozzle, 0.5f, 16, Iris, trim, Ink);
                 }
-                if (car.ExhaustStyle != NozzleStyle.Standard)
+                else
                 {
                     ExhaustTrim.Bezel(p, power, car.ExhaustStyle, nozzle);
                 }

@@ -676,7 +676,8 @@ namespace HoverRacer
                     {
                         disc.Tri(c, c + d0 * stretch * nr, c + d1 * stretch * nr, Vector3.Back, Colors.White);
                     }
-                    Vector3 h = c + new Vector3(0, 0, 0.12f);
+                    // Keep the additive halo behind Starling's recessed face.
+                    Vector3 h = c + Vector3.Back * (_shape.ExhaustStyle == NozzleStyle.Star ? 0.1f : 0.12f);
                     halo.Fade(h, h + d0 * (stretch * nr + spread), h + d1 * (stretch * nr + spread), 1.0f, 0.0f, 0.0f);
                 }
 
