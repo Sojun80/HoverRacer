@@ -230,6 +230,11 @@ shape blends between those lines, and 0 degrees both sides is ordinary road.
 - The ski resort is on the hill inside the lap: three groomed runs with skiers and chairlifts, a hotel over the
   village, a ski jump, lodges, an ice rink and chalets. It's all in `SnowResort.cs`, placed by x and z on the map, so
   check it again if the road moves. The hill itself is `RaiseSkiHill` in `SnowTerrain.cs`; it stays 45 m clear of any road.
+- Houses, hotel, church, people, lanterns, fences, flags and lifts are built from rounded parts (`src/detail/SmoothShape.cs`)
+  and drawn with one shader (`CraftedLook.cs`): wood, stone, thick snow, windows that look into a room, people who move.
+  The models are in `AlpineHouses.cs`, `AlpineParts.cs`, `WinterPeople.cs` and `WinterThings.cs` in `src/track/snow/`. Each
+  has a full version for close by and a simple one for further off, and DETAIL sets how far the full ones reach
+  (`CraftedCrowd.cs`; at PLAIN there are only simple ones). The `MODELS` test scene takes a picture of any of them alone.
 
 **Snowmen** (`src/track/snow/Snowmen.cs`) waddle across the village straight and the frozen lake, with a yellow sign
 150 m before each spot. Hitting one costs 10% of your speed and throws snow over your screen for about three seconds
@@ -435,7 +440,8 @@ leaves you slow.
   **Braking for a corner pays energy too:** what the brake takes off shows as a pale piece at the end of the bar, and goes in, lighting the bar
   green, as the car turns. Up to 13.5% for one corner. On a straight, off the road or while boosting it pays nothing, and slides still pay none. The numbers are in `[energy]` in craft.cfg.
 - Lap times stay top right, FPS top left, with GPU (how many milliseconds the
-  graphics card took to draw the last frame) beside it. The camera now sits a little
+  graphics card took to draw the last frame, the mirror included) and CPU (what the processor took to hand it over) beside it.
+  If both are far below 1000 / FPS, the game is waiting for something else, like the screen. The camera now sits a little
   closer (`[camera]` distance 6.5, height 2.4).
 
 ## Momentum top speed

@@ -386,6 +386,22 @@ namespace HoverRacer
                     }
                 }
 
+                // Closed at both ends of the fence.
+                foreach (bool far in new[] { false, true })
+                {
+                    if (k != (far ? line.Count - 2 : 0)) continue;
+                    Vector3 out_ = (b - a).Normalized() * (far ? 1.0f : -1.0f), end = far ? b : a;
+                    float y = far ? tb : ta;
+                    foreach (int way in new[] { -1, 1 })
+                    {
+                        for (int n = 0; n < side.Length - 1; n++)
+                        {
+                            Vector3 P(int m, float share) => new Vector3(end.X, m == 0 ? end.Y - 1.0f : y + side[m].up, end.Z) + across * side[m].out_ * way * share;
+                            st.Quad(P(n, 0), P(n, 1), P(n + 1, 1), P(n + 1, 0), out_, n < 5 ? board : white);
+                        }
+                    }
+                }
+
                 // Posts, a tube along the top of the clear part, and snow heaped on the ledge between.
                 st.Tube(Lv(a, a0.Y), a2 + Vector3.Up * 0.04f, 0.062f, 0.050f, 6, steel, true);
                 if (k == line.Count - 2) st.Tube(Lv(b, b0.Y), b2 + Vector3.Up * 0.04f, 0.062f, 0.050f, 6, steel, true);

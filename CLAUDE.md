@@ -46,7 +46,8 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
 - Pipes, driven upside down: `src/track/TrackPipe.cs` (shape), `PipeLook.cs` (looks), `src/vehicle/HoverCraft.Pipe.cs` (what holds the car). Anything that asks which way is up for a car uses `craft.WayUp`.
 - `src/brand/`: the engine makers' logos and their signs along the tracks. After moving one, run the `BRANDS` test scene.
 - `src/race/`: laps, grid, places, countdown. `Obstacles.cs`: things that get in the way in races (snowmen), and DEBUG MODE, which puts them in time trials too. `src/ai/`: AI drivers. `src/net/`: network races (UDP 24800, 24801).
-- `src/ui/`: menus and HUD. `src/ghost/`: best laps and ghosts. `src/audio/`: sound. `src/detail/`: the DETAIL steps.
+- `src/ui/`: menus and HUD. `src/ghost/`: best laps and ghosts. `src/audio/`: sound. `src/detail/`: the DETAIL steps, and
+  the parts for finely modelled scenery (`SmoothShape` builds, `CraftedLook` draws, `CraftedCrowd` places; used on Icefall Pass).
 - `src/viewer/`: the map viewer. Sojun picks an area there and pastes its text into the chat, ending in "Suggestion:". The text names
   the track file line or C# method to change. `m` are metres along the named route; a sample is 2 m. New scenery added through
   `CoastKit`, `ForestCrowd`, `DetailKit` or `CityScenery.AddMulti` gets its name and method noted by itself (`SceneryNotes`).
