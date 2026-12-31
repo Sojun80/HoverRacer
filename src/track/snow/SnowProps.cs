@@ -36,6 +36,7 @@ namespace HoverRacer
             DefineTrees(surfaces);
             _kit.Define("Rock", Rock(), paint, true, 520.0f);
             Buildings();
+            Ridges();
             Pines();
             Rocks();
             _kit.Commit(_parent);
@@ -92,7 +93,7 @@ namespace HoverRacer
             {
                 Vector2 p = _land.Min + new Vector2(_random.Randf() * size.X, _random.Randf() * size.Y);
                 float road = _land.FromRoad(p.X, p.Y);
-                if (road < 11.0f || _land.OnLake(p.X, p.Y) > 0.02f || _land.UnderCaveSnow(p)) continue;
+                if (road < 11.0f || _land.OnLake(p.X, p.Y) > 0.02f || _land.UnderCaveSnow(p) || BesideBank(p)) continue;
                 Vector3 at = Ground(p);
                 float thick = noise.GetNoise2D(p.X, p.Y) + (NearPines(p) ? 0.55f : 0.0f) - Mathf.Max(at.Y - 118.0f, 0.0f) * 0.014f; // thins out higher up
                 bool hill = p.DistanceTo(SnowTerrain.SkiHill) < SnowTerrain.SkiHillReach;
@@ -134,7 +135,7 @@ namespace HoverRacer
             {
                 Vector2 p = _land.Min + new Vector2(_random.Randf() * size.X, _random.Randf() * size.Y);
                 float road = _land.FromRoad(p.X, p.Y);
-                if (road < 13.0f || road > 190.0f || _land.OnLake(p.X, p.Y) > 0.02f || !Free(p, 3.0f) || _land.UnderCaveSnow(p)) continue;
+                if (road < 13.0f || road > 190.0f || _land.OnLake(p.X, p.Y) > 0.02f || !Free(p, 3.0f) || _land.UnderCaveSnow(p) || BesideBank(p)) continue;
                 float big = _random.RandfRange(0.9f, 3.4f);
                 Vector3 at = Ground(p) + Vector3.Up * big * 0.15f;
                 var t = new Transform3D(Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(new Vector3(big, big * _random.RandfRange(0.6f, 1.0f), big * _random.RandfRange(0.8f, 1.3f))), at);

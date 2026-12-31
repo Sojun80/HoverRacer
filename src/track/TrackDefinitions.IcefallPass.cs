@@ -55,7 +55,7 @@ namespace HoverRacer
                 .RoadWidth(lip, 22.0f).RoadWidth(landing - 2.0f, 32.0f).RoadWidth(landing + 50.0f, 32.0f)
                 .RoadWidth(m.Chute - 80.0f, 24.0f).RoadWidth(m.ChuteEnd + 110.0f, 24.0f)
                 .RoadWidth(m.Fork, 30.0f).RoadWidth(m.Fork + 20.0f, 30.0f)
-                .RoadWidth(m.Lake + 20.0f, 34.0f).RoadWidth(m.LakeEnd, 34.0f)
+                .RoadWidth(m.Lake + 20.0f, 34.0f).RoadWidth(m.LakeMid, 32.0f).RoadWidth(m.LakeTurn, 27.0f).RoadWidth(m.LakeEnd, 27.0f)
                 .RoadWidth(m.Join - 15.0f, 30.0f).RoadWidth(m.Join + 6.0f, 30.0f)
                 .RoadWidth(m.Moraine, 20.0f).RoadWidth(m.Moraine2, 18.0f).RoadWidth(m.Moraine2End, 18.0f)
                 .RoadWidth(m.Moraine3End, 17.0f).RoadWidth(m.Dogleg, 18.0f).RoadWidth(m.DoglegEnd, 20.0f)
@@ -64,7 +64,8 @@ namespace HoverRacer
             BankCorner(b, m.Pines, m.PinesEnd, -6.0f, 25.0f);
             BankCorner(b, m.Hairpin, m.HairpinEnd, 9.0f, 26.0f);
             BankCorner(b, m.Hairpin2, m.Hairpin2End, -9.0f, 26.0f);
-            BankCorner(b, m.Lake, m.LakeEnd, -3.0f, 45.0f);
+            BankCorner(b, m.Lake, m.LakeMid, -3.0f, 45.0f);
+            BankCorner(b, m.LakeTurn + 8.0f, m.LakeEnd, -5.0f, 24.0f);
             BankCorner(b, m.Moraine, m.MoraineEnd, 5.0f, 22.0f);
             BankCorner(b, m.Moraine2, m.Moraine2End, -8.0f, 22.0f);
             BankCorner(b, m.Moraine3, m.Moraine3End, 5.0f, 20.0f);
@@ -108,22 +109,27 @@ namespace HoverRacer
             path.OutOfPlay = p => false; // no fence line, but quick help for a car that is lost off the road
             path.Checkpoints = new[]
             {
-                0, At(m.PinesEnd), At(m.HairpinEnd), At(m.Hairpin2End), At(landing + 60.0f), At(m.Bend1End), At(m.Bend2End), At(m.ChuteEnd + 40.0f), At(m.Fork - 20.0f),
-                At(m.LakeEnd - 60.0f), At(m.Join + 40.0f), At(m.Moraine2 + 40.0f), At(m.Moraine3End), At(m.DoglegEnd), At(m.BowlEnd),
+                0, At(m.PinesEnd), Middle(m.Hairpin, m.HairpinEnd), At(m.HairpinEnd), Middle(m.Hairpin2, m.Hairpin2End), At(m.Hairpin2End), At(landing + 60.0f), At(m.Bend1End), At(m.Bend2End), At(m.ChuteEnd + 40.0f), At(m.Fork - 20.0f),
+                Middle(m.LakeTurn, m.LakeEnd), At(m.Join + 40.0f), At(m.Moraine2 + 40.0f), At(m.Moraine3End), At(m.DoglegEnd), At(m.BowlEnd),
             };
+            // The middle of each of these bends has to be driven round: clip the inside, but don't cut across.
+            path.TightGates.AddRange(new[] { Middle(m.Hairpin, m.HairpinEnd), Middle(m.Hairpin2, m.Hairpin2End), Middle(m.LakeTurn, m.LakeEnd) });
             AddCorner(path, m.Pines, m.PinesEnd, right, false);
             AddCorner(path, m.Hairpin, m.HairpinEnd, left, true);
             AddCorner(path, m.Hairpin2, m.Hairpin2End, right, true);
-            AddCorner(path, m.Lake, m.LakeEnd, right, false);
+            AddCorner(path, m.Lake, m.LakeMid, right, false);
+            AddCorner(path, m.LakeTurn, m.LakeEnd, right, false);
+            path.Corners[^1] = path.Corners[^1] with { Arrows = true };
             AddCorner(path, m.Moraine, m.MoraineEnd, left, false);
             AddCorner(path, m.Moraine2, m.Moraine2End, right, false);
             AddCorner(path, m.Moraine3, m.Moraine3End, left, false);
             AddCorner(path, m.Dogleg, m.DoglegEnd, left, false);
             path.BrakeBoards.Add(At(m.Hairpin));
             path.BrakeBoards.Add(At(m.Hairpin2));
+            path.BrakeBoards.Add(At(m.LakeTurn));
 
             // Slick ice: the whole of the lake, and patches elsewhere that leave a dry line past them.
-            AddIce(path, m.Fork + 30.0f, m.LakeEnd + 70.0f, 0.0f, 0.0f);
+            AddIce(path, m.Fork + 72.0f, m.LakeEnd + 70.0f, 0.0f, 0.0f);
             AddIce(path, m.Pines + 12.0f, m.PinesEnd + 6.0f, 4.5f, 10.0f);          // inside of the bend through the pines
             AddIce(path, m.HairpinEnd + 25.0f, m.HairpinEnd + 85.0f, 3.5f, 9.0f);   // where a wide exit from the first hairpin ends up
             AddIce(path, m.Moraine2 + 30.0f, m.Moraine2End - 6.0f, -3.5f, 9.0f);    // outside of the moraine's big bend
@@ -148,7 +154,19 @@ namespace HoverRacer
             path.Snowfields.Village = (At(m.End - 216.0f), At(m.Pines - 20.0f));
             path.Snowfields.Stadium = (At(m.Bowl - 20.0f), At(m.BowlEnd + 60.0f));
             path.Snowfields.Pines = (At(m.Pines - 60.0f), At(m.Hairpin2End + 80.0f));
-            path.Snowfields.Snowmen = new[] { (At(m.Pines - 122.0f), 4, 32.0f), (At(m.LakeEnd - 132.0f), 6, 54.0f) };
+            path.Snowfields.Snowmen = new[] { (At(m.Pines - 122.0f), 4, 32.0f), (At(m.Lake + 150.0f), 6, 54.0f) };
+            path.Snowfields.Frame = new Rect2(-99.192055f, -727.39435f, 1077.8043f, 1021.3833f);
+            // Closed to a straight run across: ridges with rocks and trees between the two legs of each hairpin.
+            path.Snowfields.Ridges = new[]
+            {
+                new SnowRidge { Bend = Middle(m.Hairpin, m.HairpinEnd), From = 30, To = 46, Tall = 7.0f },
+                new SnowRidge { Bend = Middle(m.Hairpin2, m.Hairpin2End), From = 27, To = 78, Tall = 9.0f },
+                new SnowRidge { Bend = Middle(m.LakeTurn, m.LakeEnd), From = 34, To = 60, Tall = 3.0f },
+            };
+            // A trial, on the first hairpin only: no wall on the outside, and snow banked up level with the road.
+            path.SideBanks.Add(new SideBank { From = At(m.Hairpin) - 30, To = At(m.HairpinEnd) + 26, Side = right, Width = 24.0f });
+            path.ForkSigns = true;
+            path.OpenMeet = true;
             AddGlacierCave(path, b, m, lake);
             return path;
         }
@@ -172,9 +190,9 @@ namespace HoverRacer
                 a[3] = b.Straight(60.0f).Distance;
                 a[4] = b.Arc(58.0f, -85.0f).Distance;
                 a[5] = b.Straight(40.0f).Distance;
-                a[6] = b.Arc(62.0f, turn - 30.0f - 105.0f + 85.0f - 20.0f).Distance;
+                a[6] = b.Arc(62.0f, turn - 30.0f - 105.0f + 85.0f - 30.0f).Distance;
                 a[7] = b.Straight(y).Distance;
-                a[8] = b.Arc(130.0f, 20.0f).Straight(6.0f).Distance;
+                a[8] = b.Arc(80.0f, 30.0f).Straight(6.0f).Distance;
                 return b;
             }
 
@@ -195,8 +213,8 @@ namespace HoverRacer
                 .Tube(a[6] + 6.0f, 3.5f, high, low)
                 .Tube(a[6] + 26.0f, 3.5f, high, 25.0f)
                 .Tube(a[6] + 52.0f, 3.5f, 85.0f, 20.0f)
-                .Tube(a[7] - 32.0f, 3.5f, 40.0f, 20.0f)
-                .Tube(a[7] - 4.0f, width * 0.5f, 0.0f, 0.0f);
+                .Tube(a[7] - 38.0f, 3.5f, 40.0f, 20.0f)
+                .Tube(a[7] - 10.0f, width * 0.5f, 0.0f, 0.0f); // plain road before it meets the main one, so nothing lies on top of anything
             TrackPath cave = branch.Build("The Glacier Cave", width, 0.0f, 1);
             cave.Snow = true;
             // Only the first bend of the cave: with more speed than that its last bend throws the car out.
@@ -205,6 +223,8 @@ namespace HoverRacer
             path.Snowfields.CaveFrom = At(a[1] - 6.0f);
             path.Snowfields.CaveTo = At(a[6] + 2.0f);
         }
+
+        private static int Middle(float from, float to) { return At((from + to) * 0.5f); }
 
         /// <summary>Slick ice from one distance to another, `centre` metres right of the middle. No width = the whole road.</summary>
         private static void AddIce(TrackPath path, float from, float to, float centre, float width)
@@ -225,7 +245,7 @@ namespace HoverRacer
         /// <summary>Distances round Icefall Pass where each part starts and ends.</summary>
         private class IcefallMarks
         {
-            public float Pines, PinesEnd, Hairpin, HairpinEnd, Hairpin2, Hairpin2End, Jump, Chute, Bend1End, Bend2, Bend2End, Bend3, ChuteEnd, Fork, Lake, LakeEnd, Join;
+            public float Pines, PinesEnd, Hairpin, HairpinEnd, Hairpin2, Hairpin2End, Jump, Chute, Bend1End, Bend2, Bend2End, Bend3, ChuteEnd, Fork, Lake, LakeMid, LakeTurn, LakeEnd, Join;
             public float Moraine, MoraineEnd, Moraine2, Moraine2End, Moraine3, Moraine3End, Dogleg, DoglegEnd, Bowl, BowlEnd, End;
         }
 
@@ -245,10 +265,14 @@ namespace HoverRacer
             m.Bend2End = b.Arc(65.0f, -140.0f).Distance;
             m.Bend3 = b.Straight(70.0f).Distance;
             m.ChuteEnd = b.Arc(80.0f, 95.0f).Distance;
-            m.Lake = b.Straight(260.0f).Distance;
-            m.Fork = m.Lake - 90.0f;
-            m.LakeEnd = b.Arc(200.0f, 120.0f).Distance;
-            m.Moraine = b.Straight(300.0f).Distance;
+            // The lake: a long easy bend that swings out wide, then a sharper one. The two straights are cut
+            // so that the cave and everything after the lake stay where they are whatever the bends do.
+            m.Fork = m.ChuteEnd + 170.0f;
+            m.Lake = b.Straight(263.10881f).Distance;
+            m.LakeMid = b.Arc(260.0f, 50.0f).Distance;
+            m.LakeTurn = b.Straight(40.0f).Distance;
+            m.LakeEnd = b.Arc(62.0f, 70.0f).Distance;
+            m.Moraine = b.Straight(421.97121f).Distance;
             m.Join = m.Moraine - 40.0f;
             m.MoraineEnd = b.Arc(120.0f, -45.0f).Distance;
             m.Moraine2 = b.Straight(40.0f).Distance;

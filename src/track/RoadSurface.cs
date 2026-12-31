@@ -57,9 +57,21 @@ namespace HoverRacer
             {
                 st.SetNormal(path.Ups[k]);
                 st.SetUV(new Vector2(u, v));
-                st.SetCustom(0, new Color(onLeft ? -path.LeftEdge[k] : path.HalfWidth(k), along + (far ? length : 0.0f), path.HalfWidth(k), path.LeftEdge[k]));
-                st.SetCustom(1, far ? left1 : left0);
-                st.SetCustom(2, far ? right1 : right0);
+                if (main.Snow)
+                {
+                    // The marks run on where two roads join, and the snow lies at the outer edges only: the metres to those are in CUSTOM1 and 2.
+                    RoadJoin.Spot spot = RoadJoin.At(main, path, k, onLeft, along + (far ? length : 0.0f));
+                    st.SetCustom(0, new Color(spot.Across, spot.Along, spot.Half, path.LeftEdge[k]));
+                    st.SetCustom(1, new Color(spot.ToLeft / 64.0f, 0, 0, 0));
+                    st.SetCustom(2, new Color(spot.ToRight / 64.0f, 0, 0, 0));
+                }
+                else
+                {
+                    st.SetCustom(0, new Color(onLeft ? -path.LeftEdge[k] : path.HalfWidth(k), along + (far ? length : 0.0f), path.HalfWidth(k), path.LeftEdge[k]));
+                    st.SetCustom(1, far ? left1 : left0);
+                    st.SetCustom(2, far ? right1 : right0);
+                }
+
                 st.SetCustom(3, laid);
                 st.AddVertex(p);
             }

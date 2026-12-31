@@ -248,15 +248,17 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 " + RoadSurface.Common + @"
 varying vec4 at;
+varying vec2 room; // metres to the left and right edge
 varying vec3 up_view;
 varying vec3 right_view;
 void vertex() {
     at = CUSTOM0;
+    room = vec2(CUSTOM1.r, CUSTOM2.r) * 64.0;
     up_view = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
     right_view = (MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz;
 }
 void fragment() {
-    float side = at.x, along = at.y, wx = fwidth(at.x), wy = fwidth(at.y), edge = at.z - abs(side);
+    float side = at.x, along = at.y, wx = fwidth(at.x), wy = fwidth(at.y), edge = min(room.x, room.y);
     vec4 g = texture(grain, at.xy / 3.0), w = texture(wear, at.xy / vec2(31.0, 47.0)), w2 = texture(wear, at.xy / vec2(9.0, 21.0) + 0.37);
     float stripe = bars(along, wy, 8.0, 4.0);
     vec3 tar = vec3(0.070, 0.082, 0.108) * mix(0.86, 1.14, stripe) * mix(0.75, 1.2, w.r) * (0.5 + 1.0 * g.b);

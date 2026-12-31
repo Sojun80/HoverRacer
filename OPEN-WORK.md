@@ -9,7 +9,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 | --- | --- | --- |
 | Pipe Oval (map 9), a test track with pipes to drive upside down in. Build 24: the way out unrolls into flat road, on top of `cloud/icefall-solid-5yi321` | `cloud/rustfall-pipe` | Sojun to drive it |
 | Start boost, GET READY, 30% energy at the start, 10% slower refill, less speed lost off the gas (build 20), and one menu step for each push of the stick (build 21), on top of `cloud/rustfall-pipe` | `cloud/start-boost-wjbzi1` | Sojun to drive it |
-| Icefall Pass: bugs (build 22), snowmen (23), ice runs you can fly out of (25). Next: a ramp of snow back on to the road and a harder lake bend (26), then crowds, skiers and snowmobiles. On top of `cloud/rustfall-pipe` (24) | `cloud/icefall-solid-5yi321` | Sojun to drive it |
+| Icefall Pass: bugs (build 22), snowmen (23), ice runs you can fly out of (25), a bank of snow back on to the road, a harder lake bend, no cut across the hairpins, and a new fork and merge (26). Next: crowds, skiers and snowmobiles. On top of `cloud/rustfall-pipe` (24) | `cloud/icefall-solid-5yi321` | Sojun to drive it |
 | Icefall Pass music and ice sounds, other cars' engines | `snow-sound` | Sojun to listen. No sound demos until then |
 | Build 18, on top of `cc/car-detail`: Rustfall's turn signs off the road, and tyres and wrecks that give way | `cloud/rustfall-props-mepqzj` | Sojun to drive it, then a merge decision |
 
@@ -67,6 +67,7 @@ and names for the places its scenery is tied to.
 
 - **Figure 8:** nothing for the road, except a jump whose flight crosses another road.
 - **Redbark Hollow:** moved. Still in C#, placed by `mark` lines: the log, mill, creek and pond. Woods, ferns, fences and signs follow the road by themselves.
+- **Forks and merges on the other maps:** Redbark Hollow and Rustfall draw a road edge right through the place where the routes meet, as Icefall Pass did (from the code, not looked at yet). `RoadJoin.cs` and `ForkSigns.cs` are made to be shared; each map's road shader has to read the two new numbers first.
 - **Icefall Pass:** the ice runs point by point (whole bowls are in the language now, with `look scrap` only), pads up a wall, and the marks for the lake, cave, village and stadium.
 - **Riviera Keys:** the sea, its 14 or so named places (hotel, tunnel, bridge), boulders, and the strips to slide onto beside open edges.
 - **Rustfall Waste City:** moved, with a new layout.

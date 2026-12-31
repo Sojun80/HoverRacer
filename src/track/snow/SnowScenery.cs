@@ -67,11 +67,13 @@ namespace HoverRacer
                 }
             }
 
+            SnowDrifts.Add(snow, roads);
             AddBarrierBody(snow, roads);
             AddPoles(snow, roads);
             AddCrevasseEdges(snow, path, land);
             if (path.Branch != null) AddCave(snow, path, land, solid, lit);
             AddSigns(snow, path, solid, lit);
+            CornerArrows.Add(snow, path);
             CoastKit.Show(snow, "Boards", _boards, lit);
             CoastKit.Show(snow, "Structures", solid, painted, true);
             snow.AddChild(new Snowfall { Name = "Snowfall" });
@@ -106,13 +108,14 @@ namespace HoverRacer
                 {
                     List<float> walls = side < 0 ? path.LeftWalls : path.RightWalls;
                     if (walls[i] < 0.0f) continue; // the other route joins here, or it is an ice run
+                    if (path.BankBeside(i, side) != null) { walls[i] = 0.0f; continue; }
                     bool keep = false;
                     foreach (TrackCorner c in path.Corners) keep |= path.WallSharpTurns && c.Braking && side == -c.Direction && i >= c.From - 15 && i <= c.To + 10;
                     if (main.Branch != null)
                     {
                         int split = path == main ? main.SplitMain : main.SplitBranch, meet = path == main ? main.MeetMain : main.MeetBranch;
                         bool facing = side == (path == main ? 1 : -1);
-                        keep |= facing && ((i >= split && i < split + ForkKeep) || (i > meet - ForkKeep && i <= meet));
+                        keep |= facing && ((i >= split && i < split + ForkKeep) || (!main.OpenMeet && i > meet - ForkKeep && i <= meet));
                         keep |= path != main && path.WallTunnelEntries && i >= split && i < main.Snowfields.CaveFrom; // into the cave
                     }
 
@@ -267,7 +270,8 @@ namespace HoverRacer
             float H(float d) { Vector3 q = start + right * d; return land.Height(q.X, q.Z); }
             float reach = VergeMin;
             float drop = start.Y - H(reach);
-            if (drop > 3.0f) reach = Mathf.Min(VergeMax, Mathf.Max(VergeMin, drop * (run ? 0.9f : 1.3f)));
+            if (path.BankBeside(k, side) is SideBank bank) reach = bank.Width; // banked up level with the road, and long enough to be gentle
+            else if (drop > 3.0f) reach = Mathf.Min(VergeMax, Mathf.Max(VergeMin, drop * (run ? 0.9f : 1.3f)));
             reach = RoomFor(roads, path, k, start, right, reach, start.Y - drop);
             var row = new Vector3[Across + 1];
             row[0] = start;
@@ -488,9 +492,11 @@ namespace HoverRacer
             AddPost(path, at, -half, 11.0f, White, paint);
             AddPost(path, at, right, 11.0f, White, paint);
 
+            if (path.ForkSigns) ForkSigns.Add(snow, path, EdgeColor, AlternateColor);
             SurfaceTool glow = CoastKit.Begin();
-            for (int end = 0; end < 2; end++)
+            for (int end = path.ForkSigns ? 1 : 0; end < 2; end++)
             {
+                if (end == 1 && path.OpenMeet) continue;
                 (Vector3 tip, Vector3 main, Vector3 side, Vector3 up, float _) = path.Nose(end == 0);
                 foreach (Vector3 to in new[] { main, side })
                 {

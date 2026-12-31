@@ -59,6 +59,8 @@ namespace HoverRacer
 
         /// <summary>Omit the fork dividers and outside wall connectors on open elevated streets.</summary>
         public bool OpenJunctions;
+        /// <summary>No walls and no wedge where the routes meet again: the ground between them runs level with both, so a car there just drives on.</summary>
+        public bool OpenMeet;
 
         /// <summary>True for a road with two ends (an alternate route) instead of a closed loop.</summary>
         public bool Open;
@@ -87,6 +89,22 @@ namespace HoverRacer
         // harder ones can drop them): the outside of braking corners, and the lead-in
         // to each tunnel mouth.
         public bool WallSharpTurns = true;
+        /// <summary>Stretches with no wall where the ground is banked up level with the road's edge, so a car that ran wide can steer back on.</summary>
+        public readonly List<SideBank> SideBanks = new List<SideBank>();
+        /// <summary>Checkpoints that have to be passed close to the road: in the middle of a bend, to stop a cut right across it.</summary>
+        public readonly List<int> TightGates = new List<int>();
+        /// <summary>Arrows on the road before the fork, and a tall solid divider in it (ForkSigns.cs).</summary>
+        public bool ForkSigns;
+
+        /// <summary>Which way the road bends at a sample: 1 right, -1 left.</summary>
+        public int BendAt(int i) => Tangents[Wrap(i - 4)].Cross(Tangents[Wrap(i + 4)]).Y < 0.0f ? 1 : -1;
+
+        /// <summary>The bank beside this sample, or null.</summary>
+        public SideBank? BankBeside(int i, int side)
+        {
+            foreach (SideBank b in SideBanks) if (b.Side == side && i >= b.From && i <= b.To) return b;
+            return null;
+        }
         public bool WallTunnelEntries = true;
         /// <summary>Puddles and drifted sand lying on the road.</summary>
         public readonly List<RoadPatch> Patches = new List<RoadPatch>();
@@ -315,6 +333,7 @@ namespace HoverRacer
     /// <summary>A signposted corner, by sample index. Direction is +1 for a right turn, -1 for left.</summary>
     public struct TrackCorner
     {
+        public bool Arrows; // boards with >> standing back from the outside, for a bend with no wall to hang them on
         public int From;
         public int To;
         public int Direction;
