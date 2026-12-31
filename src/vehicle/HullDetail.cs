@@ -20,6 +20,8 @@ namespace HoverRacer
                 var ring = new Ring(shape.JetMount(j, paint.Detail), b.X * shape.JetRadius, b.Z * shape.JetRadius, b.Y);
                 JetRim(ring, paint);
             }
+            // Flamingo's heart shells include their own flared lips.
+            if (shape.ExhaustStyle == NozzleStyle.Heart) return;
             foreach (CarNozzle n in shape.Nozzles)
             {
                 var ring = new Ring(n.Centre, Vector3.Right * n.Radius * n.Stretch.X,

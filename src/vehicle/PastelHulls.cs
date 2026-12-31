@@ -28,9 +28,10 @@ namespace HoverRacer
         public static readonly CarShape Flamingo = new()
         {
             HalfSpan = 1.4f, WidestZ = 1.13f, RearZ = 2.02f,
-            Accent = new("#85f6ff"), Flame = new("#ff85d8"),
+            Accent = new("#85f6ff"), Flame = new("#ff3da3"),
             Jets = Mounts(1.01f, 0.38f, -1.03f, 1.05f, 0.47f, 1.12f), JetRadius = 0.14f,
-            Nozzles = new[] { new CarNozzle(-0.44f, 0, 2.02f, 0.19f), new CarNozzle(0.44f, 0, 2.02f, 0.19f) },
+            ExhaustStyle = NozzleStyle.Heart,
+            Nozzles = new[] { new CarNozzle(-0.408f, 0.06f, 2.02f, 0.245f), new CarNozzle(0.408f, 0.06f, 2.02f, 0.245f) },
             Hull = Coupe, Glitter = true
         };
 
@@ -38,6 +39,7 @@ namespace HoverRacer
         {
             HalfSpan = 1.64f, WidestZ = 1.78f, RearZ = 2.18f, TrailGap = 0.42f,
             Accent = new("#ff79ed"), Flame = new("#98dfff"),
+            ExhaustStyle = NozzleStyle.Star,
             Jets = Mounts(0.93f, 0.34f, -0.61f, 1.15f, 0.51f, 0.94f), JetRadius = 0.15f,
             Nozzles = new[]
             {
@@ -71,16 +73,23 @@ namespace HoverRacer
             }, 0.49f);
         }
 
-        private static void Hardware(MeshPart p, CarShape car, Color trim)
+        private static void Hardware(MeshPart p, MeshPart power, CarShape car, Color trim)
         {
-            p.Side = 1;
+            p.Side = power.Side = 1;
             for (int i = 0; i < car.Jets.Length; i++)
             {
                 JetPod(p, i, car.Jets[i], car.JetRadius, 0.23f, Iris, trim, Ink);
             }
             foreach (CarNozzle nozzle in car.Nozzles)
             {
-                Exhaust(p, nozzle, 0.5f, 16, Iris, trim, Ink);
+                if (car.ExhaustStyle != NozzleStyle.Heart)
+                {
+                    Exhaust(p, nozzle, 0.5f, 16, Iris, trim, Ink);
+                }
+                if (car.ExhaustStyle != NozzleStyle.Standard)
+                {
+                    ExhaustTrim.Bezel(p, power, car.ExhaustStyle, nozzle);
+                }
             }
         }
 
@@ -226,7 +235,7 @@ namespace HoverRacer
                         root + d * 0.052f - v * 0.023f, Vector3.Right, Gold);
                 }
             }
-            Hardware(p, Chickadee, Pearl);
+            Hardware(p, power, Chickadee, Pearl);
         }
 
         private static void Coupe(MeshPart p, MeshPart g, MeshPart light, MeshPart power)
@@ -269,7 +278,7 @@ namespace HoverRacer
                     new(1.23f, -0.12f, -1.46f), new(0, -0.12f, -1.6f), new(0, -0.12f, -2.18f) },
                     0.04f, Ink, Ink, Chrome, 0.024f, 0, 4);
             }
-            Hardware(p, Flamingo, Gold);
+            Hardware(p, power, Flamingo, Gold);
         }
 
         private static void Interceptor(MeshPart p, MeshPart g, MeshPart light, MeshPart power)
@@ -310,7 +319,7 @@ namespace HoverRacer
                 Star(p, pod, 2.91f, 1.74f, 0.049f, Pearl);
                 Star(p, pod, 3.43f, 2.04f, 0.039f, Pearl);
             }
-            Hardware(p, Starling, Sky);
+            Hardware(p, power, Starling, Sky);
         }
     }
 }

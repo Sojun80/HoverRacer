@@ -116,8 +116,8 @@ keyboard or controller. It's remembered. Each car has its own best times and gho
 - **Magpie Offset:** the sidecar with a small booster on the other side. Smooth slides, and the second boost comes early.
 
 - **Chickadee** has a sky-blue bubble body and daisy badges. Quick starts and sharp turns make up for a lower top speed.
-- **Flamingo** has a hot-pink body and twin stripes. Balanced steering and acceleration with a little more braking bite.
-- **Starling** has violet wings and three exhausts. Turn in early and give it a long straight to reach top speed.
+- **Flamingo** has twin stripes and heart-shaped exhausts with pink flames. Balanced steering and acceleration with a little more braking bite.
+- **Starling** has violet wings and three turbines with glowing star rings. Turn in early and give it a long straight to reach top speed.
 
 `tuning/craft.cfg` holds the Kingfisher's handling. The other thirteen start from the same numbers and
 change what's in their own sections at the end, such as `[light.drive]` and `[osprey.boost]`.
