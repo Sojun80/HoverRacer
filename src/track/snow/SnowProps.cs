@@ -16,7 +16,6 @@ namespace HoverRacer
         private readonly TrackPath _path;
         private readonly TrackPath[] _roads;
         private readonly SnowTerrain _land;
-        private readonly CoastKit _kit = new CoastKit();
         private readonly ForestCrowd _trees = new ForestCrowd { Name = "Spruces", Square = 120.0f };
         private readonly CraftedCrowd _crowd = new CraftedCrowd { Name = "Crafted" };
         private readonly RandomNumberGenerator _random = new RandomNumberGenerator { Seed = 77 };
@@ -38,17 +37,15 @@ namespace HoverRacer
 
         public void Place(DetailSet surfaces)
         {
-            StandardMaterial3D paint = CoastKit.Paint();
             Crafted = CraftedLook.Make(true);
             _people = CraftedLook.Make(false, true);
             surfaces.Follow(Crafted);
             surfaces.Follow(_people);
             DefineTrees(surfaces);
-            _kit.Define("Rock", Rock(), paint, true, 520.0f);
+            for (int k = 0; k < 3; k++) _crowd.Define("Rock" + k, Rock(k, true), Rock(k, false), SnowScenery.Ground, 110.0f, 520.0f, 60.0f);
             Buildings();
             Pines();
             Rocks();
-            _kit.Commit(_parent);
             _trees.Commit();
             _parent.AddChild(_trees);
             _crowd.Commit();
@@ -86,12 +83,23 @@ namespace HoverRacer
             Tree("SpruceYoung", 4.4f, 1.4f, 0.35f, 8, 7, 0.65f, 3);
         }
 
-        private static Mesh Rock()
+        /// <summary>
+        /// A boulder: a lump cut by a few flat faces and roughened. It wears the land's own material, so it's
+        /// bare rock where it's steep and white where snow can lie.
+        /// </summary>
+        private static Mesh Rock(int kind, bool fine)
         {
-            var s = new Shape();
-            float Lump(Vector3 d) => 0.86f + 0.16f * Mathf.Sin(d.X * 5.1f + d.Z * 3.3f) + 0.10f * Mathf.Sin(d.Y * 7.7f + d.X * 4.0f);
-            s.Ball(Vector3.Zero, Vector3.One * 2.0f, 9, 6, Shape.Of(new Color(0.34f, 0.36f, 0.42f), 1.0f), -1.0f, 1.0f, Lump);
-            s.Ball(new Vector3(0, 0.10f, 0), Vector3.One * 2.0f, 9, 3, Shape.Of(White, 1.0f), 0.55f, 1.0f, Lump);
+            var s = new SmoothShape();
+            var random = new RandomNumberGenerator { Seed = (ulong)(kind * 7 + 3) };
+            var rough = new FastNoiseLite { Seed = kind, Frequency = 0.9f };
+            var cuts = new (Vector3 way, float at)[9];
+            for (int k = 0; k < cuts.Length; k++) cuts[k] = (new Vector3(random.RandfRange(-1, 1), random.RandfRange(-0.4f, 1), random.RandfRange(-1, 1)).Normalized(), random.RandfRange(0.62f, 0.90f));
+            s.Ball(Vector3.Zero, Vector3.One * 2.0f, fine ? 22 : 9, fine ? 14 : 6, Colors.Black, -1.0f, 1.0f, d =>
+            {
+                float r = 1.06f;
+                foreach (var (way, at) in cuts) { float to = d.Dot(way); if (to > 0.05f) r = Mathf.Min(r, at / to); }
+                return r + 0.10f * rough.GetNoise3D(d.X, d.Y, d.Z) + (fine ? 0.05f * rough.GetNoise3D(d.X * 3.1f, d.Y * 3.1f, d.Z * 3.1f) : 0.0f);
+            });
             return s.Done();
         }
 
@@ -150,7 +158,7 @@ namespace HoverRacer
                 float big = _random.RandfRange(0.9f, 3.4f);
                 Vector3 at = Ground(p) + Vector3.Up * big * 0.15f;
                 var t = new Transform3D(Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(new Vector3(big, big * _random.RandfRange(0.6f, 1.0f), big * _random.RandfRange(0.8f, 1.3f))), at);
-                _kit.Add("Rock", t, Colors.White);
+                _crowd.Add("Rock" + Mathf.Min((int)(Dice(at, 9) * 3.0f), 2), t, Colors.White);
                 if (road < 60.0f) _solid.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = big * 0.85f }, Position = at });
                 _taken.Add((p, big));
             }
