@@ -35,10 +35,10 @@ namespace HoverRacer
             StandardMaterial3D paint = CoastKit.Paint();
             DefineTrees(surfaces);
             _kit.Define("Rock", Rock(), paint, true, 520.0f);
-            Buildings();
+            Buildings(surfaces);
             Pines();
             Rocks();
-            _kit.Commit(_parent);
+            _kit.Commit(_parent, surfaces);
             _trees.Commit();
             _parent.AddChild(_trees);
             _parent.AddChild(_solid);
@@ -145,15 +145,15 @@ namespace HoverRacer
         private static readonly Color Log = new Color(0.45f, 0.27f, 0.15f), Plaster = new Color(0.93f, 0.89f, 0.80f), Stone = new Color(0.50f, 0.49f, 0.50f);
         private static readonly Color Lamp = new Color(1.0f, 0.78f, 0.42f);
 
-        private void Buildings()
+        private void Buildings(DetailSet surfaces)
         {
             StandardMaterial3D paint = CoastKit.Paint(), lit = CoastKit.Glow();
-            _kit.Define("Chalet", Chalet(false), paint, true, 700.0f);
-            _kit.Define("ChaletLights", Chalet(true), lit, false, 700.0f);
+            _kit.Define("Chalet", surfaces.Vary(tier => Chalet(false, tier)), paint, true, 700.0f);
+            _kit.Define("ChaletLights", surfaces.Vary(tier => Chalet(true, tier)), lit, false, 700.0f);
             _kit.Define("Church", Church(false), paint, true);
             _kit.Define("ChurchLights", Church(true), lit, false);
             _kit.Define("Flag", Flag(), paint, true, 500.0f);
-            _kit.Define("Fan", Fan(), paint, false, 260.0f);
+            _kit.Define("Fan", surfaces.Vary(Fan), paint, false, 260.0f);
             var fence = CoastKit.Begin();
             var glass = CoastKit.Begin();
             var stand = CoastKit.Begin();
@@ -333,7 +333,7 @@ namespace HoverRacer
             }
         }
 
-        private static Mesh Chalet(bool lights)
+        private static Mesh Chalet(bool lights, int tier = 0)
         {
             var s = new Shape();
             Color log = Shape.Of(Log, 1), dark = Shape.Of(Log * 0.7f, 1), snow = Shape.Of(White, 1), wall = Shape.Of(Plaster, 1), lamp = Shape.Of(Lamp, 1);
@@ -349,7 +349,7 @@ namespace HoverRacer
                 s.Box(new Vector3(0, 7.4f, d * 0.5f + 0.06f), new Vector3(1.0f, 1.0f, 0.06f), lamp);
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    for (int k = -1; k <= 1; k += 2) s.Box(new Vector3(side * (w * 0.5f + 0.06f), 4.7f, k * 2.2f), new Vector3(0.06f, 1.2f, 1.2f), lamp);
+                    for (int k = -1; k <= 1; k += 2) s.Box(new Vector3(side * (w * 0.5f + (tier > 0 ? 0.18f : 0.06f)), 4.7f, k * 2.2f), new Vector3(0.06f, 1.2f, 1.2f), lamp);
                 }
 
                 return s.Done();
@@ -371,7 +371,95 @@ namespace HoverRacer
             }
 
             s.Box(new Vector3(0, 3.35f, d * 0.5f + 0.8f), new Vector3(w + 0.6f, 0.2f, 1.6f), dark); // balcony
-            s.Box(new Vector3(0, 4.1f, d * 0.5f + 1.55f), new Vector3(w + 0.6f, 0.75f, 0.12f), log);
+            if (tier == 0)
+            {
+                s.Box(new Vector3(0, 4.1f, d * 0.5f + 1.55f), new Vector3(w + 0.6f, 0.75f, 0.12f), log);
+            }
+            else
+            {
+                // Keep the separate illuminated panes visible between the timber frames.
+                void Frame(float x, float centre, float width, float height)
+                {
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        s.Box(x + side * width * 0.5f, centre, 4.63f, 0.115f, height, 0.17f, dark);
+                        s.Box(x, centre + side * height * 0.5f, 4.63f, width + 0.22f, 0.12f, 0.21f, dark);
+                    }
+                    if (tier >= 2)
+                    {
+                        s.Box(x, centre, 4.645f, 0.061f, height, 0.07f, dark);
+                        s.Box(x, centre + 0.16f, 4.645f, width, 0.067f, 0.071f, dark);
+                        s.Box(x, centre - height * 0.5f + 0.105f, 4.74f, width + 0.25f, 0.11f, 0.23f, snow);
+                    }
+                }
+
+                Frame(0, 7.4f, 1, 1);
+                for (int k = -1; k <= 1; k++)
+                {
+                    Frame(k * 3.3f, 1.7f, 1.3f, 1.4f);
+                    Frame(k * 3.0f, 4.9f, 1.2f, 1.3f);
+                }
+
+                s.Box(0, 4.42f, 6.05f, 11.6f, 0.14f, 0.22f, dark);
+                s.Box(0, 4.54f, 6.05f, 11.64f, 0.13f, 0.25f, snow);
+                int posts = 12 + 8 * tier;
+                for (int k = 0; k <= posts; k++)
+                {
+                    float x = 11.4f * k / posts - 5.7f;
+                    s.Box(x, 3.9f, 6.05f, 0.13f, 0.93f, 0.12f, log);
+                    if (tier == 3) s.Box(x, 3.91f, 6.05f, 0.21f, 0.29f, 0.15f, dark);
+                }
+
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    s.Box(side * 5.7f, 4.42f, 5.29f, 0.19f, 0.14f, 1.53f, dark);
+                    s.Box(side * 5.7f, 4.54f, 5.29f, 0.23f, 0.13f, 1.54f, snow);
+                    s.Box(side * 5.35f, 1.55f, 5.81f, 0.32f, 3.5f, 0.32f, log);
+                    // The original side panes sit inside the log cladding.
+                    // Carry the light out to the frame on the higher tiers.
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        float z = k * 2.2f;
+                        for (int edge = -1; edge <= 1; edge += 2)
+                        {
+                            s.Box(side * 5.75f, 4.7f, z + edge * 0.63f, 0.14f, 1.38f, 0.11f, dark);
+                            s.Box(side * 5.75f, 4.7f + edge * 0.63f, z, 0.15f, 0.12f, 1.42f, dark);
+                        }
+                        if (tier >= 2)
+                        {
+                            s.Box(side * 5.74f, 4.7f, z, 0.08f, 1.18f, 0.062f, dark);
+                            s.Box(side * 5.74f, 4.79f, z, 0.08f, 0.067f, 1.19f, dark);
+                            s.Box(side * 5.81f, 4.18f, z, 0.25f, 0.11f, 1.45f, snow);
+                        }
+                        if (tier == 3)
+                        {
+                            s.Box(side * 5.53f, 1.67f, z, 0.09f, 1.37f, 1.33f, dark);
+                            for (int slat = -3; slat <= 3; slat++)
+                            {
+                                s.Box(side * 5.61f, 1.67f + slat * 0.177f, z, 0.097f, 0.142f, 1.20f, log);
+                            }
+                            s.Box(side * 5.61f, 2.402f, z, 0.29f, 0.13f, 1.48f, snow);
+                        }
+                    }
+                    if (tier < 2) continue;
+                    s.Bar(new Vector3(side * 5.35f, 2.3f, 5.81f), new Vector3(side * 4.41f, 3.3f, 5.81f), 0.22f, dark);
+                    s.Bar(new Vector3(side * 6.94f, 5.16f, 5.97f), new Vector3(0, 9.56f, 5.97f), 0.27f, log);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        s.Box(side * 5.7f, 3.9f, 4.75f + 0.33f * k, 0.12f, 0.93f, 0.13f, log);
+                    }
+                    if (tier == 3)
+                    {
+                        for (int k = 0; k < 11; k++)
+                        {
+                            float x = side * (0.43f + k * 0.6f);
+                            float bottom = 9.54f - Mathf.Abs(x) * 4.5f / 7.1f;
+                            s.Box(x, bottom - 0.13f, 5.3f, 0.17f, 0.25f, 1.44f, dark);
+                            s.Tube(new Vector3(x, bottom - 0.18f, 6.04f), new Vector3(x, bottom - 0.44f - (k * 7 % 5) * 0.11f, 6.04f), 0.083f, 0.006f, 6, snow);
+                        }
+                    }
+                }
+            }
             s.Box(new Vector3(2.6f, 9.6f, -1.5f), new Vector3(1.1f, 3.0f, 1.1f), Shape.Of(Stone, 1));
             s.Box(new Vector3(2.6f, 11.25f, -1.5f), new Vector3(1.3f, 0.4f, 1.3f), snow);
             return s.Done();
@@ -428,8 +516,14 @@ namespace HoverRacer
         }
 
         /// <summary>Someone in a thick coat and a hat, arms up now and then.</summary>
-        private static Mesh Fan()
+        private static Mesh Fan(int tier)
         {
+            if (tier > 0)
+            {
+                var boots = new Color(0.22f, 0.24f, 0.31f);
+                return Spectators.Make(tier, Spectators.Outfit.Ski, Colors.White, boots, new Color(0.95f, 0.78f, 0.64f), boots, White);
+            }
+
             var s = new Shape();
             s.Frustum(Vector3.Zero, 0.42f, 0.36f, 0.62f, 0.42f, 1.2f, Vector3.Zero, Colors.White);
             s.Box(new Vector3(0, 1.42f, 0), new Vector3(0.32f, 0.36f, 0.32f), new Color(0.88f, 0.68f, 0.55f));

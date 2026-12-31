@@ -124,8 +124,8 @@ namespace HoverRacer
             kit.Define("Vending", CityProps.Vending(), 0.30f, 160.0f, false, false, 80.0f);
             kit.Define("FoodCart", CityProps.FoodCart(), 0.30f, 200.0f, false, false, 80.0f);
             kit.Define("Planter", CityProps.Planter(), 0.25f, 200.0f, false, false, 80.0f);
-            kit.Define("Person", CityProps.Person(false), 0.25f, 170.0f, false, true, 80.0f);
-            kit.Define("Umbrella", CityProps.Person(true), 0.25f, 170.0f, false, true, 80.0f);
+            kit.Define("Person", set.Vary(tier => CityProps.Person(false, tier)), 0.25f, 170.0f, false, true, 80.0f);
+            kit.Define("Umbrella", set.Vary(tier => CityProps.Person(true, tier)), 0.25f, 170.0f, false, true, 80.0f);
             kit.Define("Lanterns", CityProps.Lanterns(28.0f), 0.25f, 340.0f, false, false, 80.0f);
             kit.Define("Screen", CityProps.ScreenPicture(), 0.10f, 0.0f, false, false, 240.0f, screen);
             kit.Define("Flyer", CityProps.Flyer(true), 0.15f, 0.0f, false, true, 400.0f, traffic, 420.0f);

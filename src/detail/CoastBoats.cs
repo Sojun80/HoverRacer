@@ -46,8 +46,30 @@ namespace HoverRacer
             }
         }
 
-        private static void AddHull(Shape s, Hull h, int stations, Color boot, Color stripe, Color top, Color deck, float bulwark)
+        private static void AddHull(Shape s, Hull h, int tier, int stations, Color boot, Color stripe, Color top, Color deck, float bulwark)
         {
+            if (tier > 0)
+            {
+                stations *= tier + 1;
+                // Follow the sheer all the way to the bow. A pale rubbing strip
+                // and dark boot line pick out the curve on both light and dark hulls.
+                float radius = Mathf.Clamp(h.Beam * 0.017f, 0.038f, 0.105f);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int k = 0; k < stations; k++)
+                    {
+                        float a = k / (float)stations, b = (k + 1) / (float)stations;
+                        s.Tube(h.Skin(a, 1, side), h.Skin(b, 1, side), radius, radius, 4 + tier, Cream);
+                        if (tier >= 2)
+                        {
+                            Vector3 offset = new Vector3(0.009f * side, 0, 0);
+                            s.Quad(h.Skin(a, 0.38f, side) + offset, h.Skin(b, 0.38f, side) + offset,
+                                   h.Skin(b, 0.43f, side) + offset, h.Skin(a, 0.43f, side) + offset, Dark);
+                        }
+                    }
+                }
+            }
+
             float[] levels = { 0.0f, 0.24f, 0.32f, 0.70f, 1.0f };
             Color[] colors = { boot, stripe, top, top };
             for (int n = 0; n < stations; n++)
@@ -133,11 +155,11 @@ namespace HoverRacer
         }
 
         /// <summary>An 18 m motor yacht: two decks and a flybridge.</summary>
-        public static Mesh Yacht(bool sleek)
+        public static Mesh Yacht(bool sleek, int tier = 0)
         {
             var s = new Shape();
             var h = new Hull { Length = 18.6f, Beam = 5.1f, Side = 1.9f, Sheer = 0.42f, Rake = 2.8f };
-            AddHull(s, h, 14, Dark, White, sleek ? Own : White, Teak, 0.35f);
+            AddHull(s, h, tier, 14, Dark, White, sleek ? Own : White, Teak, 0.35f);
             foreach (float side in new[] { -1.0f, 1.0f })
             {
                 // Long hull windows, a line in the boat's own colour, bow rails, and fenders over the side.
@@ -148,14 +170,15 @@ namespace HoverRacer
                     s.Quad(h.Skin(t0, 0.62f, side) + o, h.Skin(t1, 0.62f, side) + o, h.Skin(t1, 0.80f, side) + o, h.Skin(t0, 0.80f, side) + o, Glass);
                 }
 
-                for (int k = 0; k < 12; k++)
+                int stripes = tier == 0 ? 12 : 14 * (tier + 1);
+                for (int k = 0; k < stripes; k++)
                 {
-                    float t0 = k / 12.0f, t1 = (k + 1) / 12.0f;
+                    float t0 = k / (float)stripes, t1 = (k + 1) / (float)stripes;
                     Vector3 o = Vector3.Right * side * 0.025f;
                     s.Quad(h.Skin(t0, 0.90f, side) + o, h.Skin(t1, 0.90f, side) + o, h.Skin(t1, 0.95f, side) + o, h.Skin(t0, 0.95f, side) + o, sleek ? White : Own);
                 }
 
-                s.Rail(Along(h, 0.46f, 0.98f, 7, side, 0.12f), 0.85f, 0.05f, Steel);
+                s.Rail(Along(h, 0.46f, 0.98f, 7 + 3 * tier, side, 0.12f), 0.85f, 0.05f, Steel);
                 for (int k = 0; k < 3; k++)
                 {
                     Vector3 p = h.Deck(0.10f + k * 0.14f, side) + Vector3.Right * side * 0.20f;
@@ -214,11 +237,11 @@ namespace HoverRacer
         }
 
         /// <summary>A varnished open launch, for the small berths and for a few under way.</summary>
-        public static Mesh Launch()
+        public static Mesh Launch(int tier = 0)
         {
             var s = new Shape();
             var h = new Hull { Length = 8.4f, Beam = 2.5f, Side = 0.95f, Sheer = 0.35f, Rake = 1.5f };
-            AddHull(s, h, 11, Dark, White, Wood, Wood, 0.03f);
+            AddHull(s, h, tier, 11, Dark, White, Wood, Wood, 0.03f);
             // Pale seams along the foredeck, a cockpit cut in cream, and a low raked screen.
             for (int k = -2; k <= 2; k++) s.Quad(new Vector3(k * 0.26f - 0.02f, 1.02f, -0.7f), new Vector3(k * 0.26f + 0.02f, 1.02f, -0.7f), new Vector3(k * 0.16f + 0.02f, 1.20f, -3.1f), new Vector3(k * 0.16f - 0.02f, 1.20f, -3.1f), Cream);
             s.Box(0, 0.98f, 1.3f, 1.8f, 0.10f, 3.6f, Shape.Of(new Color(0.20f, 0.10f, 0.06f), Shape.Matte));
@@ -240,30 +263,65 @@ namespace HoverRacer
         }
 
         /// <summary>An open fishing boat, painted in its own colour.</summary>
-        public static Mesh Rowboat()
+        public static Mesh Rowboat(int tier = 0)
         {
             var s = new Shape();
             var h = new Hull { Length = 5.6f, Beam = 2.0f, Side = 0.70f, Sheer = 0.55f, Rake = 0.7f };
-            AddHull(s, h, 9, Dark, White, Own, Teak, 0.45f);
-            for (int k = 0; k < 3; k++) s.Box(0, 0.62f, -1.0f + k * 1.4f, 1.6f, 0.07f, 0.35f, TeakDark);
-            s.Box(0, 0.85f, 2.95f, 0.36f, 0.55f, 0.36f, Dark);
-            s.Bar(new Vector3(0, 0.7f, 3.0f), new Vector3(0, -0.4f, 3.1f), 0.12f, Dark);
-            foreach (float side in new[] { -1.0f, 1.0f }) s.Bar(new Vector3(side * 0.75f, 0.85f, 1.6f), new Vector3(side * 0.45f, 0.95f, -1.9f), 0.05f, Teak);
+            AddHull(s, h, tier, 9, Dark, White, Own, Teak, 0.45f);
+            if (tier > 0)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    float z = -1.0f + k * 1.4f;
+                    float w = 2 * h.Half(0.5f - (z - 0.18f) / h.Length) - 0.32f;
+                    s.Box(0, 0.59f, z, w, 0.09f, 0.36f, TeakDark);
+                    s.Box(0, 0.65f, z, w, 0.04f, 0.32f, Cream);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        s.Box(side * w * 0.4f, 0.42f, z, 0.09f, 0.32f, 0.27f, TeakDark);
+                        if (tier == 3) s.Box(side * w * 0.42f, 0.674f, z, 0.052f, 0.014f, 0.29f, Steel);
+                    }
+                }
+                // Close the open transom above the recessed floor and mount the motor.
+                s.Box(0, 0.47f, 2.746f, 1.59f, 0.45f, 0.108f, TeakDark);
+                s.Box(0, 0.715f, 2.751f, 1.7f, 0.052f, 0.124f, Cream);
+                s.Box(0, 0.69f, 2.87f, 0.53f, 0.23f, 0.26f, TeakDark);
+                s.Ball(new Vector3(0, 0.94f, 2.975f), new Vector3(0.5f, 0.55f, 0.56f), 6 + 3 * tier, 4 + tier, Dark);
+                s.Tube(new Vector3(0, 0.68f, 2.99f), new Vector3(0, -0.4f, 3.1f), 0.115f, 0.057f, 6 + tier, Dark);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    s.Tube(new Vector3(side * 0.75f, 0.79f, 1.6f), new Vector3(side * 0.36f, 0.91f, -1.48f), 0.039f, 0.041f, 5 + tier, TeakDark, true);
+                    s.Ball(new Vector3(side * 0.33f, 0.934f, -1.74f), new Vector3(0.19f, 0.057f, 0.65f), 6 + tier, 4, Wood);
+                    if (tier >= 2)
+                    {
+                        s.Tube(new Vector3(side * 0.75f, 0.79f, 1.6f), new Vector3(side * 0.73f, 0.8f, 1.39f), 0.055f, 0.055f, 8, Cream, true);
+                        s.Bar(new Vector3(side * 0.82f, 0.67f, 1.05f), new Vector3(side * 0.66f, 0.83f, 1.05f), 0.074f, Steel);
+                    }
+                }
+            }
+            else
+            {
+                for (int k = 0; k < 3; k++) s.Box(0, 0.62f, -1.0f + k * 1.4f, 1.6f, 0.07f, 0.35f, TeakDark);
+                s.Box(0, 0.85f, 2.95f, 0.36f, 0.55f, 0.36f, Dark);
+                s.Bar(new Vector3(0, 0.7f, 3.0f), new Vector3(0, -0.4f, 3.1f), 0.12f, Dark);
+                foreach (float side in new[] { -1.0f, 1.0f }) s.Bar(new Vector3(side * 0.75f, 0.85f, 1.6f), new Vector3(side * 0.45f, 0.95f, -1.9f), 0.05f, Teak);
+            }
             return s.Done();
         }
 
         /// <summary>An 11 m sailing boat, either under sail or moored with its sails rolled.</summary>
-        public static Mesh Sailboat(bool sailing)
+        public static Mesh Sailboat(bool sailing, int tier = 0)
         {
             var s = new Shape();
             var h = new Hull { Length = 11.4f, Beam = 3.3f, Side = 1.1f, Sheer = 0.30f, Rake = 1.5f };
-            AddHull(s, h, 12, Own, Own, White, Teak, 0.10f);
+            AddHull(s, h, tier, 12, Own, Own, White, Teak, 0.10f);
             foreach (float side in new[] { -1.0f, 1.0f })
             {
                 s.Rail(Along(h, 0.02f, 0.97f, 8, side, 0.10f), 0.62f, 0.03f, Steel);
-                for (int k = 0; k < 10; k++)
+                int stripes = tier == 0 ? 10 : 12 * (tier + 1);
+                for (int k = 0; k < stripes; k++)
                 {
-                    float t0 = k / 10.0f, t1 = (k + 1) / 10.0f;
+                    float t0 = k / (float)stripes, t1 = (k + 1) / (float)stripes;
                     Vector3 o = Vector3.Right * side * 0.02f;
                     s.Quad(h.Skin(t0, 0.86f, side) + o, h.Skin(t1, 0.86f, side) + o, h.Skin(t1, 0.93f, side) + o, h.Skin(t0, 0.93f, side) + o, Own);
                 }
@@ -310,7 +368,7 @@ namespace HoverRacer
             }
 
             // Sails with belly in them: rows of panels, a seam between each two.
-            const int rows = 7, across = 5;
+            int rows = 7, across = 5 + 4 * tier;
             Vector3 Main(int r, int k)
             {
                 float v = r / (float)rows, u = k / (float)across, chord = Mathf.Lerp(1.0f, 0.10f, Mathf.Pow(v, 1.15f));
@@ -340,11 +398,11 @@ namespace HoverRacer
         }
 
         /// <summary>A 58 m superyacht at anchor: four decks, a helipad on the bow and a pool at the stern.</summary>
-        public static Mesh Superyacht()
+        public static Mesh Superyacht(int tier = 0)
         {
             var s = new Shape();
             var h = new Hull { Length = 58.0f, Beam = 10.5f, Side = 4.4f, Sheer = 0.45f, Rake = 8.5f };
-            AddHull(s, h, 20, Shape.Of(new Color(0.45f, 0.10f, 0.10f), Shape.Matte), White, Own, Teak, 0.9f);
+            AddHull(s, h, tier, 20, Shape.Of(new Color(0.45f, 0.10f, 0.10f), Shape.Matte), White, Own, Teak, 0.9f);
             foreach (float side in new[] { -1.0f, 1.0f })
             {
                 for (int k = 0; k < 13; k++)
