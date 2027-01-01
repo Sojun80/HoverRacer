@@ -42,7 +42,8 @@ namespace HoverRacer
             foreach (TrackPath road in roads) OpenEdges(path, road);
 
             land.AddTo(snow, ground);
-            AddVerges(snow, roads, land, ground);
+            var beside = new List<Transform3D>(); // the snowmen by the plow piles
+            AddVerges(snow, roads, land, ground, beside);
             AddOpenGround(snow, roads, land);
             var props = new SnowProps(snow, path, roads, land);
             props.Place(surfaces);
@@ -83,7 +84,7 @@ namespace HoverRacer
             snow.AddChild(new MeshInstance3D { Name = "Masts", Mesh = _masts.Done(), MaterialOverride = SnowProps.Crafted });
             CoastKit.Show(snow, "Structures", solid, painted, true);
             snow.AddChild(new Snowfall { Name = "Snowfall" });
-            if (path.Snowfields.Snowmen != null) snow.AddChild(new Snowmen(path, path.Snowfields.Snowmen));
+            if (path.Snowfields.Snowmen != null) snow.AddChild(new Snowmen(path, beside, path.Snowfields.Snowmen));
         }
 
         private static float Wall(TrackPath path, int i, int side) { return side < 0 ? path.LeftWalls[path.Wrap(i)] : path.RightWalls[path.Wrap(i)]; }
@@ -198,9 +199,8 @@ namespace HoverRacer
         /// Snow from the edge of the road (or the top of an ice run's wall) out to the land:
         /// nothing to drop off, and a way back on.
         /// </summary>
-        private static void AddVerges(Node3D snow, TrackPath[] roads, SnowTerrain land, Material ground)
+        private static void AddVerges(Node3D snow, TrackPath[] roads, SnowTerrain land, Material ground, List<Transform3D> snowmen)
         {
-            var figures = Snowmen.Roadside();
             var faces = new List<Vector3>();
             foreach (TrackPath path in roads)
             {
@@ -208,7 +208,7 @@ namespace HoverRacer
                 {
                     var rows = new Vector3[path.Count][];
                     for (int k = 0; k < path.Count; k++) rows[k] = VergeRow(roads, path, k, side, land);
-                    var banks = PlowSnow(roads[0], path, side, rows, figures);
+                    var banks = PlowSnow(roads[0], path, side, rows, snowmen);
                     for (int from = 0; from < path.Segments; from += Stretch)
                     {
                         SurfaceTool st = CoastKit.Begin();
@@ -244,7 +244,6 @@ namespace HoverRacer
                 }
             }
 
-            figures.Commit(snow);
             AddBody(snow, "VergeBody", faces, TrackBuilder.RoadLayer, TrackBuilder.OffRoadGroup, 0.15f);
         }
 

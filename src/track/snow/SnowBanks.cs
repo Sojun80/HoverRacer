@@ -16,7 +16,7 @@ namespace HoverRacer
 
         // Keep the packed snow off the racing line, crossings and recovery ramps.
         // Each pile replaces part of the verge so that the hover rays see the same surface.
-        private static Dictionary<int, Bank> PlowSnow(TrackPath main, TrackPath road, int side, Vector3[][] rows, CoastKit figures)
+        private static Dictionary<int, Bank> PlowSnow(TrackPath main, TrackPath road, int side, Vector3[][] rows, List<Transform3D> snowmen)
         {
             var banks = new Dictionary<int, Bank>();
             var rng = new RandomNumberGenerator { Seed = side < 0 ? 193u : 329u };
@@ -31,13 +31,13 @@ namespace HoverRacer
                 if (NearJump(main, road, mid)) continue; // after the dice, so every other pile stays where it was
                 for (int i = mid - radius; i < mid + radius; i++) banks.Add(i, bank);
 
-                // Set the spectators back from the crest, looking up the road.
+                // Set the snowmen back from the crest, looking up the road.
                 if (count++ % 3 != 0) continue;
                 int at = mid - radius;
                 Vector3 face = CoastKit.Flat(-road.Tangents[at] - road.Rights[at] * side * 0.75f);
                 var basis = new Basis(Vector3.Up.Cross(face), Vector3.Up, face);
                 float size = rng.RandfRange(0.85f, 1.1f);
-                Snowmen.Spectator(figures, new Transform3D(basis.Scaled(Vector3.One * size), rows[at][2]), count + side);
+                snowmen.Add(new Transform3D(basis.Scaled(Vector3.One * size), rows[at][2]));
             }
             return banks;
         }

@@ -25,7 +25,7 @@ public partial class Cam : Node3D
         if (_men != null) typeof(Obstacles).GetField("_own", B).SetValue(_men, _menAt);
         if (_k >= _s.Count && _b < _burst.Count)
         {
-            if (_bf++ == 0) { var one = ((System.Collections.IList)typeof(Snowmen).GetField("_all", B).GetValue(_men))[1]; var a = new object[] { one, _menAt, false }; var t = (Transform3D)typeof(Snowmen).GetMethod("Stand", B).Invoke(_men, a); one.GetType().GetField("Burst").SetValue(one, (int)Math.Floor((_menAt + (float)one.GetType().GetField("Late").GetValue(one)) / ((float)one.GetType().GetField("Side").GetValue(one) * 2 / (float)one.GetType().GetField("Speed").GetValue(one) + 1.0f))); ((SnowBurst[])typeof(Snowmen).GetField("_bursts", B).GetValue(_men))[0].Go(t, new Vector3(0, 0, -65), Colors.Red); }
+            if (_bf++ == 0) { var one = ((System.Collections.IList)typeof(Snowmen).GetField("_all", B).GetValue(_men))[1]; var a = new object[] { one, _menAt, false }; var t = (Transform3D)typeof(Snowmen).GetMethod("Stand", B).Invoke(_men, a); one.GetType().GetField("Burst").SetValue(one, (int)Math.Floor((_menAt + (float)one.GetType().GetField("Late").GetValue(one)) / ((float)one.GetType().GetField("Side").GetValue(one) * 2 / (float)one.GetType().GetField("Speed").GetValue(one) + 1.0f))); ((SnowBurst[])typeof(Snowmen).GetField("_bursts", B).GetValue(_men))[0].Go(t, new Vector3(0, 0, -65), Colors.Red, true); }
             if (_bf < _burst[_b].f) return; RenderingServer.ForceDraw(); GetViewport().GetTexture().GetImage().SaveJpg($"{_out}/{_burst[_b].n}.jpg", 0.85f); GD.Print("burst"); _b++; return;
         }
         if (_k >= _s.Count && _sp < _splash.Count)

@@ -4,7 +4,7 @@ public partial class Snowman : Node
 {
     class Hand : CarControls { public float T = 1; public override void Update(HoverCraft c, double d) { Throttle = T; Brake = 0; Steer = 0; Drift = Boost = false; } }
     readonly Dictionary<string, string> A = new(); string S(string k, string d) => A.TryGetValue(k, out var v) ? v : d; float F(string k, float d) => A.TryGetValue(k, out var v) ? float.Parse(v, CultureInfo.InvariantCulture) : d;
-    Main _m; HoverCraft _c; TrackPath _p; Snowmen _s; int _n, _hits, _w, _stage; double _t; float _before, _after = -1; bool _hit; readonly List<string> _pics = new(); double _snap = -1;
+    Main _m; HoverCraft _c; TrackPath _p; Snowmen _s; int _n, _hits, _w, _stage; double _t; float _before, _after = -1; bool _hit; readonly List<string> _pics = new(); double _snap = -1, _back = -1;
     static readonly BindingFlags B = BindingFlags.NonPublic | BindingFlags.Instance; object Get(object o, string n) => o.GetType().GetField(n, B).GetValue(o);
     public override void _Ready()
     {
@@ -15,13 +15,23 @@ public partial class Snowman : Node
     }
     Transform3D? Where(int n) { var all = (System.Collections.IList)Get(_s, "_all"); if (n >= all.Count) return null; var a = new object[] { all[n], (double)typeof(Obstacles).GetField("_own", B).GetValue(_s), false }; var t = (Transform3D)typeof(Snowmen).GetMethod("Stand", B).Invoke(_s, a); return (bool)a[2] ? t : null; }
     int Sample(int n) { var all = (System.Collections.IList)Get(_s, "_all"); var o = all[n]; return (int)o.GetType().GetField("Sample").GetValue(o) + Mathf.RoundToInt((float)o.GetType().GetField("Along").GetValue(o) / 2); }
+    bool Still(int n) { var o = ((System.Collections.IList)Get(_s, "_all"))[n]; return o.GetType().GetField("Figure").GetValue(o) != null; }
+    // One beside the road: from 12 m before it, along the road.
+    void Beside(Transform3D w, float v)
+    {
+        TrackPath road = _p; int at = 0; float best = 1e9f; foreach (var r in new[] { _p, _p.Branch }) for (int k = 0; k < r.Segments; k++) { float far = r.Points[k].DistanceSquaredTo(w.Origin); if (far < best) { best = far; road = r; at = k; } }
+        Vector3 along = CoastKit.Flat(road.Tangents[at]), from = w.Origin - along * 12; var ground = SolidRay.Cast(_s, from + Vector3.Up * 8, from + Vector3.Down * 12, TrackBuilder.RoadLayer); if (ground.Hit) from = ground.Position; from += Vector3.Up * 1.3f; Vector3 dir = (w.Origin + Vector3.Up * 1.3f - from).Normalized();
+        _c.Held = false; ((StartCountdown)Get(_m, "_countdown")).Stop(); _c.Controls = new Hand(); _c.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), from); _c.LinearVelocity = dir * v; _c.AngularVelocity = Vector3.Zero; _c.ResetPhysicsInterpolation(); _hit = false; _before = _c.SpeedKmh; _t = 0; _stage = 1;
+    }
     public override void _PhysicsProcess(double d)
     {
         if (++_w < 40) return; _t += d; int count = ((System.Collections.IList)Get(_s, "_all")).Count; float v = F("kmh", 250) / 3.6f;
         if (_stage == 0)
         {
-            if (_n >= count) { GD.Print($"SNOWMAN {_n} aimed at, {_hits} hits"); GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit(); _stage = 9; return; }
-            var w = Where(_n); if (w == null) return; int i = _p.Wrap(Sample(_n) - 15); Vector3 to = w.Value.Origin + Vector3.Up * 1.2f + w.Value.Basis.Z.Normalized() * 3.3f * (30 / v); float side = (to - _p.Points[_p.Wrap(Sample(_n))]).Dot(_p.Rights[_p.Wrap(Sample(_n))]);
+            if (_n >= count) { if (_back < 0) { _back = _t; _c.Held = true; _c.GlobalPosition += Vector3.Up * 200; } if (_t - _back < 14) return; int there = Enumerable.Range(0, count).Count(k => Still(k) && Where(k) != null), still = Enumerable.Range(0, count).Count(Still); GD.Print($"SNOWMAN {_n} aimed at, {_hits} hits; beside the road {still}, back after 14 s {there}"); _s.Switch(false); GD.Print($"switched off: seen {_s.IsVisibleInTree()}"); GC.Collect(); GC.WaitForPendingFinalizers(); GetTree().Quit(); _stage = 9; return; }
+            var w = Where(_n); if (w == null) return;
+            if (Still(_n)) { Beside(w.Value, v); return; }
+            int i = _p.Wrap(Sample(_n) - 15); Vector3 to = w.Value.Origin + Vector3.Up * 1.2f + w.Value.Basis.Z.Normalized() * 3.3f * (30 / v); float side = (to - _p.Points[_p.Wrap(Sample(_n))]).Dot(_p.Rights[_p.Wrap(Sample(_n))]);
             if (Mathf.Abs(side) > _p.HalfWidth(Sample(_n)) - 2) return; Vector3 from = _p.Points[i] + _p.Rights[i] * side + Vector3.Up * 1.3f, dir = (to - from).Normalized();
             _c.Held = false; ((StartCountdown)Get(_m, "_countdown")).Stop(); _c.Controls = new Hand(); _c.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), from); _c.LinearVelocity = dir * v; _c.AngularVelocity = Vector3.Zero; _c.ResetPhysicsInterpolation(); _hit = false; _before = _c.SpeedKmh; _t = 0; _stage = 1; return;
         }
@@ -30,7 +40,7 @@ public partial class Snowman : Node
             if (!_hit) _before = _c.LinearVelocity.Length() * 3.6f; else { GD.Print($"snowman {_n} hit at {_before:0} km/h, now {_c.LinearVelocity.Length() * 3.6f:0} ({100 - 100 * _c.LinearVelocity.Length() * 3.6f / _before:0.0}% off), still there {Where(_n) != null}"); _stage = 2; _t = 0; if (_n == (int)F("pic", 5)) _snap = 0; return; }
             if (_t > 1) { GD.Print($"snowman {_n} missed"); _stage = 2; _t = 9; }
         }
-        if (_stage == 2 && _t > (_n == (int)F("pic", 5) ? 4 : 0.6)) { _n++; _stage = 0; }
+        if (_stage == 2 && _t > (_n == (int)F("pic", 5) ? 4 : 1.3)) { _n++; _stage = 0; }
     }
     int _pn; static readonly double[] When = { 0.0, 0.08, 0.25, 0.6 };
     public override void _Process(double d)

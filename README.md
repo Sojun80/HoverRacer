@@ -270,13 +270,13 @@ Parts of Icefall Pass that other tracks can take over later:
 
 **Roadside snow** (`src/track/snow/SnowBanks.cs`). Cross the low striped curb and aim about 4 m past the edge
 for a jump off a rounded plow pile. Try the left side of the village straight first. The snowmen standing beside
-the piles are scenery in every mode and cost no speed to pass through.
+the piles burst like the walking ones below when a car runs into them, at the same cost.
 
 **Walking snowmen** (`src/track/snow/Snowmen.cs`) waddle across the village straight and the frozen lake, with a yellow sign
 150 m before each spot. Hitting one costs 25% of your speed (several at once 35% at most: `snowman_cost` and `snowman_most`
 in `tuning/craft.cfg`), with a thump, a short shake (`hit_shake`) and snow over your screen for about three seconds
-(`src/ui/SnowOnScreen.cs`). They are obstacles (`src/race/Obstacles.cs`): in a race when OBSTACLES is on in the race
-menu, never in a time trial, unless DEBUG MODE is on (main menu under DEVELOPER, or the pause menu). The cave route has none.
+(`src/ui/SnowOnScreen.cs`). The ones in knitted hats beside the road do the same, and a new one comes up after 12 seconds. They are all obstacles (`src/race/Obstacles.cs`): in a race when OBSTACLES is on in the race
+menu, never in a time trial, unless DEBUG MODE is on (main menu under DEVELOPER, or the pause menu). The cave route has no walking ones.
 
 **Skiers and snowmobiles** (`src/track/snow/FlyOver.cs`) jump over the road, over and over: seven skiers on the climb before
 the first hairpin, five snowmobiles on the straight after the frozen lake. They are only for show, in every mode, and touch nothing: they

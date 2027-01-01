@@ -7,6 +7,7 @@ namespace HoverRacer
     /// Snowmen that waddle across the road at two spots on Icefall Pass: the village straight and the frozen lake. A car that
     /// hits one bursts it, loses a good part of its speed, and its driver gets snow on the screen (SnowOnScreen). A new one comes out of the
     /// snow when that one's next crossing starts. Nobody hits them in the cave, so the alternate route is the way round the lake's.
+    /// The ones in knitted hats stand beside the road by the plow piles (SnowBanks) and do all the same, except walk.
     /// </summary>
     public partial class Snowmen : Obstacles
     {
@@ -17,6 +18,8 @@ namespace HoverRacer
         private const float Wide = 0.95f, Tall = 3.6f; // how big they are to a car, before Size
         private const float SignBefore = 150.0f;   // metres before the spot where the warning signs stand
         private const float Rise = 1.0f;           // seconds a new one takes to come up out of the snow
+
+        private const float Away = 12.0f;          // seconds until a new one comes up where one beside the road stood
 
         private const int Across = 24;             // places across the road where the ground is felt
         private static readonly Vector3 CarHalf = new Vector3(1.15f, 0.45f, 2.1f);
@@ -31,6 +34,13 @@ namespace HoverRacer
             public float Speed, Size, Step;
             public Vector3[] Line;      // its way over, along the ground
             public int Burst = -1;      // the crossing it was hit on
+
+            // Only for one that stands beside the road:
+            public Node3D Figure;
+            public Transform3D Place;
+            public double Hit = -1.0;   // when it was hit, or below zero
+            public bool Settled;        // drawn as it stands, nothing to do
+            public int Scarf;
         }
 
         private readonly TrackPath _path;
@@ -39,12 +49,14 @@ namespace HoverRacer
         private readonly Dictionary<ulong, (float spent, double when)> _spent = new Dictionary<ulong, (float, double)>();
         private readonly SnowBurst[] _bursts = new SnowBurst[6];
         private MultiMesh _snow, _wool;
+        private readonly int _walkers;             // the first ones of _all; the others stand beside the road
         private int _tick, _next;
+        private bool _felt;
 
         public Snowmen() { } // for the engine
 
-        /// <summary>`spots`: the sample they cross at, how many there are, and how many metres of road they are spread over.</summary>
-        public Snowmen(TrackPath path, params (int Sample, int Count, float Spread)[] spots)
+        /// <summary>`spots`: the sample they cross at, how many there are, and how many metres of road they are spread over. `beside`: where the others stand.</summary>
+        public Snowmen(TrackPath path, List<Transform3D> beside, params (int Sample, int Count, float Spread)[] spots)
         {
             Name = "Snowmen";
             _path = path;
@@ -64,24 +76,28 @@ namespace HoverRacer
 
                 AddSigns(sample);
             }
+
+            _walkers = _all.Count;
+            foreach (One one in _all) one.Scarf = _all.IndexOf(one) % Scarves.Length;
+            StandBeside(beside);
         }
 
         public override void _Ready()
         {
             _snow = Draw("Snow", Body(), true);
             _wool = Draw("Wool", Wool(), false);
-            for (int n = 0; n < _all.Count; n++) _wool.SetInstanceColor(n, Scarves[n % Scarves.Length]);
+            for (int n = 0; n < _walkers; n++) _wool.SetInstanceColor(n, Scarves[_all[n].Scarf]);
             for (int n = 0; n < _bursts.Length; n++) AddChild(_bursts[n] = new SnowBurst());
-            for (int n = 0; n < _all.Count; n++) Hide(n);
+            for (int n = 0; n < _walkers; n++) Hide(n);
             base._Ready();
         }
 
         private MultiMesh Draw(string name, Mesh mesh, bool shadow)
         {
-            var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = _all.Count };
-            for (int n = 0; n < _all.Count; n++) multi.SetInstanceColor(n, Colors.White);
+            var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = _walkers };
+            for (int n = 0; n < _walkers; n++) multi.SetInstanceColor(n, Colors.White);
             Aabb box = new Aabb(_path.Points[_all[0].Sample], Vector3.Zero);
-            foreach (One one in _all) box = box.Expand(_path.Points[one.Sample]);
+            for (int n = 0; n < _walkers; n++) box = box.Expand(_path.Points[_all[n].Sample]);
             AddChild(new MultiMeshInstance3D
             {
                 Name = name, Multimesh = multi, MaterialOverride = CoastKit.Paint(), CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : CoastKit.Off,
@@ -93,7 +109,13 @@ namespace HoverRacer
         public override void PutBack()
         {
             base.PutBack();
-            foreach (One one in _all) one.Burst = -1;
+            foreach (One one in _all)
+            {
+                one.Burst = -1;
+                one.Hit = -1.0;
+                one.Settled = false;
+            }
+
             _spent.Clear();
         }
 
@@ -112,6 +134,13 @@ namespace HoverRacer
         /// <summary>Its foot on the ground at time t, standing up straight.</summary>
         private Transform3D Stand(One one, double t, out bool there)
         {
+            if (one.Figure != null)
+            {
+                double gone = one.Hit < 0.0 ? Away + Rise : t - one.Hit;
+                there = gone >= Away;
+                return one.Place.Translated(Vector3.Down * (1.0f - Mathf.SmoothStep(0.0f, 1.0f, (float)(gone - Away) / Rise)) * Tall * one.Size);
+            }
+
             var (over, way, crossing, since) = Walk(one, t);
             there = one.Line != null && one.Burst != crossing;
             if (!there) return Transform3D.Identity;
@@ -126,7 +155,17 @@ namespace HoverRacer
         {
             if (!On) return;
             double t = Now + Engine.GetPhysicsInterpolationFraction() / Engine.PhysicsTicksPerSecond;
-            for (int n = 0; n < _all.Count; n++)
+            for (int n = _walkers; n < _all.Count; n++)
+            {
+                One one = _all[n];
+                if (one.Settled) continue;
+                Transform3D stand = Stand(one, t, out bool there);
+                one.Figure.Visible = there;
+                one.Figure.Transform = stand;
+                one.Settled = one.Hit < 0.0 || t - one.Hit > Away + Rise;
+            }
+
+            for (int n = 0; n < _walkers; n++)
             {
                 One one = _all[n];
                 Transform3D stand = Stand(one, t, out bool there);
@@ -167,7 +206,8 @@ namespace HoverRacer
         protected override void Tick(float delta)
         {
             if (++_tick < 4) return; // the ground can't be felt before this
-            if (_all[0].Line == null) foreach (One one in _all) Feel(one);
+            if (!_felt) for (int n = 0; n < _walkers; n++) Feel(_all[n]);
+            _felt = true;
             if (_tick % 30 == 4)
             {
                 _cars.Clear();
@@ -182,9 +222,11 @@ namespace HoverRacer
                 foreach (HoverCraft car in _cars)
                 {
                     if (!IsInstanceValid(car) || !car.IsInsideTree() || !car.Visible || car.IsSeeThrough || !Touches(stand, one.Size, car.GlobalTransform)) continue;
-                    one.Burst = Walk(one, now).crossing;
+                    if (one.Figure == null) one.Burst = Walk(one, now).crossing;
+                    one.Hit = now;
+                    one.Settled = false;
                     Vector3 speed = car.LinearVelocity;
-                    _bursts[_next].Go(stand, speed, Scarves[_all.IndexOf(one) % Scarves.Length]);
+                    _bursts[_next].Go(stand, speed, Scarves[one.Scarf], one.Figure != null);
                     _next = (_next + 1) % _bursts.Length;
                     Charge(car, now);
                     Hit(car);
@@ -218,12 +260,38 @@ namespace HoverRacer
 
         // ---- What they look like --------------------------------------------------
 
-        // The stationary spectators wear knitted caps so they are easy to tell
-        // apart from the top hats that cross the road.
-        internal static CoastKit Roadside()
+        private const float SeenFrom = 400.0f; // metres at which the ones beside the road begin to be drawn
+
+        private void StandBeside(List<Transform3D> places)
         {
-            var kit = new CoastKit();
+            var (snow, knit) = Roadside();
             var paint = CoastKit.Paint();
+            var wool = new StandardMaterial3D[Scarves.Length];
+            for (int k = 0; k < wool.Length; k++)
+            {
+                wool[k] = CoastKit.Paint();
+                wool[k].AlbedoColor *= Scarves[k];
+            }
+
+            foreach (Transform3D place in places)
+            {
+                var one = new One { Place = place, Size = place.Basis.Y.Length(), Figure = new Node3D { Name = "RoadsideSnowman" + (_all.Count - _walkers), Transform = place }, Scarf = _all.Count % Scarves.Length };
+                foreach (var (mesh, material) in new[] { (snow, paint), (knit, wool[one.Scarf]) })
+                {
+                    var part = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, VisibilityRangeEnd = SeenFrom, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
+                    one.Figure.AddChild(part);
+                    SceneryNotes.Add(part, "RoadsideSnowman", null, new[] { SceneryNotes.Number("src/track/snow/SnowBanks.cs", "PlowSnow") });
+                }
+
+                AddChild(one.Figure);
+                _all.Add(one);
+            }
+        }
+
+        // The ones beside the road wear knitted caps so they are easy to tell
+        // apart from the top hats that cross the road.
+        private static (Mesh snow, Mesh knit) Roadside()
+        {
             var snow = new SmoothShape();
             var knit = new SmoothShape();
             Color white = Colors.White, coal = new Color(0.07f, 0.08f, 0.13f), twig = new Color(0.34f, 0.19f, 0.12f);
@@ -265,15 +333,7 @@ namespace HoverRacer
                 (0.04f, 0.66f, 0.66f, 0f), (0.12f, 0.64f, 0.64f, 0f), (0.15f, 0.59f, 0.59f, 0f) }, 32, white);
             snow.Tube(Vector3.Up * 0.014f, Vector3.Up * 0.066f, 0.665f, 0.665f, 32, white);
             snow.Ball(Vector3.Up * 0.71f, Vector3.One * 0.41f, 18, 12, white);
-            kit.Define("Snowman", snow.Done(), paint, true, 250.0f);
-            kit.Define("Knitwear", knit.Done(), paint, true, 250.0f);
-            return kit;
-        }
-
-        internal static void Spectator(CoastKit kit, Transform3D at, int color)
-        {
-            kit.Add("Snowman", at, Colors.White);
-            kit.Add("Knitwear", at, Scarves[color % Scarves.Length]);
+            return (snow.Done(), knit.Done());
         }
 
         /// <summary>Three balls of snow, coal, a carrot and two sticks, facing +z.</summary>
@@ -358,6 +418,8 @@ namespace HoverRacer
     {
         private CpuParticles3D _puff, _lumps;
         private MeshInstance3D _hat;
+        private Mesh _topHat, _cap;
+        private StandardMaterial3D _felt, _wool;
         private Vector3 _hatSpeed, _hatSpin;
         private float _age = 99.0f;
 
@@ -384,7 +446,15 @@ namespace HoverRacer
             var coal = new Color(0.07f, 0.07f, 0.09f);
             s.Tube(new Vector3(0, -0.28f, 0), new Vector3(0, -0.22f, 0), 0.62f, 0.62f, 12, coal, true);
             s.Tube(new Vector3(0, -0.24f, 0), new Vector3(0, 0.30f, 0), 0.37f, 0.41f, 12, coal, true);
-            _hat = new MeshInstance3D { Name = "Hat", Mesh = s.Done(), MaterialOverride = CoastKit.Paint(), CastShadow = CoastKit.Off, TopLevel = true, Visible = false, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
+            _topHat = s.Done();
+            _felt = CoastKit.Paint();
+            _wool = CoastKit.Paint();
+            var knit = new SmoothShape();
+            knit.Ball(Vector3.Zero, new Vector3(1.24f, 1.21f, 1.24f), 18, 8, Colors.White, 0, 1);
+            knit.Tube(new Vector3(0, -0.11f, 0), new Vector3(0, 0.15f, 0), 0.64f, 0.62f, 18, Colors.White, true);
+            knit.Ball(Vector3.Up * 0.71f, Vector3.One * 0.41f, 10, 6, Colors.White);
+            _cap = knit.Done();
+            _hat = new MeshInstance3D { Name = "Hat", Mesh = _topHat, MaterialOverride = _felt, CastShadow = CoastKit.Off, TopLevel = true, Visible = false, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
             AddChild(_hat);
         }
 
@@ -399,8 +469,12 @@ namespace HoverRacer
             return p;
         }
 
-        public void Go(Transform3D stand, Vector3 speed, Color scarf)
+        /// <param name="knitted">It wore a knitted cap in the colour of its scarf, not a top hat.</param>
+        public void Go(Transform3D stand, Vector3 speed, Color scarf, bool knitted)
         {
+            _wool.AlbedoColor = scarf;
+            _hat.Mesh = knitted ? _cap : _topHat;
+            _hat.MaterialOverride = knitted ? _wool : _felt;
             GlobalPosition = stand.Origin + Vector3.Up * 2.0f;
             ResetPhysicsInterpolation();
             // Thrown on ahead of the car, and up.
