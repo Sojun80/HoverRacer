@@ -125,13 +125,13 @@ namespace HoverRacer
             DetailKit kit = d.Kit;
 
             // name, mesh, level it starts at, how far it is drawn at the top, shadow, thinned out
-            kit.Define("Window", CoastProps.Window(false), 0.10f, 105.0f, false, false, 60.0f);
-            kit.Define("WindowBox", CoastProps.Window(true), 0.10f, 105.0f, false, false, 60.0f);
+            kit.Define("Window", set.Vary(tier => CoastProps.Window(false, tier)), 0.10f, 105.0f, false, false, 60.0f);
+            kit.Define("WindowBox", set.Vary(tier => CoastProps.Window(true, tier)), 0.10f, 105.0f, false, false, 60.0f);
             kit.Define("Trim", CoastProps.Trim(), 0.10f, 420.0f, true);
             kit.Define("Cornice", CoastProps.Cornice(), 0.10f, 110.0f, false, false, 60.0f);
             kit.Define("Balcony", CoastProps.Balcony(), 0.25f, 170.0f, true, false, 80.0f);
             kit.Define("ShopFront", CoastProps.ShopFront(), 0.20f, 200.0f);
-            kit.Define("Door", CoastProps.Door(), 0.20f, 260.0f, true);
+            kit.Define("Door", set.Vary(CoastProps.Door), 0.20f, 260.0f, true);
             kit.Define("HotelBalcony", CoastProps.HotelBalcony(), 0.15f, 380.0f, true);
             kit.Define("GrandBalcony", CoastProps.GrandBalcony(), 0.15f, 380.0f, true);
             kit.Define("Cooler", CoastProps.Cooler(), 0.45f, 160.0f);
@@ -152,7 +152,11 @@ namespace HoverRacer
             kit.Define("Car", CoastProps.Car(), 0.35f, 260.0f, true, true);
             kit.Define("Scooter", CoastProps.Scooter(), 0.45f, 150.0f, false, true);
             kit.Define("Stall", CoastProps.Stall(), 0.35f, 260.0f, true, true);
-            for (int k = 0; k < 3; k++) kit.Define("Person" + k, CoastProps.Person(k), 0.30f, 210.0f, false, true);
+            for (int k = 0; k < 3; k++)
+            {
+                int pose = k;
+                kit.Define("Person" + k, set.Vary(tier => CoastProps.Person(pose, tier)), 0.30f, 210.0f, false, true);
+            }
             kit.Define("Sunbather", CoastProps.Sunbather(), 0.30f, 200.0f, false, true);
             kit.Define("BeachBar", CoastProps.BeachBar(), 0.20f, 500.0f, true);
             kit.Define("Volleyball", CoastProps.Volleyball(), 0.30f, 260.0f);
@@ -164,13 +168,13 @@ namespace HoverRacer
             kit.Define("FineCypress", CoastProps.Cypress(), 0.05f, 0.0f, true, false, 160.0f);
             DefineRoadside(d);
             kit.Define("Gull", CoastProps.Gull(), 0.30f, 420.0f, false, true, 200.0f, null, 60.0f);
-            kit.Define("YachtA", CoastBoats.Yacht(false), 0.05f, 600.0f, false, false, 160.0f, null, 2.0f);
-            kit.Define("YachtB", CoastBoats.Yacht(true), 0.05f, 600.0f, false, false, 160.0f, null, 2.0f);
-            kit.Define("SailUp", CoastBoats.Sailboat(true), 0.05f, 700.0f, false, false, 240.0f, null, 2.0f);
-            kit.Define("SailDown", CoastBoats.Sailboat(false), 0.25f, 450.0f, false, true, 160.0f, null, 2.0f);
-            kit.Define("Launch", CoastBoats.Launch(), 0.25f, 300.0f, false, true, 160.0f, null, 2.0f);
-            kit.Define("Rowboat", CoastBoats.Rowboat(), 0.25f, 260.0f, false, true, 160.0f, null, 2.0f);
-            kit.Define("Superyacht", CoastBoats.Superyacht(), 0.20f, 0.0f, false, false, 240.0f, null, 2.0f);
+            kit.Define("YachtA", set.Vary(tier => CoastBoats.Yacht(false, tier)), 0.05f, 600.0f, false, false, 160.0f, null, 2.0f);
+            kit.Define("YachtB", set.Vary(tier => CoastBoats.Yacht(true, tier)), 0.05f, 600.0f, false, false, 160.0f, null, 2.0f);
+            kit.Define("SailUp", set.Vary(tier => CoastBoats.Sailboat(true, tier)), 0.05f, 700.0f, false, false, 240.0f, null, 2.0f);
+            kit.Define("SailDown", set.Vary(tier => CoastBoats.Sailboat(false, tier)), 0.25f, 450.0f, false, true, 160.0f, null, 2.0f);
+            kit.Define("Launch", set.Vary(CoastBoats.Launch), 0.25f, 300.0f, false, true, 160.0f, null, 2.0f);
+            kit.Define("Rowboat", set.Vary(CoastBoats.Rowboat), 0.25f, 260.0f, false, true, 160.0f, null, 2.0f);
+            kit.Define("Superyacht", set.Vary(CoastBoats.Superyacht), 0.20f, 0.0f, false, false, 240.0f, null, 2.0f);
             kit.Define("Jetty", CoastBoats.JettyDetail(), 0.15f, 420.0f);
             kit.Define("Buoy", CoastBoats.Buoy(), 0.30f, 400.0f, false, false, 160.0f, null, 2.0f);
 

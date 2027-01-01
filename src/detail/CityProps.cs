@@ -313,8 +313,14 @@ namespace HoverRacer
         }
 
         /// <summary>Someone in a coat, some with a lit umbrella.</summary>
-        public static Mesh Person(bool umbrella)
+        public static Mesh Person(bool umbrella, int tier = 0)
         {
+            if (tier > 0)
+            {
+                var style = umbrella ? Spectators.Outfit.Umbrella : Spectators.Outfit.Coat;
+                return Spectators.Make(tier, style, Own, Dark, Matte(0.72f, 0.56f, 0.50f), Dark, Lit);
+            }
+
             var s = new Shape();
             foreach (float x in new[] { -0.10f, 0.10f }) s.Tube(new Vector3(x, 0, 0), new Vector3(x, 0.7f, 0), 0.07f, 0.09f, 5, Dark);
             s.Frustum(new Vector3(0, 0.55f, 0), 0.50f, 0.34f, 0.44f, 0.26f, 0.90f, Vector3.Zero, Own);

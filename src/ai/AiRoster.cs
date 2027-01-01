@@ -48,6 +48,7 @@ namespace HoverRacer
         /// </summary>
         public static readonly Dictionary<string, float> CarPace = new Dictionary<string, float>
         {
+            ["chickadee"] = 0.98f, ["starling"] = 1.01f, // Flamingo matched the Kingfisher on the figure eight.
             ["light"] = 0.975f, ["kestrel"] = 0.985f, ["magpie_o"] = 0.995f, ["magpie_u"] = 0.995f, ["magpie"] = 0.995f, ["osprey"] = 1.005f,
             ["heavy"] = 1.01f, ["lyrebird"] = 1.01f, ["magpie_x2"] = 1.01f, // the Kingfisher and the Magpie Offset need nothing
         };

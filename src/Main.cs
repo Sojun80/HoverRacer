@@ -221,7 +221,7 @@ namespace HoverRacer
         public CraftTuning TuningFor(CarProfile car)
         {
             var tuning = new CraftTuning();
-            tuning.Load(_tuningPath, out _, car.Id);
+            tuning.Load(_tuningPath, out _, car.TuningId);
             return tuning;
         }
 
@@ -522,7 +522,7 @@ namespace HoverRacer
         {
             _tuningModifiedTime = FileAccess.GetModifiedTime(_tuningPath);
             var tuning = new CraftTuning();
-            bool ok = tuning.Load(_tuningPath, out string message, _craft.Profile.Id);
+            bool ok = tuning.Load(_tuningPath, out string message, _craft.Profile.TuningId);
             if (ok)
             {
                 _craft.ApplyTuning(tuning);

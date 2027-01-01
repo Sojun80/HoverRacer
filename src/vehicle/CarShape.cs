@@ -3,6 +3,8 @@ using System;
 
 namespace HoverRacer
 {
+    internal enum NozzleStyle { Standard, Heart, Star }
+
     /// <summary>One exhaust. Stretch squashes it from a circle (X wide, Y high); FlameLength is a share of the normal flame.</summary>
     public sealed record CarNozzle(Vector3 Centre, float Radius, Vector2 Stretch, float FlameLength = 1.0f)
     {
@@ -30,7 +32,7 @@ namespace HoverRacer
         public Vector3[] Jets { get; init; }
         public float JetRadius { get; init; }
         // Bank the Swift's whole assembly with the curved wing. The disc and
-        // halo use the same frame as the fan and its housing.
+        // halo use the same frame as the jet housing.
         internal Vector3 JetMount(int jet, int detail)
         {
             return detail > 0 && this == CarHulls.Kite ? Jets[jet] + Vector3.Up * 0.062f : Jets[jet];
@@ -43,8 +45,10 @@ namespace HoverRacer
             return new Basis(Vector3.Back, jet % 2 == 0 ? -bank : bank) * new Basis(Vector3.Right, 0.19f);
         }
         public CarNozzle[] Nozzles { get; init; }
+        internal NozzleStyle ExhaustStyle { get; init; }
         public float TrailGap { get; init; } = 0.275f;
         internal HullBuilder Hull { get; init; }
+        internal bool Glitter { get; init; }
 
         public static readonly CarShape Kingfisher = new CarShape
         {

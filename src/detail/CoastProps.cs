@@ -29,7 +29,7 @@ namespace HoverRacer
         // ---- On the walls ------------------------------------------------
 
         /// <summary>One old town window, 0.96 by 1.7, centred on the origin: frame, sill, lintel and open shutters in the copy's colour.</summary>
-        public static Mesh Window(bool flowers)
+        public static Mesh Window(bool flowers, int tier = 0)
         {
             var s = new Shape();
             foreach (float side in new[] { -1.0f, 1.0f })
@@ -55,6 +55,38 @@ namespace HoverRacer
             s.Box(0, -0.94f, 0.12f, 1.34f, 0.12f, 0.30f, White);
             s.Box(0, 0, 0.03f, 0.06f, 1.7f, 0.08f, White);
             s.Box(0, 0.30f, 0.03f, 0.96f, 0.05f, 0.07f, White);
+            if (tier > 0)
+            {
+                // Profiled lintel, sill and shutter straps in front of the painted glass.
+                s.Box(0, 1.157f, 0.12f, 1.56f, 0.076f, 0.32f, Stone);
+                s.Box(0, -1.033f, 0.097f, 1.22f, 0.071f, 0.245f, Stone);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    s.Box(side * 0.432f, -1.14f, 0.112f, 0.137f, 0.17f, 0.164f, White);
+                    if (tier < 2) continue;
+                    s.Box(side * 0.229f, 0, 0.05f, 0.031f, 1.75f, 0.051f, White);
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        float y = k * 0.735f;
+                        s.Bar(new Vector3(side * 0.595f, y, 0.097f), new Vector3(side * 0.995f, y, 0.211f), 0.047f, Iron);
+                    }
+                }
+                if (tier == 3)
+                {
+                    s.Box(0, -0.284f, 0.063f, 0.956f, 0.039f, 0.044f, White);
+                    if (flowers)
+                    {
+                        s.Box(0, -0.677f, 0.345f, 1.182f, 0.063f, 0.327f, Stone);
+                        for (int k = 0; k < 9; k++)
+                        {
+                            float x = -0.5f + k * 0.125f;
+                            float y = -0.719f - (k * 5 % 4) * 0.061f;
+                            s.Bar(new Vector3(x, -0.56f, 0.46f), new Vector3(x, y, 0.523f), 0.032f, Green);
+                            s.Ball(new Vector3(x, y, 0.532f), new Vector3(0.125f, 0.158f, 0.096f), 5, 3, k % 2 == 0 ? Leaf : Matte(0.97f, 0.29f, 0.42f));
+                        }
+                    }
+                }
+            }
             if (flowers)
             {
                 s.Box(0, -0.78f, 0.34f, 1.10f, 0.24f, 0.26f, Matte(0.62f, 0.32f, 0.20f));
@@ -117,7 +149,7 @@ namespace HoverRacer
         }
 
         /// <summary>A panelled front door with steps and a small porch roof.</summary>
-        public static Mesh Door()
+        public static Mesh Door(int tier = 0)
         {
             var s = new Shape();
             s.Box(0, 1.25f, 0.06f, 1.1f, 2.3f, 0.12f, Own);
@@ -127,6 +159,44 @@ namespace HoverRacer
             s.Frustum(new Vector3(0, 2.8f, 0.45f), 2.0f, 0.95f, 2.0f, 0.15f, 0.42f, new Vector3(0, 0, -0.38f), Matte(0.74f, 0.38f, 0.26f));
             s.Box(0, 0.07f, 0.55f, 1.6f, 0.14f, 0.9f, Stone);
             s.Ball(new Vector3(0.95f, 2.1f, 0.22f), Vector3.One * 0.24f, 6, 4, Lamp);
+            if (tier > 0)
+            {
+                // Fanlight and a projecting stone arch under the terracotta canopy.
+                const float spring = 2.02f;
+                int count = 6 + 4 * tier;
+                Vector3 Arc(int k, float radius, float z)
+                {
+                    float a = Mathf.Pi * k / count;
+                    return new Vector3(radius * Mathf.Cos(a), spring + radius * Mathf.Sin(a), z);
+                }
+
+                for (int k = 0; k < count; k++)
+                {
+                    s.Tri(new Vector3(0, spring, 0.17f), Arc(k, 0.49f, 0.17f), Arc(k + 1, 0.49f, 0.17f), Glass);
+                    s.Quad(Arc(k, 0.48f, 0.24f), Arc(k + 1, 0.48f, 0.24f), Arc(k + 1, 0.62f, 0.24f), Arc(k, 0.62f, 0.24f), Stone);
+                    s.Quad(Arc(k, 0.48f, 0.24f), Arc(k, 0.48f, 0.15f), Arc(k + 1, 0.48f, 0.15f), Arc(k + 1, 0.48f, 0.24f), White);
+                    if (tier >= 2 && k % 3 == 1) s.Bar(new Vector3(0, spring, 0.194f), Arc(k, 0.49f, 0.194f), 0.029f, White);
+                }
+                s.Box(0, spring, 0.195f, 1.12f, 0.069f, 0.082f, White);
+                s.Ball(new Vector3(0.408f, 1.16f, 0.171f), new Vector3(0.102f, 0.102f, 0.115f), 4 + 2 * tier, 4, Steel);
+                if (tier >= 2)
+                {
+                    s.Box(0, 2.55f, 0.267f, 0.18f, 0.245f, 0.076f, White);
+                    for (int k = -5; k <= 5; k++)
+                    {
+                        float x = k * 0.18f;
+                        s.Tube(new Vector3(x, 2.81f, 0.94f), new Vector3(x, 3.22f, 0.16f), 0.067f, 0.064f, 2 * tier + 2, Matte(0.88f, 0.47f, 0.29f), true);
+                    }
+                }
+                if (tier == 3)
+                {
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        for (int k = 1; k <= 6; k++) s.Box(side * 0.68f, k * 0.36f, 0.219f, 0.28f, 0.032f, 0.038f, White);
+                    }
+                    s.Box(0, 0.159f, 0.55f, 1.66f, 0.048f, 0.96f, White);
+                }
+            }
             return s.Done();
         }
 
@@ -524,13 +594,19 @@ namespace HoverRacer
         }
 
         /// <summary>Someone standing (or, with an arm up, waving). The shirt is in the copy's colour.</summary>
-        public static Mesh Person(int kind)
+        public static Mesh Person(int kind, int tier = 0)
         {
             Color[] skin = { Matte(0.90f, 0.68f, 0.52f), Matte(0.52f, 0.33f, 0.22f), Matte(0.76f, 0.54f, 0.38f) };
             Color[] hair = { Matte(0.30f, 0.18f, 0.10f), Matte(0.08f, 0.07f, 0.07f), Matte(0.80f, 0.62f, 0.32f) };
             Color[] legs = { Matte(0.86f, 0.82f, 0.72f), Matte(0.16f, 0.24f, 0.42f), Matte(0.90f, 0.90f, 0.90f) };
-            var s = new Shape();
             Color body = skin[kind], trousers = legs[kind];
+            if (tier > 0)
+            {
+                var pose = kind == 0 ? Spectators.Outfit.SunHat : kind == 1 ? Spectators.Outfit.Shorts : Spectators.Outfit.Wave;
+                return Spectators.Make(tier, pose, Own, trousers, body, hair[kind], White);
+            }
+
+            var s = new Shape();
             foreach (float x in new[] { -0.10f, 0.10f })
             {
                 s.Tube(new Vector3(x, 0.45f, 0), new Vector3(x, 0.88f, 0), 0.085f, 0.105f, 5, trousers);

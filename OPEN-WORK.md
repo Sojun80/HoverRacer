@@ -1,7 +1,11 @@
 # Open work
 
 Who has what, so the two sides don't do the same thing twice. Change this file in the same pull request
-as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-29, build 16.
+as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked: 2026-12-31, build 28.
+
+## Codex
+
+Chickadee, Flamingo, Starling and four selectable variants (Twinkle, Butterfly, Moon Bunny and Ladybug) are merged in build 28, with the curved hulls and trackside detail of `cc/car-detail`. Awaiting Sojun's driving feedback.
 
 ## Taken by the cloud side (leave these files alone until it's merged)
 
@@ -21,7 +25,6 @@ Icefall Pass track file are free again now that build 5's branches are merged.
 
 | What | Branch | Waits for |
 | --- | --- | --- |
-| Curved hulls and tiered visual detail for all 11 cars (Codex) | `cc/car-detail` | Merge decision |
 
 Merged: Redbark Hollow (track 6, pull request 1) in build 6; it has no sound of its own yet. The camera kept out of trees (pull request 2) in build 7. Time of day and fog (pull request 4) and the Riviera Keys upgrade (pull request 3) in build 9. The Midnight Skyway upgrade (pull request 5) in build 10. Solid redwoods, the loading screen and Exit Game (pull request 6), and the Icefall Pass ski resort (pull request 7) in build 11. Build 12 (cloud side): no trap beside the hollow log, solid-looking log ends, a put-back for a car that tries to drive but goes nowhere, and LICENSES.txt in the zip. Build 13 (cloud side): the loading screen looks inside logs and tunnels, marks/hitches.log, put-backs in a race come back as a ghost, the finish (results, the car drives on), no slide energy and a full energy bar that glows, ways back into play on Redbark Hollow, and laps that have to go by the alternate route. Build 16 (Claude Code, all in one merge of `cc/brands`): FINAL LAP, the garage at the start of the High Line, the energy bar, a wider AI field and no way out of the sea tunnel; the Riviera Keys roadside; eight new cars, and AI racers in all 11; tracks as text files, a checker and the test track Tumble Yard; the map viewer; Redbark Hollow from a text file; Rustfall Waste City (map 7), rebuilt from a text file; three makes of engine and their signs; and braking that pays energy, with a harder boost. Builds 14 and 15 were never recorded on main. Since build 16: the energy boost works weakly off the road (pull request 8).
 

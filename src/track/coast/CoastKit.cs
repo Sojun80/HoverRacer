@@ -57,7 +57,7 @@ namespace HoverRacer
             return all;
         }
 
-        public void Commit(Node3D parent)
+        public void Commit(Node3D parent, DetailSet detail = null)
         {
             foreach (Group g in _groups.Values)
             {
@@ -82,6 +82,7 @@ namespace HoverRacer
                         node.VisibilityRangeEnd = g.Range + Square * 0.7f; // measured from the middle of the square
                     }
 
+                    detail?.TrackMesh(multi);
                     parent.AddChild(node);
                     SceneryNotes.Add(node, g.Name, square.Value.Select(p => p.at).ToArray(), square.Value.Select(p => p.by).ToArray());
                 }

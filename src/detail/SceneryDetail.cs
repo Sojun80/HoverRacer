@@ -44,6 +44,34 @@ namespace HoverRacer
         private readonly List<(GeometryInstance3D node, Material plain, Material fine)> _materials = new List<(GeometryInstance3D, Material, Material)>();
         private readonly List<ShaderMaterial> _shaders = new List<ShaderMaterial>();
 
+        // Each kind shares one mesh across all of its map squares. Keep the original
+        // for Plain/Low, and build the finer versions only when first selected.
+        private sealed class MeshLevels
+        {
+            public Func<int, Mesh> Build;
+            public readonly Mesh[] Versions = new Mesh[4];
+            public readonly List<MultiMesh> Batches = new List<MultiMesh>();
+        }
+
+        private readonly Dictionary<Mesh, MeshLevels> _levels = new Dictionary<Mesh, MeshLevels>();
+
+        public Mesh Vary(Func<int, Mesh> build)
+        {
+            Mesh original = build(0);
+            var levels = new MeshLevels { Build = build };
+            levels.Versions[0] = original;
+            _levels.Add(original, levels);
+            return original;
+        }
+
+        public void TrackMesh(MultiMesh batch)
+        {
+            if (_levels.TryGetValue(batch.Mesh, out MeshLevels levels))
+            {
+                levels.Batches.Add(batch);
+            }
+        }
+
         /// <summary>The level small pieces cast shadows from.</summary>
         public const float SmallShadows = 0.7f;
 
@@ -89,6 +117,17 @@ namespace HoverRacer
 
         private void Apply(float level)
         {
+            int tier = level >= 1.0f ? 3 : level >= 0.75f ? 2 : level >= 0.5f ? 1 : 0;
+            foreach (MeshLevels levels in _levels.Values)
+            {
+                if (levels.Batches.Count == 0) continue;
+                Mesh mesh = levels.Versions[tier] ??= levels.Build(tier);
+                foreach (MultiMesh batch in levels.Batches)
+                {
+                    batch.Mesh = mesh;
+                }
+            }
+
             foreach (var n in _nodes)
             {
                 n.node.Visible = level >= n.from && level < n.until;
@@ -202,6 +241,7 @@ namespace HoverRacer
 
                     var node = new MultiMeshInstance3D { Name = $"{g.Name}_{square.Key.Item1}_{square.Key.Item2}", Multimesh = multi, MaterialOverride = g.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = g.Grow };
                     if (g.Range > 0.0f && g.Range <= 300.0f) node.Layers = SmallLayer; // left out of the mirror
+                    set.TrackMesh(multi);
                     set.AddChild(node);
                     SceneryNotes.Add(node, g.Name, list.Select(p => p.at).ToArray(), list.Select(p => p.by).ToArray(), true);
                     set.Crowd(node, list.Count, g.From, g.Range, g.Thin, g.Shadow, g.ShadowFrom);

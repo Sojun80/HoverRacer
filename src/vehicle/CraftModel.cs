@@ -119,7 +119,10 @@ namespace HoverRacer
                 _flames[k].Scale = new Vector3(width * size * n.Stretch.X, width * size * n.Stretch.Y, length * n.FlameLength);
             }
 
-            _flameMaterial.AlbedoColor = new Color(hot.R, hot.G, hot.B, 0.35f + 0.5f * power + 0.15f * boost);
+            Color plume = _shape.ExhaustStyle == NozzleStyle.Heart
+                ? hot.Lerp(Colors.White, 0.56f * power * (1 - boost))
+                : hot;
+            _flameMaterial.AlbedoColor = new Color(plume.R, plume.G, plume.B, 0.35f + 0.5f * power + 0.15f * boost);
             _engineHaloMaterial.AlbedoColor = new Color(hot.R, hot.G, hot.B, 0.15f + 0.3f * power + 0.4f * boost);
 
             float streak = Mathf.Clamp((speed - 0.25f) / 0.75f, 0.0f, 1.0f);
@@ -219,7 +222,7 @@ namespace HoverRacer
             if (detail > 0)
             {
                 paint.Side = lines.Side = panels.Side = 1;
-                HullDetail.Build(_shape, paint, lines, panels);
+                HullDetail.Build(_shape, paint, panels);
             }
 
             Color accent = _shape.Accent;
@@ -258,8 +261,51 @@ namespace HoverRacer
                 material.ClearcoatEnabled = detail >= 2;
                 material.Clearcoat = detail == 3 ? 0.55f : 0.28f;
                 material.ClearcoatRoughness = 0.22f;
+                if (_shape.Glitter)
+                {
+                    material.Metallic = 0.28f;
+                    material.Roughness = 0.235f;
+                    material.ClearcoatEnabled = detail > 0;
+                    material.Clearcoat = 0.85f;
+                    material.ClearcoatRoughness = 0.14f;
+                    material.NextPass = detail > 0 ? GlitterCoat : null;
+                }
             }
         }
+
+        // Object-space flakes stay in the paint as the car moves. Fade subpixel
+        // glints on distant opponents and leave the base material available for race tints.
+        private static ShaderMaterial _glitterCoat;
+        private static ShaderMaterial GlitterCoat => _glitterCoat ??= new ShaderMaterial
+        {
+            Shader = new Shader
+            {
+                Code = """
+                    shader_type spatial;
+                    render_mode blend_add, unshaded, depth_draw_never, shadows_disabled;
+                    varying vec3 local_position;
+                    void vertex()
+                    {
+                        local_position = VERTEX;
+                    }
+                    void fragment()
+                    {
+                        vec3 pos = local_position * 34.0;
+                        vec3 cell = fract(floor(pos) * vec3(0.1031, 0.1030, 0.0973));
+                        cell += dot(cell, cell.yxz + 33.33);
+                        vec3 seed = fract((cell.xxy + cell.yxx) * cell.zyx);
+                        float dist = length(fract(pos) - (0.22 + seed * 0.56));
+                        float pixel = max(length(dFdx(pos)), length(dFdy(pos)));
+                        float fleck = 1.0 - smoothstep(0.09, 0.19 + min(pixel, 0.28) * 0.5, dist);
+                        float angle = dot(NORMAL, VIEW) * 10.0 + seed.x * 31.4;
+                        float flash = pow(max(cos(angle), 0.0), 8.0);
+                        float paint = smoothstep(0.35, 0.7, max(COLOR.r, COLOR.b));
+                        ALBEDO = mix(vec3(0.6, 0.9, 1.0), vec3(1.0, 0.76, 0.92), seed.y);
+                        ALPHA = paint * fleck * (0.24 + 0.76 * flash) * (1.0 - smoothstep(0.32, 1.0, pixel));
+                    }
+                    """
+            }
+        };
 
         internal static float WingTipZ => Z(200);
 
@@ -303,7 +349,7 @@ namespace HoverRacer
                     lines.Quad(wing[i] + lift, wing[j] + lift, inset[j] + lift, inset[i] + lift, up, Cyan);
                     lines.Quad(wing[i] + lift, wing[j] + lift, wing[j] - lift, wing[i] - lift, outward, Cyan);
 
-                    // Keep the swept wing below the lift fans.
+                    // Keep the swept wing below the lift jets.
                     Color tone = i % 2 == 0 ? Navy : Navy.Lerp(NavyDark, 0.35f);
                     paint.Quad(inset[i] + lift, inset[j] + lift, Low(skirt[j]), Low(skirt[i]), up, tone);
                     if (paint.Detail == 0)
@@ -606,9 +652,17 @@ namespace HoverRacer
         private void BuildExhaust()
         {
             const int n = 16;
+            bool decorated = _shape.ExhaustStyle != NozzleStyle.Standard;
             var disc = new MeshPart();
             var halo = new MeshPart();
             var flame = new MeshPart();
+            if (decorated)
+            {
+                foreach (CarNozzle nozzle in _shape.Nozzles)
+                {
+                    ExhaustTrim.Glow(disc, _shape.ExhaustStyle, nozzle);
+                }
+            }
             for (int i = 0; i < n; i++)
             {
                 Vector3 d0 = Around(i, n), d1 = Around(i + 1, n);
@@ -618,19 +672,29 @@ namespace HoverRacer
                     var stretch = new Vector3(nozzle.Stretch.X, nozzle.Stretch.Y, 1.0f);
                     var spread = new Vector3(0.352f, 0.352f, 0.0f); // how far the glow reaches past the rim
                     Vector3 c = nozzle.Centre - new Vector3(0, 0, 0.08f);
-                    disc.Tri(c, c + d0 * stretch * nr, c + d1 * stretch * nr, Vector3.Back, Colors.White);
-                    Vector3 h = c + new Vector3(0, 0, 0.12f);
+                    if (!decorated)
+                    {
+                        disc.Tri(c, c + d0 * stretch * nr, c + d1 * stretch * nr, Vector3.Back, Colors.White);
+                    }
+                    // Keep the additive halo behind Starling's recessed face.
+                    Vector3 h = c + Vector3.Back * (_shape.ExhaustStyle == NozzleStyle.Star ? 0.1f : 0.12f);
                     halo.Fade(h, h + d0 * (stretch * nr + spread), h + d1 * (stretch * nr + spread), 1.0f, 0.0f, 0.0f);
                 }
 
-                float r = NozzleRadius * 0.8f; // flames are scaled to their nozzle in SetEngine
+                // Keep the plume inside the opening so the rim reads at full throttle.
+                float r = NozzleRadius * (_shape.ExhaustStyle switch
+                {
+                    NozzleStyle.Heart => 0.42f,
+                    NozzleStyle.Star => 0.32f,
+                    _ => 0.8f
+                });
 
                 // Flame: a bright inner cone inside a soft outer one, one metre long before scaling.
                 AddCone(flame, d0, d1, r * 0.9f, 1.0f, 0.5f);
                 AddCone(flame, d0, d1, r * 0.5f, 0.6f, 0.9f);
             }
 
-            _engineMaterial = new StandardMaterial3D { AlbedoColor = _shape.Accent, EmissionEnabled = true };
+            _engineMaterial = new StandardMaterial3D { AlbedoColor = decorated ? _shape.Flame : _shape.Accent, EmissionEnabled = true };
             _engineHaloMaterial = GlowMaterial();
             _flameMaterial = GlowMaterial();
             _trailMaterial = GlowMaterial();
@@ -663,7 +727,7 @@ namespace HoverRacer
             var trailMesh = new ArrayMesh();
             trail.AddTo(trailMesh, null);
             _trails = AddMesh("Trails", trailMesh, _trailMaterial, false);
-            _trails.Position = new Vector3(0.0f, 0.0f, _shape.RearZ - 0.1f);
+            _trails.Position = new Vector3(0, decorated ? -0.18f : 0, _shape.RearZ - 0.1f);
         }
 
         // ------------------------------------------------------------------

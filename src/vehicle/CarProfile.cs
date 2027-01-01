@@ -52,13 +52,44 @@ namespace HoverRacer
             "Holds a clean line at speed. Easy on energy, modest drift boosts.", FlightHulls.Lyrebird,
             EngineBrand.Ilumeen.Of(EngineSize.Medium));
 
+        public static readonly CarProfile Chickadee = new CarProfile("chickadee", "Chickadee",
+            "Jumps off the line and darts through tight turns. Short legs on the straights.", PastelHulls.Chickadee,
+            EngineBrand.Ilumeen.Of(EngineSize.Small, tune: 1.06f));
+
+        public static readonly CarProfile Flamingo = new CarProfile("flamingo", "Flamingo",
+            "Balanced speed and steering. Smooth through bends, with a little extra braking bite.", PastelHulls.Flamingo,
+            EngineBrand.Drumlok.Of(EngineSize.Medium, tune: 1.04f));
+
+        public static readonly CarProfile Starling = new CarProfile("starling", "Starling",
+            "Slow launch, big top speed. Turn in early and let the triple jets run.", PastelHulls.Starling,
+            EngineBrand.Varrow.Of(EngineSize.Big, tune: 1.04f));
+
+        // Variants have their own saved selection and ghosts but follow the original car's tuning.
+        public string TuningId { get; init; } = Id;
+
+        private static CarProfile Variant(CarProfile original, string id, string name, string about, CarShape shape)
+        {
+            return new CarProfile(id, name, about, shape, original.Engines) { TuningId = original.TuningId };
+        }
+
+        public static readonly CarProfile Twinkle = Variant(Starling, "twinkle", "Twinkle",
+            "Starling with swept fins and three little stars. Turn in early.", PastelHulls.Twinkle);
+        public static readonly CarProfile Butterfly = Variant(Starling, "butterfly", "Butterfly",
+            "Pastel wings and one bright star. The same long turns and top speed as Starling.", PastelHulls.Butterfly);
+        public static readonly CarProfile MoonBunny = Variant(Starling, "moon_bunny", "Moon Bunny",
+            "Bunny ears and twin stars. Give this Starling room to run.", PastelHulls.MoonBunny);
+        public static readonly CarProfile Ladybug = Variant(Chickadee, "ladybug", "Ladybug",
+            "Spots, lashes and a smile. Quick off the line and nimble like Chickadee.", PastelHulls.Ladybug);
+
         /// <summary>Every car, in the order the menu goes through them.</summary>
         public static readonly CarProfile[] All =
         {
             Light, Kestrel, First, Osprey, Heavy,
             MagpieO, MagpieU, MagpieX2,
             Lyrebird,
-            Magpie, MagpieOffset
+            Magpie, MagpieOffset,
+            Chickadee, Flamingo, Starling,
+            Twinkle, Butterfly, MoonBunny, Ladybug
         };
 
         /// <summary>
