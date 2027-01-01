@@ -222,6 +222,22 @@ namespace HoverRacer
 
         // ---- What they look like --------------------------------------------------
 
+        // Spectators share the crossing snowmen's look, but stay visible even with obstacles off.
+        internal static CoastKit Roadside()
+        {
+            var kit = new CoastKit();
+            var paint = CoastKit.Paint();
+            kit.Define("Snowman", Body(), paint, true, 250.0f);
+            kit.Define("Scarf", Wool(), paint, false, 250.0f);
+            return kit;
+        }
+
+        internal static void Spectator(CoastKit kit, Transform3D at, int color)
+        {
+            kit.Add("Snowman", at, Colors.White);
+            kit.Add("Scarf", at, Scarves[color % Scarves.Length]);
+        }
+
         /// <summary>Three balls of snow, coal, a carrot and two sticks, facing +z.</summary>
         private static Mesh Body()
         {

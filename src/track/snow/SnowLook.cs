@@ -128,7 +128,9 @@ void fragment() {
     if (n.y < 0.0) n = -n;
     vec4 broad = texture(wear, world.xz / 97.0), mid = texture(wear, world.xz / 23.0 + 0.3);
     vec3 snow = vec3(0.80, 0.83, 0.86) * mix(0.93, 1.05, broad.r) * mix(0.95, 1.03, mid.r);
+    // A cool tint on the packed flanks keeps the white crests readable in daylight.
     float steep = 1.0 - n.y;
+    snow *= mix(vec3(1.0), vec3(0.61, 0.75, 0.92), COLOR.g * smoothstep(0.005, 0.09, steep));
     vec4 cliff = texture(wear, vec2(world.x + world.z, world.y * 1.7) / 31.0);
     vec3 rock = vec3(0.17, 0.18, 0.22) * (0.65 + 0.8 * cliff.r);
     float bare = smoothstep(0.30, 0.46, steep + (cliff.r - 0.5) * 0.22 + (mid.r - 0.5) * 0.10);

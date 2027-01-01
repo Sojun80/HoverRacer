@@ -71,7 +71,8 @@ namespace HoverRacer
                 {
                     float out_ = Edge(road, i, side) - 0.25f;
                     if (OnRoad(track, road, i, side, out_ + 0.5f)) continue;
-                    _marks.Add(new Transform3D(new Basis(road.Rights[i], road.Ups[i], -road.Tangents[i]).Orthonormalized(), road.Points[i] + road.Rights[i] * side * out_ + road.Ups[i] * 0.06f));
+                    float lift = track.Snow && SnowScenery.HasCurb(road, i, side) ? SnowScenery.CurbHeight + 0.01f : 0.06f;
+                    _marks.Add(new Transform3D(new Basis(road.Rights[i], road.Ups[i], -road.Tangents[i]).Orthonormalized(), road.Points[i] + road.Rights[i] * side * out_ + road.Ups[i] * lift));
                 }
 
                 if (i % PostEvery != 0) continue;

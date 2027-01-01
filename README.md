@@ -268,7 +268,11 @@ Parts of Icefall Pass that other tracks can take over later:
 - **The lake bend:** easy at first, then sharp (`m.LakeTurn`). If you change it, cut the straights before and after it so
   that its end stays where it is, or the cave and the rest of the lap move.
 
-**Snowmen** (`src/track/snow/Snowmen.cs`) waddle across the village straight and the frozen lake, with a yellow sign
+**Roadside snow** (`src/track/snow/SnowBanks.cs`). Cross the low striped curb and aim about 4 m past the edge
+for a jump off a rounded plow pile. Try the left side of the village straight first. The snowmen standing beside
+the piles are scenery in every mode and cost no speed to pass through.
+
+**Walking snowmen** (`src/track/snow/Snowmen.cs`) waddle across the village straight and the frozen lake, with a yellow sign
 150 m before each spot. Hitting one costs 10% of your speed and throws snow over your screen for about three seconds
 (`src/ui/SnowOnScreen.cs`). They are obstacles (`src/race/Obstacles.cs`): in a race when OBSTACLES is on in the race
 menu, never in a time trial, unless DEBUG MODE is on (main menu under DEVELOPER, or the pause menu). The cave route has none.

@@ -59,7 +59,7 @@ namespace HoverRacer
                 {
                     int to = Mathf.Min(from + Stretch, road.Segments);
                     SurfaceTool paint = CoastKit.Begin(), glow = CoastKit.Begin(), glass = CoastKit.Begin(), run = BeginIce();
-                    AddEdges(path, road, from, to, paint, glow);
+                    AddEdges(path, road, from, to, paint);
                     AddBarriers(road, from, to, paint, glass, glow);
                     SurfaceTool caveRun = BeginIce();
                     for (int i = from; i < to; i++) AddRun(road, i, i + 1, InCave(path, road, i) ? caveRun : run, glow);
@@ -200,6 +200,7 @@ namespace HoverRacer
         /// </summary>
         private static void AddVerges(Node3D snow, TrackPath[] roads, SnowTerrain land, Material ground)
         {
+            var figures = Snowmen.Roadside();
             var faces = new List<Vector3>();
             foreach (TrackPath path in roads)
             {
@@ -207,6 +208,7 @@ namespace HoverRacer
                 {
                     var rows = new Vector3[path.Count][];
                     for (int k = 0; k < path.Count; k++) rows[k] = VergeRow(roads, path, k, side, land);
+                    var banks = PlowSnow(roads[0], path, side, rows, figures);
                     for (int from = 0; from < path.Segments; from += Stretch)
                     {
                         SurfaceTool st = CoastKit.Begin();
@@ -214,18 +216,35 @@ namespace HoverRacer
                         {
                             int j = path.Wrap(i + 1);
                             if (rows[i] == null || rows[j] == null || (path.Gap[i] && path.Gap[j]) || Beyond(roads, path, i, side)) continue;
-                            for (int n = 0; n < Across; n++)
+                            bool piled = banks[i] != null && banks[j] != null;
+                            var strip = piled ? banks : rows;
+                            Vector3 Facing(int k, int m)
                             {
-                                Vector3 a = rows[i][n], b = rows[i][n + 1], c = rows[j][n + 1], d = rows[j][n];
-                                AddFace(faces, a, b, c, d);
-                                // Drawn with the snow's own smooth light: the way the bank faces, not each triangle.
-                                Vector3 Facing(Vector3[] row, int m) => (row[Mathf.Min(m + 1, Across)] - row[Mathf.Max(m - 1, 0)]).Cross(path.Tangents[i] * side).Normalized();
-                                float lake = land.OnLake(b.X, b.Z);
-                                foreach (var (p, row, m) in new[] { (a, rows[i], n), (b, rows[i], n + 1), (c, rows[j], n + 1), (a, rows[i], n), (c, rows[j], n + 1), (d, rows[j], n) })
+                                Vector3[] row = strip[k];
+                                Vector3 along = path.Tangents[i];
+                                if (piled && banks[k - 1] != null && banks[k + 1] != null)
                                 {
-                                    Vector3 up = Facing(row, m);
+                                    along = banks[k + 1][m] - banks[k - 1][m];
+                                }
+                                return (row[Mathf.Min(m + 1, row.Length - 1)] - row[Mathf.Max(m - 1, 0)]).Cross(along * side).Normalized();
+                            }
+                            for (int n = 0; n < strip[i].Length - 1; n++)
+                            {
+                                Vector3 a = strip[i][n], b = strip[i][n + 1], c = strip[j][n + 1], d = strip[j][n];
+                                AddFace(faces, a, b, c, d);
+                                float lake = land.OnLake(b.X, b.Z);
+                                foreach (var (p, k, m) in new[] { (a, i, n), (b, i, n + 1), (c, j, n + 1), (a, i, n), (c, j, n + 1), (d, j, n) })
+                                {
+                                    Vector3 up = Facing(k, m);
                                     st.SetNormal(up.Y < 0.0f ? -up : up);
-                                    st.SetColor(new Color(lake, 0.0f, 0.0f));
+                                    float packed = 0;
+                                    if (piled && m < BankSteps)
+                                    {
+                                        int span = m / Substeps;
+                                        float baseY = Mathf.Lerp(rows[k][span].Y, rows[k][span + 1].Y, m % Substeps / (float)Substeps);
+                                        packed = Mathf.SmoothStep(0, 0.35f, p.Y - baseY);
+                                    }
+                                    st.SetColor(new Color(lake * (1 - packed), packed, 0.0f));
                                     st.AddVertex(p);
                                 }
                             }
@@ -236,6 +255,7 @@ namespace HoverRacer
                 }
             }
 
+            figures.Commit(snow);
             AddBody(snow, "VergeBody", faces, TrackBuilder.RoadLayer, TrackBuilder.OffRoadGroup, 0.15f);
         }
 
@@ -382,16 +402,24 @@ namespace HoverRacer
 
         // ---- Road edges -----------------------------------------------------
 
-        private static void AddEdges(TrackPath main, TrackPath path, int from, int to, SurfaceTool paint, SurfaceTool glow)
+        internal const float CurbHeight = 0.22f;
+
+        internal static bool HasCurb(TrackPath path, int i, int side)
+        {
+            int j = path.Wrap(i + 1);
+            return !path.HasTube(i) && !path.HasTube(j) && !path.Gap[i] && !path.Gap[j] && !Trimmed(path, i)
+                && Wall(path, i, side) >= 0 && Wall(path, j, side) >= 0;
+        }
+
+        private static void AddEdges(TrackPath main, TrackPath path, int from, int to, SurfaceTool paint)
         {
             Color plain = path == main ? EdgeColor : AlternateColor;
             for (int i = from; i < to; i++)
             {
                 int j = path.Wrap(i + 1);
-                if (path.HasTube(i) || path.HasTube(j) || path.Gap[i] || path.Gap[j] || Trimmed(path, i)) continue;
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    if (Mathf.Min(Wall(path, i, side), Wall(path, j, side)) < 0.0f) continue;
+                    if (!HasCurb(path, i, side)) continue;
                     // A broken strip along the edge: orange on the outside of a bend, blue elsewhere.
                     Color line = plain;
                     foreach (TrackCorner c in path.Corners)
@@ -399,9 +427,16 @@ namespace HoverRacer
                         if (i >= c.From - 15 && i <= c.To && side == -c.Direction) line = c.Braking ? BrakeColor : CornerColor;
                     }
 
-                    float wi = path.HalfWidth(i), wj = path.HalfWidth(j);
-                    CoastKit.Quad(paint, CoastKit.Beside(path, i, side * (wi - 1.0f), 0.055f), CoastKit.Beside(path, i, side * wi, 0.055f), CoastKit.Beside(path, j, side * wj, 0.055f), CoastKit.Beside(path, j, side * (wj - 1.0f), 0.055f),
-                        (i / 2) % 2 == 0 ? line : White);
+                    // Low chamfered curb, open for crossing onto the snow.
+                    Vector3 P(int k, float inset, float up) => CoastKit.Beside(path, k, side * (path.HalfWidth(k) - inset), up);
+                    Color stripe = (i / 2) % 2 == 0 ? line : White;
+                    void Band(float x, float y, float x2, float y2, Color color)
+                    {
+                        CoastKit.Quad(paint, P(i, x, y), P(i, x2, y2), P(j, x2, y2), P(j, x, y), color);
+                    }
+                    Band(1, 0.015f, 0.8f, CurbHeight, stripe.Darkened(0.25f));
+                    Band(0.8f, CurbHeight, 0.08f, CurbHeight, stripe);
+                    Band(0.08f, CurbHeight, 0, -0.06f, stripe.Darkened(0.35f));
                 }
             }
         }
