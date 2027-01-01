@@ -157,6 +157,7 @@ namespace HoverRacer
             _racePauseLeave = AddButton(pause, "LEAVE RACE", "", LeaveRace);
             AddGap(pause, 14);
             if (GraphicsQuality.SliderEnabled) _detailButtons.Add(AddButton(pause, "", "", () => StepDetail(1, true)));
+            AddVsyncRow(pause);
             AddVolumeRows(pause);
 
             // Results.
@@ -248,16 +249,16 @@ namespace HoverRacer
 
         private static void JoinPair(HBoxContainer pair)
         {
-            var left = (Button)pair.GetChild(0);
-            var right = (Button)pair.GetChild(1);
-            foreach (Button b in new[] { left, right })
+            for (int n = 0; n < pair.GetChildCount(); n++)
             {
-                b.CustomMinimumSize = new Vector2(0.0f, b.CustomMinimumSize.Y);
-                b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                var button = (Button)pair.GetChild(n);
+                button.CustomMinimumSize = new Vector2(0.0f, button.CustomMinimumSize.Y);
+                button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                if (n == 0) continue;
+                var left = (Button)pair.GetChild(n - 1);
+                left.FocusNeighborBottom = left.GetPathTo(button);
+                button.FocusNeighborTop = button.GetPathTo(left);
             }
-
-            left.FocusNeighborBottom = left.GetPathTo(right);
-            right.FocusNeighborTop = right.GetPathTo(left);
         }
 
         /// <summary>How many laps have to go by the alternate route. The number picked is remembered, and shown cut to fit the laps.</summary>

@@ -508,10 +508,7 @@ namespace HoverRacer
         /// <summary>Is there open ground (the land beside the road) above this point?</summary>
         private static bool UnderLand(HoverCraft craft, Vector3 from)
         {
-            var ray = PhysicsRayQueryParameters3D.Create(from, from + Vector3.Up * 80.0f, TrackBuilder.RoadLayer);
-            ray.HitBackFaces = true;
-            var hit = craft.GetWorld3D().DirectSpaceState.IntersectRay(ray);
-            return hit.Count > 0 && hit["collider"].AsGodotObject() is Node node && node.IsInGroup(TrackBuilder.OffRoadGroup);
+            return SolidRay.Cast(craft, from, from + Vector3.Up * 80.0f, TrackBuilder.RoadLayer).Collider is Node node && node.IsInGroup(TrackBuilder.OffRoadGroup);
         }
 
         private const float JumpMissed = 7.0f; // metres below the far edge of a jump, or below the road beyond it

@@ -149,14 +149,10 @@ namespace HoverRacer
                 // From the centre line out past the wing tip, at the tip's place along the craft.
                 Vector3 from = xf * new Vector3(0.0f, 0.1f, _shape.WidestZ);
                 Vector3 to = from + xf.Basis.X * side * reach;
-                // Disposed straight away: one of these is made every tick, and left to
-                // the garbage collector they piled up and could crash Godot on quit.
-                using var query = PhysicsRayQueryParameters3D.Create(from, to, wallMask);
-                query.HitBackFaces = true;
-                using Godot.Collections.Dictionary hit = space.IntersectRay(query);
-                if (hit.Count > 0)
+                SolidRay hit = SolidRay.Cast(space, from, to, wallMask);
+                if (hit.Hit)
                 {
-                    shift -= side * (reach - from.DistanceTo((Vector3)hit["position"]));
+                    shift -= side * (reach - from.DistanceTo(hit.Position));
                 }
             }
 
@@ -202,6 +198,14 @@ namespace HoverRacer
             ApplyDetail(SceneryDetail.Level);
         }
 
+        public override void _Notification(int what)
+        {
+            if (what != NotificationPredelete) return;
+            foreach (StandardMaterial3D material in _jetMaterials) material?.Dispose();
+            foreach (StandardMaterial3D material in _jetHaloMaterials) material?.Dispose();
+            foreach (StandardMaterial3D material in new[] { _engineMaterial, _panelMaterial, _flameMaterial, _engineHaloMaterial, _trailMaterial }) material?.Dispose();
+        }
+
         public override void _ExitTree()
         {
             SceneryDetail.Changed -= ApplyDetail;
@@ -226,12 +230,13 @@ namespace HoverRacer
             }
 
             Color accent = _shape.Accent;
-            var paintMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.1f, Roughness = 0.62f };
-            var glassMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.55f, Roughness = 0.14f };
-            var lineMaterial = new StandardMaterial3D { AlbedoColor = accent * 0.25f, EmissionEnabled = true, Emission = accent, EmissionEnergyMultiplier = 1.25f };
+            // Given back at once (the mesh keeps what it needs), so nothing of a car waits for C# to clean it up later.
+            using var paintMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.1f, Roughness = 0.62f };
+            using var glassMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.55f, Roughness = 0.14f };
+            using var lineMaterial = new StandardMaterial3D { AlbedoColor = accent * 0.25f, EmissionEnabled = true, Emission = accent, EmissionEnergyMultiplier = 1.25f };
             _panelMaterial ??= new StandardMaterial3D { AlbedoColor = accent * 0.35f, EmissionEnabled = true, Emission = accent, Roughness = 0.35f };
 
-            var mesh = new ArrayMesh();
+            using var mesh = new ArrayMesh();
             paint.AddTo(mesh, paintMaterial);
             glass.AddTo(mesh, glassMaterial);
             lines.AddTo(mesh, lineMaterial);
@@ -243,7 +248,8 @@ namespace HoverRacer
             else
             {
                 // Keep race paint overrides, ghost visibility and live engine state.
-                TriangleCount += CountTriangles(mesh) - CountTriangles((ArrayMesh)_hull.Mesh);
+                using var old = (ArrayMesh)_hull.Mesh;
+                TriangleCount += CountTriangles(mesh) - CountTriangles(old);
                 _hull.Mesh = mesh;
                 for (int j = 0; j < _shape.Jets.Length; j++)
                 {
@@ -627,9 +633,9 @@ namespace HoverRacer
                 halo.Fade(Vector3.Zero, d0 * radius * 3.0f, d1 * radius * 3.0f, 1.0f, 0.0f, 0.0f);
             }
 
-            var discMesh = new ArrayMesh();
+            using var discMesh = new ArrayMesh();
             disc.AddTo(discMesh, null);
-            var haloMesh = new ArrayMesh();
+            using var haloMesh = new ArrayMesh();
             halo.AddTo(haloMesh, null);
 
             for (int j = 0; j < 4; j++)
@@ -699,14 +705,14 @@ namespace HoverRacer
             _flameMaterial = GlowMaterial();
             _trailMaterial = GlowMaterial();
 
-            var discMesh = new ArrayMesh();
+            using var discMesh = new ArrayMesh();
             disc.AddTo(discMesh, null);
             AddMesh("EngineGlow", discMesh, _engineMaterial, false);
-            var haloMesh = new ArrayMesh();
+            using var haloMesh = new ArrayMesh();
             halo.AddTo(haloMesh, null);
             AddMesh("EngineHalo", haloMesh, _engineHaloMaterial, false);
 
-            var flameMesh = new ArrayMesh();
+            using var flameMesh = new ArrayMesh();
             flame.AddTo(flameMesh, null);
             for (int k = 0; k < _flames.Length; k++)
             {
@@ -724,7 +730,7 @@ namespace HoverRacer
                 trail.Fade(a, b + back, a + back, 1.0f, 0.0f, 0.0f);
             }
 
-            var trailMesh = new ArrayMesh();
+            using var trailMesh = new ArrayMesh();
             trail.AddTo(trailMesh, null);
             _trails = AddMesh("Trails", trailMesh, _trailMaterial, false);
             _trails.Position = new Vector3(0, decorated ? -0.18f : 0, _shape.RearZ - 0.1f);
@@ -900,12 +906,7 @@ namespace HoverRacer
 
             public void AddTo(ArrayMesh mesh, Material material)
             {
-                var arrays = new Godot.Collections.Array();
-                arrays.Resize((int)Mesh.ArrayType.Max);
-                arrays[(int)Mesh.ArrayType.Vertex] = _points.ToArray();
-                arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
-                arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                SafeMesh.Add(mesh, _points.ToArray(), _normals.ToArray(), _colors.ToArray());
                 mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
             }
 

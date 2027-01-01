@@ -273,7 +273,8 @@ for a jump off a rounded plow pile. Try the left side of the village straight fi
 the piles are scenery in every mode and cost no speed to pass through.
 
 **Walking snowmen** (`src/track/snow/Snowmen.cs`) waddle across the village straight and the frozen lake, with a yellow sign
-150 m before each spot. Hitting one costs 10% of your speed and throws snow over your screen for about three seconds
+150 m before each spot. Hitting one costs 25% of your speed (several at once 35% at most: `snowman_cost` and `snowman_most`
+in `tuning/craft.cfg`), with a thump, a short shake (`hit_shake`) and snow over your screen for about three seconds
 (`src/ui/SnowOnScreen.cs`). They are obstacles (`src/race/Obstacles.cs`): in a race when OBSTACLES is on in the race
 menu, never in a time trial, unless DEBUG MODE is on (main menu under DEVELOPER, or the pause menu). The cave route has none.
 
@@ -639,6 +640,23 @@ Midnight Skyway keeps its own look at night, because it's a night track already,
 Everything is in `src/light/`: `DayLight.cs` has the colours and strengths for each kind of place and the
 two fog strengths, `Headlights.cs` the cars' lights, `RoadLights.cs` the lanterns. A new shader that
 isn't lit by the sun should use the shared values at the top of `project.godot`, or it glows at night.
+
+## When the game crashes
+
+Every run keeps a log in the game's logs folder (OPEN LOGS in the main menu, under DEVELOPER): the PC's parts and settings,
+each big step, where the car is once a second, and every error. A run that ends properly removes its log at the next start.
+One that crashed keeps it as `crash-DATE.txt`, the last ten of them, and the main menu says so. The names of the user
+and the PC are left out, so the file can be shared. It's `src/debug/CrashTrail.cs`.
+
+C# cleans up after itself on a thread of its own, and must never do that to a list the engine is still reading: that
+stops the whole game. So add surfaces to a mesh with `SafeMesh.Add`, and feel for solid things with `SolidRay.Cast`.
+The `FLIP` test scene flips through the cars while C# cleans up all the time.
+
+## Vsync
+
+VSYNC in the menus is on at first: no tearing, and a picture that comes late doesn't cost a whole beat of the screen.
+OFF gives the most frames and may tear. The line at the top of the screen says which one is running: smooth, plain
+(where the graphics card has no smooth one) or off.
 
 ## Detail
 

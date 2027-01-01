@@ -53,6 +53,7 @@ namespace HoverRacer
             _loadDone = done;
             _loadCount = 3; // frames, so the loading words are on screen first
             _loadStep = LoadStep.Words;
+            CrashTrail.Note($"loading {ModeNames[mode]}");
             _menu.Show(MainMenu.Screen.Loading);
         }
 
@@ -95,6 +96,7 @@ namespace HoverRacer
                     _warm = _mode;
                     Action done = _loadDone;
                     CancelLoad();
+                    CrashTrail.Note("loaded");
                     _menu.Show(MainMenu.Screen.Hidden);
                     done?.Invoke();
                     break;
@@ -161,9 +163,7 @@ namespace HoverRacer
         private static bool Roofed(PhysicsDirectSpaceState3D space, TrackPath road, int i)
         {
             Vector3 at = road.Points[i] + Vector3.Up * 2.5f;
-            var ray = PhysicsRayQueryParameters3D.Create(at, at + Vector3.Up * 30.0f);
-            ray.HitBackFaces = true;
-            return space.IntersectRay(ray).Count > 0;
+            return SolidRay.Cast(space, at, at + Vector3.Up * 30.0f).Hit;
         }
 
         /// <summary>One roofed stretch: looked at both ways from its middle, and from near each end on a long one.</summary>

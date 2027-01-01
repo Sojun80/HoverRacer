@@ -116,6 +116,8 @@ namespace HoverRacer
         public float CameraBoostBack = 3.0f;
         public float CameraBoostDrop = 0.45f;
         public float CameraBoostShake = 0.05f;
+        public float CameraHitShake = 0.22f;
+        public float SnowmanCost = 0.25f, SnowmanMost = 0.35f;
         public float CameraBoostStreaks = 0.5f;
 
         // [surface]
@@ -302,6 +304,9 @@ namespace HoverRacer
             CameraBoostBack = Mathf.Clamp(Get(file, "camera", "boost_back", CameraBoostBack), 0.0f, 10.0f);
             CameraBoostDrop = Mathf.Clamp(Get(file, "camera", "boost_drop", CameraBoostDrop), 0.0f, 1.5f);
             CameraBoostShake = Mathf.Clamp(Get(file, "camera", "boost_shake", CameraBoostShake), 0.0f, 0.5f);
+            CameraHitShake = Mathf.Clamp(Get(file, "camera", "hit_shake", CameraHitShake), 0.0f, 1.0f);
+            SnowmanCost = Mathf.Clamp(Get(file, "surface", "snowman_cost", SnowmanCost), 0.0f, 0.9f);
+            SnowmanMost = Mathf.Clamp(Get(file, "surface", "snowman_most", SnowmanMost), 0.0f, 0.9f);
             CameraBoostStreaks = Mathf.Clamp(Get(file, "camera", "boost_streaks", CameraBoostStreaks), 0.0f, 1.0f);
 
             OffRoadTopSpeed = Mathf.Clamp(Get(file, "surface", "offroad_top_speed", OffRoadTopSpeed), 0.1f, 1.0f);

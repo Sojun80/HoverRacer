@@ -72,7 +72,7 @@ namespace HoverRacer
                 if (road.Gap[i] || Covered(track, road, i)) continue;
                 foreach (int side in new[] { -1, 1 })
                 {
-                    bool curb = track.Snow && SnowScenery.HasCurb(road, i, side);
+                    bool curb = track.Snow && SnowScenery.HasCurb(track, road, i, side);
                     float out_ = Edge(road, i, side) - (curb ? 0.5f : 0.25f);
                     if (OnRoad(track, road, i, side, out_ + 0.5f)) continue;
                     float lift = curb ? SnowScenery.CurbHeight : 0.06f;

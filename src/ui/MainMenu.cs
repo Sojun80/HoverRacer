@@ -81,7 +81,7 @@ namespace HoverRacer
             _title = MakeColumn();
             _title.OffsetTop = 24.0f;
             AddHeading(_title, "HOVER RACER", 64, Accent);
-            AddHeading(_title, "beta", 22, Pink);
+            AddHeading(_title, CrashTrail.LastRunCrashed ? "beta   ·   the last run crashed: OPEN LOGS has its log, crash-...txt" : "beta", 22, Pink);
             AddGap(_title, 2);
             AddButton(_title, "TIME TRIAL", "Best lap on a track of your choice", () => ShowTracks(Screen.Title));
             AddButton(_title, "RACE   ·   against AI racers", "", () => Show(Screen.Race));
@@ -94,8 +94,9 @@ namespace HoverRacer
             HBoxContainer tools = AddPair(_title);
             AddButton(tools, "TEST SPACE", "", () => StartMode(0));
             AddButton(tools, "MAP VIEWER", "", () => OpenViewer(Screen.Title));
+            AddButton(tools, "OPEN LOGS", "", CrashTrail.OpenFolder);
             JoinPair(tools);
-            AddDebugRow(_title);
+            AddSwitches(_title);
             AddGap(_title, 2);
             if (GraphicsQuality.SliderEnabled) _detailButtons.Add(AddButton(_title, "", "", () => StepDetail(1, true)));
             AddVolumeRows(_title);
@@ -125,7 +126,7 @@ namespace HoverRacer
             AddGap(_pause, 12);
             _pauseEngine = AddButton(_pause, "", "", () => SwitchEngine(1));
             _pauseGhost = AddButton(_pause, "", "", SwitchGhost);
-            AddDebugRow(_pause);
+            AddSwitches(_pause);
             _pauseMarks = AddButton(_pause, "OPEN MARKS FOLDER   ·   F9 or right stick marks a spot", "", SpotMarker.OpenFolder);
             ShowGhost();
             if (GraphicsQuality.SliderEnabled)
@@ -133,6 +134,7 @@ namespace HoverRacer
                 AddGap(_pause, 18);
                 _detailButtons.Add(AddButton(_pause, "", "", () => StepDetail(1, true)));
             }
+
             AddVolumeRows(_pause);
             BuildRaceScreens();
             ShowDetail();
@@ -222,10 +224,23 @@ namespace HoverRacer
             }
         }
 
+        private void AddSwitches(Control parent)
+        {
+            HBoxContainer pair = AddPair(parent);
+            AddDebugRow(pair);
+            AddVsyncRow(pair);
+            JoinPair(pair);
+        }
+
+        private void AddVsyncRow(Control parent)
+        {
+            AddChoice(parent, () => $"VSYNC   <  {(FramePacing.On ? "ON" : "OFF")}  >", _ => FramePacing.On = !FramePacing.On);
+        }
+
         /// <summary>DEBUG MODE: a time trial also has what only races have, so it can be tried alone.</summary>
         private void AddDebugRow(Control parent)
         {
-            AddChoice(parent, () => $"DEBUG MODE   <  {(DebugMode.On ? "ON" : "OFF")}  >   ·   snowmen in a time trial too", _ =>
+            AddChoice(parent, () => $"DEBUG MODE   <  {(DebugMode.On ? "ON" : "OFF")}  >", _ =>
             {
                 DebugMode.On = !DebugMode.On;
                 Game.SwitchObstacles();

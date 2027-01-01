@@ -81,12 +81,8 @@ namespace HoverRacer
                     }
                 }
 
-                var arrays = new Godot.Collections.Array();
-                arrays.Resize((int)Mesh.ArrayType.Max);
-                arrays[(int)Mesh.ArrayType.Vertex] = points;
-                arrays[(int)Mesh.ArrayType.Color] = colors;
                 var mesh = new ArrayMesh();
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                SafeMesh.Add(mesh, points, null, colors);
                 return new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, CastShadow = Off };
             }
 

@@ -5,17 +5,15 @@ namespace HoverRacer
 {
     /// <summary>
     /// Snowmen that waddle across the road at two spots on Icefall Pass: the village straight and the frozen lake. A car that
-    /// hits one bursts it, loses a little speed, and its driver gets snow on the screen (SnowOnScreen). A new one comes out of the
+    /// hits one bursts it, loses a good part of its speed, and its driver gets snow on the screen (SnowOnScreen). A new one comes out of the
     /// snow when that one's next crossing starts. Nobody hits them in the cave, so the alternate route is the way round the lake's.
     /// </summary>
     public partial class Snowmen : Obstacles
     {
-        // How they walk and what a hit costs. Change these to tune them.
+        // How they walk. Change these to tune them. What a hit costs is snowman_cost and snowman_most in craft.cfg.
         private const float Pace = 3.3f;           // m/s
         private const float Wait = 1.0f;           // seconds at the roadside before turning back
         private const float Past = 6.0f;           // metres past the road's edge where they turn round
-        private const float Cost = 0.10f;          // the share of its speed a car loses to one
-        private const float MostCost = 0.15f;      // and to several, within a second
         private const float Wide = 0.95f, Tall = 3.6f; // how big they are to a car, before Size
         private const float SignBefore = 150.0f;   // metres before the spot where the warning signs stand
         private const float Rise = 1.0f;           // seconds a new one takes to come up out of the snow
@@ -157,10 +155,8 @@ namespace HoverRacer
             for (int k = 0; k <= Across; k++)
             {
                 Vector3 p = at.Origin + right * (one.Side * (2.0f * k / Across - 1.0f));
-                var ray = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 6.0f, p + Vector3.Down * 12.0f, TrackBuilder.RoadLayer);
-                ray.HitBackFaces = true;
-                var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-                line[k] = hit.Count > 0 ? (Vector3)hit["position"] : p;
+                SolidRay ground = SolidRay.Cast(this, p + Vector3.Up * 6.0f, p + Vector3.Down * 12.0f, TrackBuilder.RoadLayer);
+                line[k] = ground.Hit ? ground.Position : p;
             }
 
             one.Line = line;
@@ -215,7 +211,7 @@ namespace HoverRacer
             ulong id = car.GetInstanceId();
             var (spent, when) = _spent.GetValueOrDefault(id);
             if (now - when > 1.0 || now < when) spent = 0.0f;
-            float cost = Mathf.Min(Cost, MostCost - spent);
+            float cost = Mathf.Max(0.0f, Mathf.Min(car.Tuning.SnowmanCost, car.Tuning.SnowmanMost - spent));
             _spent[id] = (spent + cost, now);
             if (cost > 0.0f) car.Shove(-car.LinearVelocity * cost);
         }

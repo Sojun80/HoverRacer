@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 namespace HoverRacer
 {
@@ -14,6 +15,8 @@ namespace HoverRacer
         private readonly ColorRect[] _bars = new ColorRect[BarNames.Length];
         private const float BarWidth = 420.0f;
         private Node3D _turntable;
+        private readonly Dictionary<CarShape, CraftModel> _models = new Dictionary<CarShape, CraftModel>(); // built once each and kept: flipping through the cars makes nothing new
+        private CraftModel _shown;
         private Label _name, _about, _engine;
         private BrandLogo _maker;
 
@@ -72,15 +75,14 @@ namespace HoverRacer
 
         public void Show(CarProfile car, CraftTuning tuning)
         {
-            foreach (Node old in _turntable.GetChildren())
+            if (!_models.TryGetValue(car.Shape, out CraftModel model)) _models[car.Shape] = model = new CraftModel(car.Shape);
+            if (model != _shown)
             {
-                _turntable.RemoveChild(old);
-                old.QueueFree();
+                if (_shown != null) _turntable.RemoveChild(_shown);
+                _turntable.AddChild(_shown = model);
+                model.SetEngine(0.35f, 0.0f, 0.0f, car.Shape.Accent);
             }
 
-            var model = new CraftModel(car.Shape);
-            model.SetEngine(0.35f, 0.0f, 0.0f, car.Shape.Accent);
-            _turntable.AddChild(model);
             _name.Text = car.Name.ToUpper();
             _about.Text = car.About;
             _engine.Text = car.Engine.Voice.Maker;
@@ -98,6 +100,12 @@ namespace HoverRacer
                 _bars[i].Size = new Vector2(BarWidth * Mathf.Clamp(levels[i], 0.05f, 1.0f), 10);
                 _bars[i].Color = car.Shape.Accent.Lightened(0.15f);
             }
+        }
+
+        public override void _ExitTree()
+        {
+            foreach (CraftModel model in _models.Values) if (model != _shown) model.Free();
+            _models.Clear();
         }
 
         public override void _Process(double delta)

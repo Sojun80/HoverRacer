@@ -105,6 +105,8 @@ namespace HoverRacer
                 AddShot(name, "Car");
             }
 
+            for (int i = 1; i <= 3; i++) AddShot($"snowman_{i}", "Effects"); // not turned down with the car
+
             foreach (string name in new[] { "put_back", "count", "go", "wrong_way", "lap", "best_lap", "ui_move", "ui_pick", "ui_back" })
             {
                 AddShot(name, "Effects");
@@ -427,6 +429,13 @@ namespace HoverRacer
             if (_quitting || !Driving) return;
             float hard = Mathf.Clamp((speed - 1.0f) / 14.0f, 0.0f, 1.0f);
             Play(speed > 6.0f ? $"wall_hard_{_random.RandiRange(1, 3)}" : $"wall_soft_{_random.RandiRange(1, 2)}", (0.45f + 0.55f * hard) * _hitLevel, 1.25f - 0.15f * hard, 0.05f, 0.12f);
+        }
+
+        /// <summary>This car burst a snowman, at this speed in m/s.</summary>
+        public void Snowman(float speed)
+        {
+            if (_quitting || !Driving) return;
+            Play($"snowman_{_random.RandiRange(1, 3)}", (0.8f + 0.5f * Mathf.Clamp(speed / 60.0f, 0.0f, 1.0f)) * _hitLevel, 1.0f, 0.05f);
         }
 
         /// <summary>The craft was put back on the road.</summary>

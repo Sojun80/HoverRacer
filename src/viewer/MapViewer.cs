@@ -266,10 +266,9 @@ namespace HoverRacer
         /// <summary>The first piece of road, ground or wall along a line of sight.</summary>
         private bool Feel(Vector3 from, Vector3 along, out Vector3 hit)
         {
-            var ray = PhysicsRayQueryParameters3D.Create(from, from + along * Reach, TrackBuilder.RoadLayer | TrackBuilder.WallLayer);
-            var met = Eye.GetWorld3D().DirectSpaceState.IntersectRay(ray);
-            hit = met.Count > 0 ? met["position"].AsVector3() : Vector3.Zero;
-            return met.Count > 0;
+            SolidRay met = SolidRay.Cast(Eye, from, from + along * Reach, TrackBuilder.RoadLayer | TrackBuilder.WallLayer);
+            hit = met.Position;
+            return met.Hit;
         }
 
         private void Choose()

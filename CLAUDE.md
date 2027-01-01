@@ -52,6 +52,7 @@ Map numbers differ: in code, `--laps` and `mode=` it's 1 oval, 2 figure 8, 3 Mid
   the track file line or C# method to change. `m` are metres along the named route; a sample is 2 m. New scenery added through
   `CoastKit`, `ForestCrowd`, `DetailKit` or `CityScenery.AddMulti` gets its name and method noted by itself (`SceneryNotes`).
 - `src/Main.cs`, `Main.Race.cs`: put it all together.
+- `SafeMesh.Add` for a mesh's surface and `SolidRay.Cast` for a ray, always: Godot's own calls for these can crash the game (see README, When the game crashes).
 - `tools/test/`: test scenes as `.cs.txt`, so they never ship. `tools/marks/show_mark.py` reads a mark, the zip the
   game saves when Sojun presses F9 at a spot where something was wrong.
 - `tools/sound/`: the Python that made every sound and song, and `engines.sh` (C#, no Python) for the engines. No samples from anywhere else.

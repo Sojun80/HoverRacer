@@ -1,0 +1,13 @@
+using Godot; using System; using System.Reflection; using System.Threading;
+// FLIP: the crash of build 29. Flips through the cars with the menu's own button while C# cleans up all the time. secs=35
+namespace HoverRacer { public partial class Flip : Node {
+  volatile bool _stop; int _n, _f; Main _m; MainMenu _menu; MethodInfo _step; static readonly BindingFlags B = BindingFlags.NonPublic | BindingFlags.Instance;
+  public override void _Ready(){ ProcessMode = ProcessModeEnum.Always; AddChild(_m = new Main()); }
+  public override void _Process(double d){
+    if (++_f < 20) return;
+    if (_f == 20) { _menu = (MainMenu)typeof(Main).GetField("_menu", B).GetValue(_m); _menu.Show(MainMenu.Screen.Title); _step = typeof(MainMenu).GetMethod("StepCar", B);
+      new Thread(()=>{ int n = 0; while(!_stop){ GC.Collect(OS.HasEnvironment("FULL") ? 2 : n++ % 20 == 0 ? 1 : 0); Thread.Sleep(3); } }){IsBackground=true}.Start(); return; }
+    if (OS.HasEnvironment("IDLE")) { if (Time.GetTicksMsec() > 60000) { _stop = true; GD.Print("SURVIVED idle ", _f); GetTree().Quit(); SetProcess(false); } return; }
+    for (int i = 0; i < (OS.HasEnvironment("SLOW") ? 1 : 4); i++) { _step.Invoke(_menu, new object[] { 1 }); _n++; }
+    if (_f % 20 == 0) GD.Print("flips ", _n);
+    if (Time.GetTicksMsec() > 60000) { _stop = true; GD.Print("SURVIVED flips ", _n); GetTree().Quit(); SetProcess(false); } } } }

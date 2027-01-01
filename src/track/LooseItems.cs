@@ -344,11 +344,10 @@ namespace HoverRacer
 
         private (Vector3 at, Vector3 up)? Feel(Vector3 p)
         {
-            var ray = new PhysicsRayQueryParameters3D { From = p + Vector3.Up * 5.0f, To = p + Vector3.Down * 9.0f, CollisionMask = TrackBuilder.RoadLayer, HitBackFaces = true };
-            Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-            if (hit.Count == 0) return null;
-            var up = (Vector3)hit["normal"];
-            return ((Vector3)hit["position"], up.Y < 0.0f ? -up : up);
+            SolidRay ground = SolidRay.Cast(this, p + Vector3.Up * 5.0f, p + Vector3.Down * 9.0f, TrackBuilder.RoadLayer);
+            if (!ground.Hit) return null;
+            Vector3 up = ground.Normal;
+            return (ground.Position, up.Y < 0.0f ? -up : up);
         }
 
         private static Transform3D Lying(LooseKind kind, Vector3 ground, Vector3 up, Vector3 along)

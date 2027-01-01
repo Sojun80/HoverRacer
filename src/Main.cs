@@ -38,6 +38,7 @@ namespace HoverRacer
 
         private HoverCraft _craft;
         private Node3D _world;
+        private SpotMarker _spot;
         private int _mode = -1;
         private TrackPath _track;
         /// <summary>The map being driven or looked at: its number, its track (null in the test space) and all that stands on it.</summary>
@@ -61,6 +62,7 @@ namespace HoverRacer
         private double _tuningCheckTimer;
         private MainMenu _menu;
         private GameAudio _audio;
+        private ChaseCamera _camera;
         private readonly StartCountdown _countdown = new StartCountdown();
         private readonly StartBoost _startBoost = new StartBoost();
         private Obstacles _obstacles; // what gets in the way on this track, or nothing
@@ -104,11 +106,14 @@ namespace HoverRacer
 
         public override void _Ready()
         {
+            CrashTrail.Begin();
             // The detail slider: scenery, lighting, shadows and water all follow it.
             SceneryDetail.Level = GraphicsQuality.SliderEnabled ? GameSettings.LoadDetail() : 0.0f;
             SceneryDetail.Changed += OnDetailChanged;
 
             InputSetup.EnsureActions();
+            FramePacing.Apply();
+            CrashTrail.Note($"detail {SceneryDetail.Level:0.00}, {FramePacing.Now}, window {GetWindow().Size}, {GetWindow().Mode}, screen {DisplayServer.ScreenGetRefreshRate():0} Hz");
             BuildEnvironment();
             BuildFloor();
 
@@ -120,14 +125,15 @@ namespace HoverRacer
             _ghost.On = GameSettings.LoadGhost();
             LoadBestLaps();
 
-            AddChild(new ChaseCamera { Name = "ChaseCamera", Target = _craft });
+            AddChild(_camera = new ChaseCamera { Name = "ChaseCamera", Target = _craft });
 
             _hud = new Hud { Name = "Hud", Craft = _craft };
             AddChild(_hud);
             AddChild(new BuildLabel { Name = "BuildLabel" });
-            var spot = new SpotMarker { Name = "SpotMarker", Craft = _craft, Hud = _hud, Context = () => (_track, _lapTimer ?? _race?.Player?.Laps, _mode) };
-            AddChild(spot);
-            AddChild(new HitchLog { Name = "HitchLog", Spot = spot, Quiet = () => IsLoading || GetTree().Paused });
+            _spot = new SpotMarker { Name = "SpotMarker", Craft = _craft, Hud = _hud, Context = () => (_track, _lapTimer ?? _race?.Player?.Laps, _mode) };
+            AddChild(_spot);
+            AddChild(new HitchLog { Name = "HitchLog", Spot = _spot, Quiet = () => IsLoading || GetTree().Paused });
+            AddChild(new CrashTrail { Name = "CrashTrail", Where = WhereNow });
             _hud.SetCountdown(_countdown, _startBoost);
 
             _audio = new GameAudio { Name = "Audio", Craft = _craft };
@@ -229,6 +235,7 @@ namespace HoverRacer
         /// countdown again: without GET READY for a quick restart, the full one otherwise.</summary>
         public void RestartRun(bool quick = true)
         {
+            CrashTrail.Note($"time trial, back to the start line, {_craft.Profile.Name}");
             _craft.RequestReset();
             _lapTimer?.Restart();
             _ghost.Restart();
@@ -261,6 +268,16 @@ namespace HoverRacer
             if (_countdown.Counting) _startBoost.Tick(craft.Tuning, craft.Controls.Throttle, (float)_countdown.SecondsLeft);
         }
 
+        /// <summary>One line on what's going on, for the log that survives a crash.</summary>
+        private string WhereNow()
+        {
+            string what = $"{(IsLoading ? "loading " : "")}{(_race != null ? "race" : "time trial")}, {CurrentName}, {_craft.Profile.Name}, {_menu.Current}";
+            if (IsLoading || _menu.Current != MainMenu.Screen.Hidden) return what;
+            SpotMarker.Spot spot = _spot.Where();
+            Vector3 at = spot.Position;
+            return $"{what}, {(spot.Sample < 0 ? "" : $"{spot.Route} route {spot.Distance:0} m, ")}x {at.X:0} y {at.Y:0} z {at.Z:0}, {_craft.LinearVelocity.Length() * 3.6f:0} km/h";
+        }
+
         public void SetHudVisible(bool visible)
         {
             _hud.Visible = visible;
@@ -275,6 +292,7 @@ namespace HoverRacer
                 return;
             }
 
+            CrashTrail.Note($"building {ModeNames[mode]}");
             _mode = mode;
             _world?.QueueFree();
             _world = new Node3D { Name = "World" };
@@ -307,7 +325,13 @@ namespace HoverRacer
                 if (_obstacles != null)
                 {
                     _obstacles.RaceClock = () => _race?.Clock;
-                    _obstacles.Struck += craft => { if (craft == _craft) _hud.Snow(); };
+                    _obstacles.Struck += craft =>
+                    {
+                        if (craft != _craft) return;
+                        _hud.Snow();
+                        _audio.Snowman(craft.LinearVelocity.Length());
+                        _camera.Jolt();
+                    };
                     SwitchObstacles();
                 }
 
@@ -385,6 +409,7 @@ namespace HoverRacer
                 _craft.RequestTeleport(respawn.Value);
                 _audio.PutBack(_lapTimer.LastEvent.StartsWith("Splash"));
                 _hud.ShowStatus(_lapTimer.LastEvent);
+                CrashTrail.Note("put back: " + _lapTimer.LastEvent);
             }
 
             _audio.Race(_mode, _countdown, _startBoost, _lapTimer, delta);

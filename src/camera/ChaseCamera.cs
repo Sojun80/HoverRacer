@@ -23,8 +23,12 @@ namespace HoverRacer
         private float _padView, _padEase;     // the same for a boost pad
         private float _room = 1.0f;           // how much of the way further back is free of walls
         private float _shake;                 // seconds left of the little shake as a boost starts
+        private float _jolt;                  // and of the bigger one as the car hits something soft
         private bool _wasBoosting;
-        private const float ShakeTime = 0.3f;
+        private const float ShakeTime = 0.3f, JoltTime = 0.45f;
+
+        /// <summary>A short shake, for hitting a snowman. How big is hit_shake in craft.cfg.</summary>
+        public void Jolt() { _jolt = JoltTime; }
 
         /// <summary>0 to 1: how much of the boost view is on, for the streaks at the edges of the screen.</summary>
         public float BoostView => Mathf.Max(_boostView, 0.5f * _padView);
@@ -121,10 +125,8 @@ namespace HoverRacer
             if (extra.LengthSquared() > 0.0025f)
             {
                 Vector3 full = -forward * (t.CameraBoostBack + WallMargin) - _up * t.CameraBoostDrop;
-                var ray = PhysicsRayQueryParameters3D.Create(_place, _place + full, TrackBuilder.WallLayer | TrackBuilder.RoadLayer);
-                ray.HitBackFaces = true;
-                Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-                if (hit.Count > 0) room = Mathf.Clamp((((Vector3)hit["position"]).DistanceTo(_place) - WallMargin) / full.Length(), 0.0f, 1.0f);
+                SolidRay wall = SolidRay.Cast(this, _place, _place + full, TrackBuilder.WallLayer | TrackBuilder.RoadLayer);
+                if (wall.Hit) room = Mathf.Clamp((wall.Position.DistanceTo(_place) - WallMargin) / full.Length(), 0.0f, 1.0f);
             }
 
             float most = Mathf.Min(1.0f, room / Mathf.Max(BoostView, 0.01f));
@@ -134,6 +136,13 @@ namespace HoverRacer
             {
                 float left = _shake / ShakeTime, run = (ShakeTime - _shake) * Mathf.Tau;
                 at += (_up * Mathf.Sin(run * 11.0f) + forward.Cross(_up) * 0.6f * Mathf.Sin(run * 8.0f)) * (t.CameraBoostShake * left * left);
+            }
+
+            if (_jolt > 0.0f)
+            {
+                _jolt = Mathf.Max(0.0f, _jolt - delta);
+                float left = _jolt / JoltTime, run = (JoltTime - _jolt) * Mathf.Tau;
+                at += (_up * Mathf.Sin(run * 9.0f) + forward.Cross(_up) * 0.7f * Mathf.Sin(run * 7.0f + 0.6f)) * (t.CameraHitShake * left * left);
             }
 
             return at;

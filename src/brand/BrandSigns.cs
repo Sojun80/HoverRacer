@@ -76,9 +76,8 @@ namespace HoverRacer
         /// <summary>How high the ground lies at a spot, or nothing where there is none near the road's own height.</summary>
         private float? Ground(Vector3 p, float down = 9.0f)
         {
-            var ray = new PhysicsRayQueryParameters3D { From = p + Vector3.Up * 6.0f, To = p + Vector3.Down * down, CollisionMask = TrackBuilder.RoadLayer, HitBackFaces = true };
-            Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-            return hit.Count > 0 ? ((Vector3)hit["position"]).Y : null;
+            SolidRay ground = SolidRay.Cast(this, p + Vector3.Up * 6.0f, p + Vector3.Down * down, TrackBuilder.RoadLayer);
+            return ground.Hit ? ground.Position.Y : null;
         }
 
         private void Put(TrackPath road, BrandPlace p)

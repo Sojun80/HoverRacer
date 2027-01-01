@@ -121,9 +121,9 @@ namespace HoverRacer
                     {
                         int split = path == main ? main.SplitMain : main.SplitBranch, meet = path == main ? main.MeetMain : main.MeetBranch;
                         bool facing = side == (path == main ? 1 : -1);
-                        keep |= facing && ((i >= split + (main.ForkSigns ? ForkSigns.StartAt : 0) && i < split + ForkKeep) || (!main.OpenMeet && i > meet - ForkKeep && i <= meet));
+                        keep |= facing && ((i >= split + (main.ForkSigns ? ForkSigns.BackAt : 0) && i < split + ForkKeep) || (!main.OpenMeet && i > meet - ForkKeep && i <= meet));
                         keep |= path != main && path.WallTunnelEntries && i >= split && i < main.Snowfields.CaveFrom; // into the cave
-                        keep &= !(facing && main.ForkSigns && i < split + ForkSigns.StartAt); // the divider's nose stands clear
+                        keep &= !(facing && main.ForkSigns && i < split + ForkSigns.BackAt); // the divider is the wall there: a barrier would lie in the very same place
                     }
 
                     walls[i] = keep ? BarrierHeight : 0.0f;
@@ -393,8 +393,15 @@ namespace HoverRacer
 
         internal const float CurbHeight = 0.22f;
 
-        internal static bool HasCurb(TrackPath path, int i, int side)
+        internal static bool HasCurb(TrackPath main, TrackPath path, int i, int side)
         {
+            // None beside the divider of a fork: two of them would run into each other at its nose.
+            if (main.ForkSigns && main.Branch != null && side == (path == main ? 1 : -1))
+            {
+                int split = path == main ? main.SplitMain : main.SplitBranch;
+                if (i >= split - 2 && i < split + ForkSigns.BackAt) return false;
+            }
+
             int j = path.Wrap(i + 1);
             return !path.HasTube(i) && !path.HasTube(j) && !path.Gap[i] && !path.Gap[j] && !Trimmed(path, i)
                 && Wall(path, i, side) >= 0 && Wall(path, j, side) >= 0;
@@ -408,7 +415,7 @@ namespace HoverRacer
                 int j = path.Wrap(i + 1);
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    if (!HasCurb(path, i, side)) continue;
+                    if (!HasCurb(main, path, i, side)) continue;
                     // A broken strip along the edge: orange on the outside of a bend, blue elsewhere.
                     Color line = plain;
                     foreach (TrackCorner c in path.Corners)

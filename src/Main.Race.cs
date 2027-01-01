@@ -72,9 +72,11 @@ namespace HoverRacer
             _hud.ApplyTuning(_craft.Tuning); // it may be another car than the one picked in the menu
             _audio.SetEngine(_craft.Profile.Engine.Voice);
             AddChild(_race);
+            CrashTrail.Note($"race set up, {_race.Racers.Count} cars, {setup.Laps} laps, {_craft.Profile.Name}");
             _race.PlayerPutBack += why =>
             {
                 _audio.PutBack(why.StartsWith("Splash"));
+                CrashTrail.Note("put back: " + why);
                 _hud.ShowNotice(why + "\nGhost until you're up to speed");
             };
             _race.PlayerSolid += () => _hud.ShowNotice("Solid again");
@@ -214,6 +216,7 @@ namespace HoverRacer
                 if (_sinceFinish > ResultsAfter)
                 {
                     _resultsShown = true;
+                    CrashTrail.Note("race finished");
                     _menu.Show(MainMenu.Screen.Results);
                 }
             }

@@ -1066,9 +1066,8 @@ namespace HoverRacer
 
                 Vector3 normal = state.GetContactLocalNormal(i), at = state.GetContactColliderPosition(i);
                 if (normal.Dot(before) > -0.2f * speed) continue; // not in the way
-                var ray = PhysicsRayQueryParameters3D.Create(at + normal * 0.4f, at - normal * 0.4f, TrackBuilder.RoadLayer);
-                var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-                if (hit.Count > 0 && Mathf.Abs(((Vector3)hit["normal"]).Dot(normal)) > 0.85f) continue; // a real slope
+                SolidRay road = SolidRay.Cast(this, at + normal * 0.4f, at - normal * 0.4f, TrackBuilder.RoadLayer);
+                if (road.Hit && Mathf.Abs(road.Normal.Dot(normal)) > 0.85f) continue; // a real slope
                 _sinceSeam = 0;
             }
 

@@ -155,6 +155,16 @@ def splash(sec, lo, seed, body):
     d = grains(n, int(260 * sec), seed + 1, (500, 2400), (.01, .05), .9) * np.exp(-t / (sec * .3)); y += .5 * d / rms(d) * rms(y)
     return y + body * np.sin(TAU * np.cumsum(55 + 120 * np.exp(-t / .06)) / SR) * np.exp(-t / .16)
 shot('splash', splash(.55, 900, 86, .2), -6, b=.08); shot('splash_big', room(splash(1.4, 500, 88, 1.0), .6, .2), -2, b=.2)
+# A snowman bursting: a deep thump, packed snow crunching apart, and lumps and powder raining down after it.
+def snowman(seed, low):
+    n = int(1.0 * SR); t = np.arange(n) / SR
+    y = .8 * np.tanh(2.0 * np.sin(TAU * np.cumsum(low + 150 * np.exp(-t / .022)) / SR) * np.exp(-t / .13))
+    y += 3.4 * bp(noise(n, seed), 420 + 1500 * np.exp(-t / .05), .7) * (1 - np.exp(-t / .002)) * np.exp(-t / .09)
+    c = grains(n, 170, seed + 1, (500, 2100), (.006, .03), .25) * np.exp(-t / .12); y += 1.5 * c / np.abs(c).max()
+    p = hp(lp(noise(n, seed + 2), 5200), 1100) * (1 - np.exp(-t / .03)) * np.exp(-t / .24); y += .9 * p
+    d = grains(n, 60, seed + 3, (160, 520), (.02, .06), .7) * np.clip((t - .12) / .1, 0, 1) * np.exp(-t / .3); y += .45 * d / np.abs(d).max()
+    return room(np.tanh(1.2 * y), .4, .12, seed + 4, 3500)
+for i, low in ((1, 52), (2, 58), (3, 47)): shot(f'snowman_{i}', snowman(190 + 10 * i, low), -0.5, b=.15)
 # Back on the track: a quick upward shimmer.
 n = int(.7 * SR); t = np.arange(n) / SR
 sh = sum(np.sin(TAU * np.cumsum(hz(m) * 2 ** (-1.0 * np.exp(-t / .09))) / SR) / (i + 1) ** .5 for i, m in enumerate((62, 69, 74, 76, 81))) * (1 - np.exp(-t / .05)) * np.exp(-t / .17)

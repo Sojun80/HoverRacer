@@ -131,13 +131,8 @@ void fragment() {
             }
 
             model.Free();
-            using var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
-            arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
             var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            SafeMesh.Add(mesh, points.ToArray(), normals.ToArray(), colors.ToArray());
             return mesh;
         }
     }
