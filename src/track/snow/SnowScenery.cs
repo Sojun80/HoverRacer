@@ -216,35 +216,24 @@ namespace HoverRacer
                         {
                             int j = path.Wrap(i + 1);
                             if (rows[i] == null || rows[j] == null || (path.Gap[i] && path.Gap[j]) || Beyond(roads, path, i, side)) continue;
-                            bool piled = banks[i] != null && banks[j] != null;
-                            var strip = piled ? banks : rows;
-                            Vector3 Facing(int k, int m)
+                            int start = 0;
+                            if (banks.TryGetValue(i, out var bank))
                             {
-                                Vector3[] row = strip[k];
-                                Vector3 along = path.Tangents[i];
-                                if (piled && banks[k - 1] != null && banks[k + 1] != null)
-                                {
-                                    along = banks[k + 1][m] - banks[k - 1][m];
-                                }
-                                return (row[Mathf.Min(m + 1, row.Length - 1)] - row[Mathf.Max(m - 1, 0)]).Cross(along * side).Normalized();
+                                AddBankStrip(st, faces, bank, i, land);
+                                start = BankSpans;
                             }
-                            for (int n = 0; n < strip[i].Length - 1; n++)
+
+                            for (int n = start; n < Across; n++)
                             {
-                                Vector3 a = strip[i][n], b = strip[i][n + 1], c = strip[j][n + 1], d = strip[j][n];
+                                Vector3 a = rows[i][n], b = rows[i][n + 1], c = rows[j][n + 1], d = rows[j][n];
                                 AddFace(faces, a, b, c, d);
+                                Vector3 Facing(Vector3[] row, int m) => (row[Mathf.Min(m + 1, Across)] - row[Mathf.Max(m - 1, 0)]).Cross(path.Tangents[i] * side).Normalized();
                                 float lake = land.OnLake(b.X, b.Z);
-                                foreach (var (p, k, m) in new[] { (a, i, n), (b, i, n + 1), (c, j, n + 1), (a, i, n), (c, j, n + 1), (d, j, n) })
+                                foreach (var (p, row, m) in new[] { (a, rows[i], n), (b, rows[i], n + 1), (c, rows[j], n + 1), (a, rows[i], n), (c, rows[j], n + 1), (d, rows[j], n) })
                                 {
-                                    Vector3 up = Facing(k, m);
+                                    Vector3 up = Facing(row, m);
                                     st.SetNormal(up.Y < 0.0f ? -up : up);
-                                    float packed = 0;
-                                    if (piled && m < BankSteps)
-                                    {
-                                        int span = m / Substeps;
-                                        float baseY = Mathf.Lerp(rows[k][span].Y, rows[k][span + 1].Y, m % Substeps / (float)Substeps);
-                                        packed = Mathf.SmoothStep(0, 0.35f, p.Y - baseY);
-                                    }
-                                    st.SetColor(new Color(lake * (1 - packed), packed, 0.0f));
+                                    st.SetColor(new Color(lake, 0.0f, 0.0f));
                                     st.AddVertex(p);
                                 }
                             }
@@ -427,16 +416,29 @@ namespace HoverRacer
                         if (i >= c.From - 15 && i <= c.To && side == -c.Direction) line = c.Braking ? BrakeColor : CornerColor;
                     }
 
-                    // Low chamfered curb, open for crossing onto the snow.
-                    Vector3 P(int k, float inset, float up) => CoastKit.Beside(path, k, side * (path.HalfWidth(k) - inset), up);
+                    // Roll the stripe over an elliptical crown. Both sides use outward
+                    // normals so the paint catches the lanterns continuously around the bend.
                     Color stripe = (i / 2) % 2 == 0 ? line : White;
-                    void Band(float x, float y, float x2, float y2, Color color)
+                    const int steps = 12;
+                    void Vertex(int k, int n)
                     {
-                        CoastKit.Quad(paint, P(i, x, y), P(i, x2, y2), P(j, x2, y2), P(j, x, y), color);
+                        float angle = Mathf.Pi * Mathf.Min(n, steps) / steps;
+                        float x = Mathf.Cos(angle), y = Mathf.Sin(angle);
+                        Vector3 normal = path.Ups[k] * (0.5f * y) - path.Rights[k] * (side * CurbHeight * x);
+                        paint.SetNormal(normal.Normalized());
+                        paint.SetColor(stripe.Darkened(0.34f * (1 - y) * (1 - y)));
+                        paint.AddVertex(CoastKit.Beside(path, k, side * (path.HalfWidth(k) - 0.5f - 0.5f * x), n > steps ? -0.06f : CurbHeight * y));
                     }
-                    Band(1, 0.015f, 0.8f, CurbHeight, stripe.Darkened(0.25f));
-                    Band(0.8f, CurbHeight, 0.08f, CurbHeight, stripe);
-                    Band(0.08f, CurbHeight, 0, -0.06f, stripe.Darkened(0.35f));
+                    int first = side < 0 ? i : j, last = side < 0 ? j : i;
+                    for (int n = 0; n <= steps; n++)
+                    {
+                        Vertex(first, n);
+                        Vertex(first, n + 1);
+                        Vertex(last, n + 1);
+                        Vertex(first, n);
+                        Vertex(last, n + 1);
+                        Vertex(last, n);
+                    }
                 }
             }
         }

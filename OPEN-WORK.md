@@ -5,7 +5,7 @@ as the work. How it works: [tools/WORKFLOW.md](tools/WORKFLOW.md). Last checked:
 
 ## Codex
 
-Icefall Pass on `cc/icefall-shoulders` has raised striped curbs and amber markers, jumpable plowed snow and roadside snowmen. Try the left shoulder on the village straight and near 620 m.
+Icefall Pass on `cc/icefall-shoulders` has rounded striped curbs and amber markers, jumpable plow piles and roadside snowmen in knitted hats. Try the left shoulder on the village straight and near 620 m.
 
 Chickadee, Flamingo, Starling and four selectable variants (Twinkle, Butterfly, Moon Bunny and Ladybug) are merged in build 28, with the curved hulls and trackside detail of `cc/car-detail`. Awaiting Sojun's driving feedback.
 

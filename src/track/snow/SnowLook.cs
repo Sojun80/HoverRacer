@@ -297,6 +297,17 @@ void fragment() {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                AlbedoTexture = new GradientTexture2D
+                {
+                    Width = 32, Height = 32,
+                    Fill = GradientTexture2D.FillEnum.Radial,
+                    FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1.0f, 0.5f),
+                    Gradient = new Gradient
+                    {
+                        Offsets = new[] { 0.0f, 0.52f, 1.0f },
+                        Colors = new[] { Colors.White, Colors.White, new Color(1, 1, 1, 0) }
+                    }
+                },
                 AlbedoColor = new Color(1.0f, 1.0f, 1.0f, 0.75f),
             };
             _flakes = new GpuParticles3D

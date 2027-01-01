@@ -222,20 +222,62 @@ namespace HoverRacer
 
         // ---- What they look like --------------------------------------------------
 
-        // Spectators share the crossing snowmen's look, but stay visible even with obstacles off.
+        // The stationary spectators wear knitted caps so they are easy to tell
+        // apart from the top hats that cross the road.
         internal static CoastKit Roadside()
         {
             var kit = new CoastKit();
             var paint = CoastKit.Paint();
-            kit.Define("Snowman", Body(), paint, true, 250.0f);
-            kit.Define("Scarf", Wool(), paint, false, 250.0f);
+            var snow = new SmoothShape();
+            var knit = new SmoothShape();
+            Color white = Colors.White, coal = new Color(0.07f, 0.08f, 0.13f), twig = new Color(0.34f, 0.19f, 0.12f);
+            snow.Ball(new Vector3(0, 0.66f, 0), new Vector3(2.05f, 1.86f, 2.05f), 32, 18, white);
+            snow.Ball(new Vector3(0, 1.76f, 0), new Vector3(1.54f, 1.47f, 1.54f), 28, 16, white);
+            snow.Ball(new Vector3(0, 2.71f, 0), Vector3.One * 1.26f, 32, 18, white);
+            for (int i = -1; i <= 1; i++)
+            {
+                snow.Ball(new Vector3(0, 1.72f + i * 0.27f, i == 0 ? 0.77f : 0.71f), Vector3.One * 0.16f, 10, 6, coal);
+            }
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 eye = new Vector3(side * 0.225f, 2.81f, 0.58f);
+                snow.Ball(eye, Vector3.One * 0.175f, 14, 8, coal);
+                snow.Ball(eye + new Vector3(-0.022f, 0.03f, 0.077f), Vector3.One * 0.05f, 8, 5, white);
+                snow.Ball(new Vector3(side * 0.36f, 2.66f, 0.51f), new Vector3(0.18f, 0.10f, 0.07f), 12, 6, new Color(1, 0.56f, 0.50f));
+                Vector3 hand = new Vector3(side * 1.41f, 2.37f + 0.15f * side, 0.1f);
+                snow.Tube(new Vector3(side * 0.6f, 1.84f, 0), hand, 0.085f, 0.058f, 10, twig);
+                knit.Ball(hand, new Vector3(0.34f, 0.43f, 0.32f), 14, 8, white);
+                knit.Ball(hand + new Vector3(-0.15f * side, 0, 0.07f), Vector3.One * 0.18f, 10, 6, white);
+            }
+            for (int i = -2; i <= 2; i++)
+            {
+                snow.Ball(new Vector3(i * 0.105f, 2.485f + i * i * 0.019f, 0.59f - i * i * 0.004f), Vector3.One * 0.076f, 8, 5, coal);
+            }
+            snow.Tube(new Vector3(0, 2.68f, 0.56f), new Vector3(0, 2.71f, 1.08f), 0.124f, 0.018f, 16, new Color(1, 0.43f, 0.04f), true);
+
+            // A rolled scarf with a curved end lying against the belly.
+            knit.Ball(new Vector3(0, 2.24f, 0), new Vector3(1.46f, 0.44f, 1.46f), 28, 12, white);
+            knit.Body(new[] { (1.36f, 0.095f, 0.04f, 0.58f), (1.41f, 0.16f, 0.085f, 0.61f),
+                (1.76f, 0.17f, 0.09f, 0.70f), (2.07f, 0.16f, 0.09f, 0.64f), (2.28f, 0.16f, 0.08f, 0.56f) },
+                14, white, new Vector3(0.36f, 0, 0));
+
+            var tilt = new Transform3D(new Basis(Vector3.Back, -0.16f), Vector3.Up * 3.08f);
+            knit.At = snow.At = tilt;
+            knit.Ball(Vector3.Zero, new Vector3(1.24f, 1.21f, 1.24f), 28, 12, white, 0, 1);
+            knit.Body(new[] { (-0.11f, 0.56f, 0.56f, 0f), (-0.07f, 0.65f, 0.65f, 0f),
+                (0.04f, 0.66f, 0.66f, 0f), (0.12f, 0.64f, 0.64f, 0f), (0.15f, 0.59f, 0.59f, 0f) }, 32, white);
+            snow.Tube(Vector3.Up * 0.014f, Vector3.Up * 0.066f, 0.665f, 0.665f, 32, white);
+            snow.Ball(Vector3.Up * 0.71f, Vector3.One * 0.41f, 18, 12, white);
+            kit.Define("Snowman", snow.Done(), paint, true, 250.0f);
+            kit.Define("Knitwear", knit.Done(), paint, true, 250.0f);
             return kit;
         }
 
         internal static void Spectator(CoastKit kit, Transform3D at, int color)
         {
             kit.Add("Snowman", at, Colors.White);
-            kit.Add("Scarf", at, Scarves[color % Scarves.Length]);
+            kit.Add("Knitwear", at, Scarves[color % Scarves.Length]);
         }
 
         /// <summary>Three balls of snow, coal, a carrot and two sticks, facing +z.</summary>

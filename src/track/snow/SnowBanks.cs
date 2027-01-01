@@ -1,16 +1,24 @@
 using Godot;
+using System.Collections.Generic;
 
 namespace HoverRacer
 {
     public static partial class SnowScenery
     {
-        private const int BankSpans = 3, Substeps = 3, BankSteps = BankSpans * Substeps;
+        private const int BankSpans = 3, Substeps = 6, BankSteps = BankSpans * Substeps, Along = 3;
+
+        private sealed class Bank
+        {
+            internal int Start;
+            internal Vector3[,] Points;
+            internal float[,] Packed;
+        }
 
         // Keep the packed snow off the racing line, crossings and recovery ramps.
         // Each pile replaces part of the verge so that the hover rays see the same surface.
-        private static Vector3[][] PlowSnow(TrackPath main, TrackPath road, int side, Vector3[][] rows, CoastKit figures)
+        private static Dictionary<int, Bank> PlowSnow(TrackPath main, TrackPath road, int side, Vector3[][] rows, CoastKit figures)
         {
-            var banks = new Vector3[rows.Length][];
+            var banks = new Dictionary<int, Bank>();
             var rng = new RandomNumberGenerator { Seed = side < 0 ? 193u : 329u };
             int count = 0;
             for (int mid = side < 0 ? 24 : 43; mid < road.Segments - 16; mid += rng.RandiRange(22, 40))
@@ -19,10 +27,8 @@ namespace HoverRacer
                 if (!ClearForSnow(main, road, side, rows, mid, radius)) continue;
 
                 float height = rng.RandfRange(1.45f, 1.95f);
-                for (int i = mid - radius; i <= mid + radius; i++)
-                {
-                    banks[i] = BankRow(rows[i], (i - mid) / (float)radius, height, CoastKit.Flat(road.Tangents[i]));
-                }
+                Bank bank = ShapeBank(rows, mid, radius, height, CoastKit.Flat(road.Tangents[mid]));
+                for (int i = mid - radius; i < mid + radius; i++) banks.Add(i, bank);
 
                 // Set the spectators back from the crest, looking up the road.
                 if (count++ % 3 != 0) continue;
@@ -55,23 +61,104 @@ namespace HoverRacer
             return true;
         }
 
-        // Subdivide just the inner eight metres. The squared falloff is flat at the
-        // base in both directions, with the first and last rows on the original snow.
-        private static Vector3[] BankRow(Vector3[] row, float along, float height, Vector3 forward)
+        // Taper each roll down to the original verge with a level tangent at its foot.
+        private static float Roll(float x, float z)
         {
-            var bank = new Vector3[row.Length + BankSteps - BankSpans];
-            for (int n = 0; n < BankSteps; n++)
+            float t = Mathf.Max(0, 1 - x * x - z * z);
+            return t * t;
+        }
+
+        private static Bank ShapeBank(Vector3[][] rows, int mid, int radius, float height, Vector3 forward)
+        {
+            int length = 2 * radius * Along;
+            var bank = new Bank
             {
-                int k = n / Substeps;
-                Vector3 p = row[k].Lerp(row[k + 1], n % Substeps / (float)Substeps);
-                float across = 2.0f * n / BankSteps - 1.0f;
-                float dome = Mathf.Max(0, 1 - across * across - along * along);
-                // Sweep the crest slightly forward. This also keeps the interior triangle
-                // seams from lining up with a whole cross-section of hover rays.
-                bank[n] = p + (Vector3.Up * height + forward * 0.45f) * (dome * dome);
+                Start = mid - radius,
+                Points = new Vector3[length + 1, BankSteps + 1],
+                Packed = new float[length + 1, BankSteps + 1]
+            };
+
+            // Offset the smaller rolls along the shoulder so the plowed edge varies from pile to pile.
+            float lean = Mathf.Sin(mid * 1.31f);
+            for (int k = 0; k <= length; k++)
+            {
+                int i = bank.Start + k / Along;
+                float z = 2.0f * k / length - 1;
+                Vector3 Base(int m) => rows[i][m].Lerp(rows[i + 1][m], k % Along / (float)Along);
+                for (int n = 0; n <= BankSteps; n++)
+                {
+                    int m = n / Substeps;
+                    Vector3 p = Base(m).Lerp(Base(m + 1), n % Substeps / (float)Substeps);
+                    float x = 2.0f * n / BankSteps - 1;
+                    float crown = Roll(x + lean * 0.22f * z * (1 - x * x), z);
+                    float depth = crown * (1.30f - 0.30f * crown)
+                        + 0.32f * Roll((x - 0.59f) / 0.41f, (z - lean * 0.43f) / 0.49f)
+                        + 0.20f * Roll((x + 0.66f) / 0.34f, (z + lean * 0.46f) / 0.37f);
+                    bank.Points[k, n] = p + (Vector3.Up * height + forward * 0.45f) * depth;
+                    bank.Packed[k, n] = Mathf.SmoothStep(0, 0.35f, height * depth);
+                }
             }
-            System.Array.Copy(row, BankSpans, bank, BankSteps, row.Length - BankSpans);
             return bank;
+        }
+
+        private static void AddBankStrip(SurfaceTool st, List<Vector3> faces, Bank bank, int i, SnowTerrain land)
+        {
+            Vector3[,] p = bank.Points;
+            int start = (i - bank.Start) * Along;
+            void Vertex(int k, int n)
+            {
+                Vector3 across = p[k, Mathf.Min(n + 1, BankSteps)] - p[k, Mathf.Max(n - 1, 0)];
+                Vector3 along = p[Mathf.Min(k + 1, p.GetLength(0) - 1), n] - p[Mathf.Max(k - 1, 0), n];
+                Vector3 up = across.Cross(along).Normalized();
+                Vector3 point = p[k, n];
+                float packed = bank.Packed[k, n];
+                st.SetNormal(up.Y < 0 ? -up : up);
+                st.SetColor(new Color(land.OnLake(point.X, point.Z) * (1 - packed), packed, 0));
+                st.AddVertex(point);
+                faces.Add(point);
+            }
+
+            // Join each end to the original three spans, keeping the shared edge
+            // identical on both meshes even at the far end of the lake.
+            void Join(int edge, int inside)
+            {
+                for (int first = 0; first < BankSteps; first += Substeps)
+                {
+                    int mid = first + Substeps / 2, end = first + Substeps;
+                    Vertex(edge, first);
+                    Vertex(edge, end);
+                    Vertex(inside, mid);
+                    for (int n = first; n < end; n++)
+                    {
+                        Vertex(edge, n < mid ? first : end);
+                        Vertex(inside, n + 1);
+                        Vertex(inside, n);
+                    }
+                }
+            }
+
+            for (int k = start; k < start + Along; k++)
+            {
+                if (k == 0)
+                {
+                    Join(k, k + 1);
+                    continue;
+                }
+                if (k + 1 == p.GetLength(0) - 1)
+                {
+                    Join(k + 1, k);
+                    continue;
+                }
+                for (int n = 0; n < BankSteps; n++)
+                {
+                    Vertex(k, n);
+                    Vertex(k, n + 1);
+                    Vertex(k + 1, n + 1);
+                    Vertex(k, n);
+                    Vertex(k + 1, n + 1);
+                    Vertex(k + 1, n);
+                }
+            }
         }
     }
 }

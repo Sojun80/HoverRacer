@@ -23,7 +23,10 @@ namespace HoverRacer
 
             var glow = new StandardMaterial3D { AlbedoColor = Amber, EmissionEnabled = true, Emission = Amber, EmissionEnergyMultiplier = 3.0f };
             var post = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.10f, 0.06f), Roughness = 0.9f };
-            lights.Show("Marks", new BoxMesh { Size = new Vector3(0.22f, 0.10f, 1.6f) }, glow, lights._marks);
+            Mesh marker = track.Snow
+                ? new CapsuleMesh { Radius = 0.105f, Height = 1.6f, RadialSegments = 12, Rings = 3 }
+                : new BoxMesh { Size = new Vector3(0.22f, 0.10f, 1.6f) };
+            lights.Show("Marks", marker, glow, lights._marks);
             if (track.Snow) lights.AddStreetLanterns();
             else
             {
@@ -69,10 +72,13 @@ namespace HoverRacer
                 if (road.Gap[i] || Covered(track, road, i)) continue;
                 foreach (int side in new[] { -1, 1 })
                 {
-                    float out_ = Edge(road, i, side) - 0.25f;
+                    bool curb = track.Snow && SnowScenery.HasCurb(road, i, side);
+                    float out_ = Edge(road, i, side) - (curb ? 0.5f : 0.25f);
                     if (OnRoad(track, road, i, side, out_ + 0.5f)) continue;
-                    float lift = track.Snow && SnowScenery.HasCurb(road, i, side) ? SnowScenery.CurbHeight + 0.01f : 0.06f;
-                    _marks.Add(new Transform3D(new Basis(road.Rights[i], road.Ups[i], -road.Tangents[i]).Orthonormalized(), road.Points[i] + road.Rights[i] * side * out_ + road.Ups[i] * lift));
+                    float lift = curb ? SnowScenery.CurbHeight : 0.06f;
+                    var basis = new Basis(road.Rights[i], road.Ups[i], -road.Tangents[i]).Orthonormalized();
+                    if (track.Snow) basis *= new Basis(Vector3.Right, Mathf.Pi * 0.5f).Scaled(new Vector3(1, 0.5f, 1));
+                    _marks.Add(new Transform3D(basis, road.Points[i] + road.Rights[i] * side * out_ + road.Ups[i] * lift));
                 }
 
                 if (i % PostEvery != 0) continue;
