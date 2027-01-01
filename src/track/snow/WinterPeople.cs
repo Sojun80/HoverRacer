@@ -203,6 +203,72 @@ namespace HoverRacer
             return s.Done();
         }
 
+        /// <summary>A snowmobile with its rider standing on the boards, going toward +z. Drawn and coloured like Skier.</summary>
+        public static Mesh Snowmobile(bool fine = true)
+        {
+            var s = new SmoothShape();
+            int n = fine ? 9 : 5;
+            Color body = SmoothShape.Of(1, 1, 1, SmoothShape.TintPaint), black = SmoothShape.Of(0.06f, 0.06f, 0.07f, SmoothShape.Paint), steel = SmoothShape.Of(0.55f, 0.57f, 0.60f, SmoothShape.Metal);
+            // The belt at the back, round its wheels.
+            var loop = new[] { new Vector2(-1.45f, 0.12f), new Vector2(-1.62f, 0.30f), new Vector2(-1.45f, 0.48f), new Vector2(0.05f, 0.56f), new Vector2(0.22f, 0.34f), new Vector2(-0.10f, 0.04f), new Vector2(-1.25f, 0.02f) };
+            for (int k = 0; k < loop.Length; k++)
+            {
+                Vector2 a = loop[k], b = loop[(k + 1) % loop.Length], o = new Vector2(a.Y - b.Y, b.X - a.X);
+                if (o.Dot((a + b) * 0.5f - new Vector2(-0.7f, 0.28f)) < 0.0f) o = -o;
+                s.Quad(new Vector3(-0.20f, a.Y, a.X), new Vector3(0.20f, a.Y, a.X), new Vector3(0.20f, b.Y, b.X), new Vector3(-0.20f, b.Y, b.X), new Vector3(0, o.Y, o.X), black);
+                int bars = fine ? Mathf.RoundToInt(a.DistanceTo(b) / 0.13f) : 0;
+                for (int m = 0; m < bars; m++)
+                {
+                    Vector2 p = a.Lerp(b, (m + 0.5f) / bars) + o.Normalized() * 0.03f;
+                    s.Bar(new Vector3(-0.20f, p.Y, p.X), new Vector3(0.20f, p.Y, p.X), 0.05f, 0.05f, black);
+                }
+            }
+
+            foreach (int side in new[] { -1, 1 })
+            {
+                if (fine) for (int k = 0; k < 4; k++) s.Tube(new Vector3(side * 0.17f, 0.20f, -1.35f + k * 0.40f), new Vector3(side * 0.22f, 0.20f, -1.35f + k * 0.40f), 0.12f, 0.12f, 10, steel, true);
+                // A ski in front, turned up at its tip, on its two arms.
+                float x = side * 0.50f;
+                s.Box(new Vector3(x, 0.035f, 1.10f), new Vector3(0.17f, 0.045f, 1.05f), body);
+                s.Bar(new Vector3(x, 0.035f, 1.60f), new Vector3(x, 0.24f, 1.88f), 0.15f, 0.045f, body);
+                s.Bar(new Vector3(x, 0.05f, 1.10f), new Vector3(side * 0.40f, 0.42f, 1.02f), 0.07f, 0.09f, steel);
+                s.Bar(new Vector3(side * 0.44f, 0.32f, 1.04f), new Vector3(side * 0.16f, 0.50f, 0.85f), 0.05f, 0.05f, steel);
+                s.Box(new Vector3(side * 0.32f, 0.33f, -0.42f), new Vector3(0.20f, 0.05f, 1.55f), black); // running board
+                s.Bar(new Vector3(side * 0.10f, 0.92f, 0.50f), new Vector3(side * 0.40f, 0.98f, 0.38f), 0.045f, 0.045f, black); // handlebar
+            }
+
+            s.Box(new Vector3(0, 0.56f, -0.55f), new Vector3(0.44f, 0.20f, 1.70f), body, fine ? 0.05f : 0.0f);
+            s.Box(new Vector3(0, 0.73f, -0.62f), new Vector3(0.34f, 0.16f, 1.20f), black, fine ? 0.05f : 0.0f); // seat
+            s.Box(new Vector3(0, 0.62f, -1.50f), new Vector3(0.40f, 0.05f, 0.40f), black); // snow flap
+            s.Ball(new Vector3(0, 0.50f, 0.72f), new Vector3(0.78f, 0.62f, 1.35f), fine ? 14 : 7, fine ? 8 : 4, body); // bonnet
+            s.Quad(new Vector3(-0.24f, 0.76f, 0.86f), new Vector3(0.24f, 0.76f, 0.86f), new Vector3(0.19f, 1.08f, 0.56f), new Vector3(-0.19f, 1.08f, 0.56f), new Vector3(0, 0.6f, 1.0f), SmoothShape.Of(0.12f, 0.16f, 0.22f, SmoothShape.Metal)); // screen
+            s.Quad(new Vector3(-0.24f, 0.76f, 0.85f), new Vector3(0.24f, 0.76f, 0.85f), new Vector3(0.19f, 1.08f, 0.55f), new Vector3(-0.19f, 1.08f, 0.55f), new Vector3(0, -0.6f, -1.0f), black);
+            foreach (int side in new[] { -1, 1 }) s.Ball(new Vector3(side * 0.16f, 0.56f, 1.34f), new Vector3(0.15f, 0.09f, 0.08f), 8, 4, SmoothShape.Of(1.0f, 0.95f, 0.82f, SmoothShape.Lamp));
+            if (fine) s.Box(new Vector3(0, 0.62f, -1.42f), new Vector3(0.26f, 0.07f, 0.05f), SmoothShape.Of(1.0f, 0.12f, 0.08f, SmoothShape.Lamp));
+
+            // The rider: knees bent, leaning on the bars.
+            foreach (int side in new[] { -1, 1 })
+            {
+                float x = side * 0.30f;
+                s.Body(new[] { (0.35f, 0.065f, 0.150f, -0.22f), (0.44f, 0.068f, 0.120f, -0.24f), (0.58f, 0.078f, 0.085f, -0.24f) }, n, black, new Vector3(x, 0, 0));
+                s.Tube(new Vector3(x, 0.56f, -0.24f), new Vector3(x * 1.05f, 0.88f, -0.02f), 0.080f, 0.090f, n, Legs);
+                s.Tube(new Vector3(x * 1.05f, 0.87f, -0.02f), new Vector3(x * 0.45f, 1.10f, -0.40f), 0.092f, 0.120f, n, Legs);
+                s.Ball(new Vector3(x * 1.05f, 0.88f, -0.02f), Vector3.One * 0.19f, n, 4, Legs);
+                Limb(s, new Vector3(side * 0.21f, 1.50f, -0.14f), new Vector3(side * 0.42f, 1.26f, 0.06f), new Vector3(side * 0.36f, 1.02f, 0.36f), fine);
+                s.Ball(new Vector3(side * 0.36f, 1.00f, 0.38f), Vector3.One * 0.12f, 6, 4, Dark);
+            }
+
+            Transform3D was = s.At;
+            s.At = new Transform3D(new Basis(Vector3.Right, 0.52f), new Vector3(0, 1.06f, -0.40f));
+            s.Body(new[] { (-0.08f, 0.170f, 0.150f, 0.0f), (0.0f, 0.215f, 0.175f, 0.0f), (0.22f, 0.205f, 0.155f, 0.0f), (0.40f, 0.240f, 0.165f, 0.0f), (0.52f, 0.200f, 0.135f, 0.0f), (0.59f, 0.105f, 0.100f, 0.0f), (0.64f, 0.090f, 0.090f, 0.0f) }, fine ? 12 : 6, Coat);
+            s.At = was;
+            var head = new Vector3(0, 1.74f, -0.02f);
+            s.Ball(head, new Vector3(0.290f, 0.300f, 0.330f), fine ? 12 : 6, fine ? 8 : 4, body); // a full helmet
+            s.Ball(head + new Vector3(0, 0.015f, 0.075f), new Vector3(0.235f, 0.120f, 0.200f), n, 4, SmoothShape.Of(0.10f, 0.12f, 0.16f, SmoothShape.Metal));
+            s.Box(head + new Vector3(0, 0.115f, 0.190f), new Vector3(0.20f, 0.025f, 0.15f), black); // peak
+            return s.Done();
+        }
+
         /// <summary>Someone sitting on a chairlift in a coat of this colour, skis hanging: the seat's front edge is at the origin.</summary>
         internal static void Sitting(SmoothShape s, Vector3 at, Color coat)
         {

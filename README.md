@@ -278,6 +278,12 @@ in `tuning/craft.cfg`), with a thump, a short shake (`hit_shake`) and snow over 
 (`src/ui/SnowOnScreen.cs`). They are obstacles (`src/race/Obstacles.cs`): in a race when OBSTACLES is on in the race
 menu, never in a time trial, unless DEBUG MODE is on (main menu under DEVELOPER, or the pause menu). The cave route has none.
 
+**Skiers and snowmobiles** (`src/track/snow/FlyOver.cs`) jump over the road, over and over: seven skiers on the climb before
+the first hairpin, five snowmobiles on the straight after the frozen lake. They are only for show, in every mode, and touch nothing: they
+pass about 10 m over the road, at places where a car stays down on it. Where, how many and from which side: `Snowfields.Jumps` in
+`TrackDefinitions.IcefallPass.cs`. Their snow ramps are solid, and stand 10 m off the road's edge. The `FLYERS` test scene
+tells how high they pass and whether anything is in their way.
+
 ## Pipe Oval: driving upside down
 
 A test track: a long oval with a pipe on each straight. At speed the pipe holds the car to its wall, so you can steer up the side,

@@ -124,7 +124,7 @@ namespace HoverRacer
                 bool small = _random.Randf() < 0.25f;
                 var basis = Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(new Vector3(tall, tall * _random.RandfRange(0.9f, 1.25f), tall));
                 float light = _random.RandfRange(0.86f, 1.04f);
-                bool clear = !BehindRamp(p) && !_land.CrevasseFloor(at); // after the dice, so every other tree stays where it was
+                bool clear = !BehindRamp(p) && !UnderJump(p) && !_land.CrevasseFloor(at); // after the dice, so every other tree stays where it was
                 if (clear) _trees.Add(small ? "SpruceYoung" : (n % 3 == 0 ? "SpruceBroad" : "Spruce"), new Transform3D(basis, at), new Color(light, light, light));
                 if (road < 60.0f && !small && clear)
                 {
@@ -161,7 +161,7 @@ namespace HoverRacer
                 Vector3 at = Ground(p) + Vector3.Up * big * 0.15f;
                 var t = new Transform3D(Basis.Identity.Rotated(Vector3.Up, _random.Randf() * Mathf.Tau).Scaled(new Vector3(big, big * _random.RandfRange(0.6f, 1.0f), big * _random.RandfRange(0.8f, 1.3f))), at);
                 _taken.Add((p, big));
-                if (BehindRamp(p) || _land.CrevasseFloor(at)) continue;
+                if (BehindRamp(p) || UnderJump(p) || _land.CrevasseFloor(at)) continue;
                 _crowd.Add("Rock" + Mathf.Min((int)(Dice(at, 9) * 3.0f), 2), t, Colors.White);
                 if (road < 60.0f) _solid.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = big * 0.85f }, Position = at });
             }
@@ -187,6 +187,7 @@ namespace HoverRacer
             SnowScenery.AddBody(_parent, "FenceBody", faces, TrackBuilder.WallLayer, null, 0.05f);
             _parent.AddChild(new PorchLights(_doors));
             Icefall();
+            Jumps();
             _parent.AddChild(CableCar(_path, _land));
         }
 

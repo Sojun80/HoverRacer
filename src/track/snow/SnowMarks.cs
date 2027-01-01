@@ -11,7 +11,18 @@ namespace HoverRacer
         public SnowRidge[] Ridges = System.Array.Empty<SnowRidge>();
         public (int From, int To) Tight = (-1, -1); // main road where the out of bounds line lies close to the road (SnowBounds.cs)
         public Godot.Rect2? Frame;          // the land is laid out round this, so that it stays put when a road inside it is moved
+        public SnowJump[] Jumps = System.Array.Empty<SnowJump>(); // where skiers and snowmobiles jump over the road (FlyOver.cs)
         public (int Sample, int Count, float Spread)[] Snowmen; // where they cross, how many, over how many metres of road
+    }
+
+    /// <summary>Skiers or snowmobiles jumping over the road, from one side to the other.</summary>
+    public struct SnowJump
+    {
+        public int Sample;          // where they cross
+        public int Side;            // the side they come from, -1 left, 1 right
+        public bool Sleds;          // snowmobiles, not skiers
+        public int Count;
+        public float RunIn, RunOut; // metres from the middle of the road to where they start and end
     }
 
     /// <summary>

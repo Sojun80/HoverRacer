@@ -48,6 +48,24 @@ namespace HoverRacer
             SnowScenery.AddBody(_parent, "RidgeBody", trunks, TrackBuilder.WallLayer, null, 0.05f);
         }
 
+        private readonly List<FlyOver> _jumps = new List<FlyOver>();
+
+        private void Jumps()
+        {
+            foreach (SnowJump jump in _path.Snowfields.Jumps)
+            {
+                FlyOver over = FlyOver.Build(_parent, _path, _land, jump);
+                _jumps.Add(over);
+                foreach (Transform3D at in over.Flags()) _crowd.Add("Gate", at, jump.Sleds ? new Color(1.0f, 0.45f, 0.10f) : Red);
+            }
+        }
+
+        private bool UnderJump(Vector2 p)
+        {
+            foreach (FlyOver jump in _jumps) if (jump.InTheWay(p)) return true;
+            return false;
+        }
+
         /// <summary>On a ramp up the back of a wall, or right in front of its foot.</summary>
         private bool BehindRamp(Vector2 p)
         {

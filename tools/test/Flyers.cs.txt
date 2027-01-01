@@ -1,0 +1,10 @@
+using Godot; using System; using System.Linq; using System.Reflection;
+// FLYERS: how high the skiers and snowmobiles pass over the road on Icefall Pass, and how far from everything solid.
+namespace HoverRacer { public partial class Flyers : Node { int _f; Main _m; float _low=999,_top=-999; static readonly BindingFlags B=BindingFlags.NonPublic|BindingFlags.Instance;
+ public override void _Ready(){ ProcessMode=ProcessModeEnum.Always; AddChild(_m=new Main()); }
+ public override void _Process(double d){ if(++_f==1){ _m.SetMode(5); return; } if(_f<8) return; var track=(TrackPath)typeof(Main).GetField("_track",B).GetValue(_m);
+  foreach(var n in _m.FindChildren("*","",true,false).OfType<FlyOver>()){ T Get<T>(string f)=>(T)typeof(FlyOver).GetField(f,B).GetValue(n); var h=typeof(FlyOver).GetMethod("HeightAt",B); var at=typeof(FlyOver).GetMethod("At",B); float lip=Get<float>("_lip"), from=Get<float>("_from"), to=Get<float>("_to"), touch=Get<float>("_touch"); float[] clock=Get<float[]>("_clock");
+   var space=GetViewport().World3D.DirectSpaceState; float road=n.Name=="Snowmobiles"?lip-10.5f:lip-10.5f, mid=Get<Vector3>("_middle").Y; string hit="";
+   for(float s=from+5;s<to-5;s+=1f) foreach(float v in new[]{-3f,0f,3f}){ float y=(float)h.Invoke(n,new object[]{s}); var p=(Vector3)at.Invoke(n,new object[]{s,v,y+1.2f}); var q=(Vector3)at.Invoke(n,new object[]{s+1f,v,(float)h.Invoke(n,new object[]{s+1f})+1.2f}); var r=SolidRay.Cast(space,p,q,uint.MaxValue); if(r.Hit) hit+=$" s{s:0} v{v:0} {(r.Collider as Node)?.Name}"; }
+   GD.Print($"{n.Name}: lip {lip:0.0} m from the middle, lands at {touch:0.0}, over the middle {(float)h.Invoke(n,new object[]{0f})-mid:0.0} m, over the road's edges {(float)h.Invoke(n,new object[]{-road})-mid:0.0} and {(float)h.Invoke(n,new object[]{road})-mid:0.0}, a round {clock[^1]:0.0} s, in the way:{(hit==""?" nothing":hit)}"); }
+  GetTree().Quit(); SetProcess(false);} } }

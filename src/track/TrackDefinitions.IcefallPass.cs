@@ -155,6 +155,12 @@ namespace HoverRacer
             path.Snowfields.Stadium = (At(m.Bowl - 20.0f), At(m.BowlEnd + 60.0f));
             path.Snowfields.Pines = (At(m.Pines - 60.0f), At(m.Hairpin2End + 80.0f));
             path.Snowfields.Snowmen = new[] { (At(m.Pines - 122.0f), 4, 32.0f), (At(m.Lake + 150.0f), 6, 54.0f) };
+            // Over the road, high up and only for show: both where the road is even and a car stays down on it.
+            path.Snowfields.Jumps = new[]
+            {
+                new SnowJump { Sample = At(m.Hairpin) - 60, Side = left, Count = 7, RunIn = 66.0f, RunOut = 74.0f },
+                new SnowJump { Sample = At(m.LakeEnd + 110.0f), Side = left, Sleds = true, Count = 5, RunIn = 96.0f, RunOut = 92.0f },
+            };
             path.Snowfields.Tight = (At(m.Hairpin) - 16, At(m.Hairpin2End) + 41); // no cutting across the hairpins
             path.Snowfields.Frame = new Rect2(-99.192055f, -727.39435f, 1077.8043f, 1021.3833f);
             // Closed to a straight run across: ridges with rocks and trees between the two legs of each hairpin.

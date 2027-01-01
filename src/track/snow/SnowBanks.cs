@@ -28,6 +28,7 @@ namespace HoverRacer
 
                 float height = rng.RandfRange(1.45f, 1.95f);
                 Bank bank = ShapeBank(rows, mid, radius, height, CoastKit.Flat(road.Tangents[mid]));
+                if (NearJump(main, road, mid)) continue; // after the dice, so every other pile stays where it was
                 for (int i = mid - radius; i < mid + radius; i++) banks.Add(i, bank);
 
                 // Set the spectators back from the crest, looking up the road.
@@ -39,6 +40,12 @@ namespace HoverRacer
                 Snowmen.Spectator(figures, new Transform3D(basis.Scaled(Vector3.One * size), rows[at][2]), count + side);
             }
             return banks;
+        }
+
+        private static bool NearJump(TrackPath main, TrackPath road, int mid)
+        {
+            foreach (SnowJump jump in main.Snowfields.Jumps) if (road == main && Mathf.Abs(jump.Sample - mid) < 24) return true;
+            return false;
         }
 
         private static bool ClearForSnow(TrackPath main, TrackPath road, int side, Vector3[][] rows, int mid, int radius)
