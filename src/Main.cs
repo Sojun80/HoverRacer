@@ -296,7 +296,7 @@ namespace HoverRacer
             {
                 _track = MakeTrack(mode);
                 _trackModifiedTime = FileOf(mode) is string file && _track.File != null ? FileAccess.GetModifiedTime(TrackFiles.PathOf(file)) : 0;
-                _lapTimer = new LapTimer(_track);
+                _lapTimer = new LapTimer(_track) { Explores = true };
                 _ghost.Begin(_track, _lapTimer); // before building, which changes some walls
 
                 Node3D circuit = TrackBuilder.Build(_track);

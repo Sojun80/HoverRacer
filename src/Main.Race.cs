@@ -166,7 +166,7 @@ namespace HoverRacer
             _craft.Controls = new PlayerControls();
             _craft.SetStartTransform(_track.SpawnTransform(-6));
             _craft.RequestReset();
-            _lapTimer = new LapTimer(_track);
+            _lapTimer = new LapTimer(_track) { Explores = true };
             PutPlayerIn(CarProfile.Current);
             _ghost.Begin(MakeTrack(_mode), _lapTimer); // the track as defined: building it changed some walls
             _hud.SetWrongWay(false);

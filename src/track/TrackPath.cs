@@ -85,12 +85,21 @@ namespace HoverRacer
         public bool OffRoad;
         /// <summary>Set while the scenery is built: true where a car can't be left to find its own way back, like behind a fence. Null: nowhere.</summary>
         public System.Func<Vector3, bool> OutOfPlay;
+        /// <summary>Set while the scenery is built: true outside the line that a car may go to, fixed on the map. Null: LapTimer.OffRoadLimit from the road.</summary>
+        public System.Func<Vector3, bool> OutOfBounds;
+        /// <summary>Set while the scenery is built: true down in a crevasse. A player may look around there and drive out; an AI car is put back.</summary>
+        public System.Func<Vector3, bool> Crevasse;
+        /// <summary>Set while the scenery is built: true where a player may wander about for as long as they like.</summary>
+        public System.Func<Vector3, bool> Wander;
         // On an off-road track, the help barriers it keeps (early tracks keep both;
         // harder ones can drop them): the outside of braking corners, and the lead-in
         // to each tunnel mouth.
         public bool WallSharpTurns = true;
         /// <summary>Stretches with no wall where the ground is banked up level with the road's edge, so a car that ran wide can steer back on.</summary>
         public readonly List<SideBank> SideBanks = new List<SideBank>();
+        /// <summary>Ramps up the back of a wall, so a car caught outside can jump back on.</summary>
+        public readonly List<WallRamp> WallRamps = new List<WallRamp>();
+        public bool RampBehind(int i, int side) => WallRamps.Exists(r => r.Side == side && i >= r.From && i <= r.To);
         /// <summary>Checkpoints that have to be passed close to the road: in the middle of a bend, to stop a cut right across it.</summary>
         public readonly List<int> TightGates = new List<int>();
         /// <summary>Arrows on the road before the fork, and a tall solid divider in it (ForkSigns.cs).</summary>

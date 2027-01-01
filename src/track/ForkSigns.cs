@@ -10,30 +10,53 @@ namespace HoverRacer
     /// </summary>
     public static class ForkSigns
     {
-        // The divider's height at its tip, where the roads have parted, and at its back.
-        public const float TipTall = 2.4f, SideTall = 3.4f, BackTall = 5.0f;
-        public const int BackAt = 7;                    // samples from the parting to its back
+        // The divider: how tall behind its round nose and at its back, and the samples from the parting where it starts and ends.
+        public const float FrontTall = 3.4f, BackTall = 5.0f;
+        public const int StartAt = 2, BackAt = 8;
+        private const float Round = 0.7f;               // radius of the rounding along its top
+        private const int BoardAt = StartAt + 1;
+        private const int Arc = 12;                     // flat pieces round the nose
         private const float Lift = 0.07f;               // of the painted arrows, as for boost pads
         private const float Long = 13.0f, Turn = 2.6f;  // of an arrow on the road: metres, and how far its head swings over
         private static readonly int[] ArrowsBefore = { 49, 32, 15 }; // samples before the parting where they start
         private static readonly Color White = new Color(0.95f, 0.96f, 1.0f), Post = new Color(0.16f, 0.13f, 0.12f);
 
-        /// <summary>The divider's corners on the ground, from the tip: tip, main road's side, branch's side, and the two at the back.</summary>
-        public static Vector3[] Foot(TrackPath path)
+        /// <summary>The divider's outline on the ground and its height there: up the main road's side from the back, round the nose, and back along the branch.</summary>
+        private static List<(Vector3 foot, float tall)> Outline(TrackPath path)
         {
-            (Vector3 tip, Vector3 main, Vector3 side, Vector3 _, float _) = path.Nose(true);
-            int m = path.Wrap(path.SplitMain + BackAt), k = path.Branch.Wrap(path.SplitBranch + BackAt);
-            return new[] { tip, main, side, path.Points[m] + path.Rights[m] * path.HalfWidth(m), path.Branch.Points[k] - path.Branch.Rights[k] * path.Branch.HalfWidth(k) };
+            var line = new List<(Vector3, float)>();
+            float Tall(int n) => Mathf.Lerp(FrontTall, BackTall, (n - StartAt) / (float)(BackAt - StartAt));
+            for (int n = BackAt; n >= StartAt; n--) line.Add((Edge(path, n, true), Tall(n)));
+            (Vector3 middle, Vector3 half, Vector3 front) = Nose(path);
+            for (int n = 1; n < Arc; n++)
+            {
+                float a = Mathf.Pi * n / Arc;
+                line.Add((middle - half * Mathf.Cos(a) + front * Mathf.Sin(a), FrontTall));
+            }
+
+            for (int n = StartAt; n <= BackAt; n++) line.Add((Edge(path, n, false), Tall(n)));
+            return line;
         }
 
-        public static float TallAt(int corner) => corner == 0 ? TipTall : (corner < 3 ? SideTall : BackTall);
+        /// <summary>The road edge that the divider stands on, n samples from the parting.</summary>
+        private static Vector3 Edge(TrackPath path, int n, bool main)
+        {
+            int m = path.Wrap(path.SplitMain + n), k = path.Branch.Wrap(path.SplitBranch + n);
+            return main ? path.Points[m] + path.Rights[m] * path.HalfWidth(m) : path.Branch.Points[k] - path.Branch.Rights[k] * path.Branch.HalfWidth(k);
+        }
+
+        /// <summary>The round nose: its middle, half its width to the right, and from the middle to the very front.</summary>
+        public static (Vector3 middle, Vector3 half, Vector3 front) Nose(TrackPath path)
+        {
+            Vector3 a = Edge(path, StartAt, true), b = Edge(path, StartAt, false), half = (b - a) * 0.5f;
+            return (a + half, half, CoastKit.Flat(Vector3.Up.Cross(half)) * Mathf.Sign(-Vector3.Up.Cross(half).Dot(path.Tangents[path.SplitMain])) * half.Length() * 1.25f);
+        }
 
         /// <summary>The divider as a solid block, for TrackBuilder.</summary>
         public static Vector3[] Solid(TrackPath path)
         {
             var points = new List<Vector3>();
-            Vector3[] foot = Foot(path);
-            for (int n = 0; n < foot.Length; n++) { points.Add(foot[n] + Vector3.Down); points.Add(foot[n] + Vector3.Up * TallAt(n)); }
+            foreach (var (foot, tall) in Outline(path)) { points.Add(foot + Vector3.Down); points.Add(foot + Vector3.Up * tall); }
             return points.ToArray();
         }
 
@@ -49,11 +72,29 @@ namespace HoverRacer
                 RoadArrow(glow, path, i, half * 0.5f, Turn, right);
             }
 
-            Divider(glow, paint, path, main, branch);
+            Divider(parent, glow, paint, path, main, branch);
             parent.AddChild(new ForkGuide(path));
             CoastKit.Show(parent, "ForkSigns", glow, CoastKit.Glow());
-            CoastKit.Show(parent, "ForkDivider", paint, CoastKit.Paint(), true);
+            CoastKit.Show(parent, "ForkBoard", paint, CoastKit.Paint(), true);
         }
+
+        /// <summary>Painted, and lit a little from inside, so it shows at night too and still looks round.</summary>
+        private static ShaderMaterial Look() => new ShaderMaterial
+        {
+            Shader = new Shader
+            {
+                Code = @"
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert_wrap;
+void fragment() {
+    vec3 c = pow(COLOR.rgb, vec3(2.2));
+    if (!FRONT_FACING) NORMAL = -NORMAL;
+    ALBEDO = c;
+    EMISSION = c * 0.22;
+    ROUGHNESS = 0.6;
+}",
+            },
+        };
 
         private static Color Bright(Color c) => c.Lerp(White, 0.25f) * 1.15f;
 
@@ -87,31 +128,57 @@ namespace HoverRacer
             }
         }
 
-        private static void Divider(SurfaceTool glow, SurfaceTool paint, TrackPath path, Color main, Color branch)
+        private static void Divider(Node3D parent, SurfaceTool glow, SurfaceTool paint, TrackPath path, Color main, Color branch)
         {
-            Vector3[] foot = Foot(path);
-            Vector3 Top(int n) => foot[n] + Vector3.Up * TallAt(n);
-            // The two sides, each in stripes of its route's colour and white.
-            foreach (var (a, b, c, color) in new[] { (0, 1, 3, main), (0, 2, 4, branch) })
+            var line = Outline(path);
+            int count = line.Count;
+            SurfaceTool body = CoastKit.Begin();
+            Vector3 Out(int n)
             {
-                foreach (var (p, q, parts) in new[] { (a, b, 3), (b, c, 5) })
+                Vector3 way = line[Mathf.Min(n + 1, count - 1)].foot - line[Mathf.Max(n - 1, 0)].foot;
+                return CoastKit.Flat(Vector3.Up.Cross(way)) * (Vector3.Up.Cross(way).Dot(line[n].foot - Nose(path).middle - path.Tangents[path.SplitMain] * 4.0f) < 0.0f ? -1.0f : 1.0f);
+            }
+
+            // Upright to just under the top, then rounded over: point and the way it faces, r = 0 at the foot.
+            const int rings = 6;
+            (Vector3 at, Vector3 face) On(int n, int r)
+            {
+                Vector3 out_ = Out(n);
+                if (r == 0) return (line[n].foot + Vector3.Down * 0.3f, out_);
+                float a = Mathf.Pi * 0.5f * (r - 1) / (rings - 1);
+                return (line[n].foot - out_ * Round * (1.0f - Mathf.Cos(a)) + Vector3.Up * (line[n].tall - Round * (1.0f - Mathf.Sin(a))), out_ * Mathf.Cos(a) + Vector3.Up * Mathf.Sin(a));
+            }
+
+            void Put((Vector3 at, Vector3 face) p, Color c) { body.SetNormal(p.face); body.SetColor(c); body.AddVertex(p.at); }
+            int middle_ = count / 2;
+            for (int n = 0; n + 1 < count; n++)
+            {
+                bool left = n < middle_;
+                // Stripes of each route's colour and white, 2 m along the sides and as wide round the nose.
+                int from = BackAt - StartAt, stripe = n < from ? n : (n < from + Arc ? from + (n - from) * 4 / Arc : n - Arc + 4);
+                Color side = (left ? stripe : 2 * from + 3 - stripe) % 2 == 1 ? (left ? main : branch) : White;
+                for (int r = 0; r < rings; r++)
                 {
-                    for (int n = 0; n < parts; n++)
-                    {
-                        float f = n / (float)parts, g = (n + 1) / (float)parts;
-                        CoastKit.Quad(glow, foot[p].Lerp(foot[q], f), Top(p).Lerp(Top(q), f), Top(p).Lerp(Top(q), g), foot[p].Lerp(foot[q], g), (n + (p == a ? 0 : 1)) % 2 == 0 ? Bright(color) : White);
-                    }
+                    Color c = r < 2 ? side : White; // snow over the top
+                    Put(On(n, r), c); Put(On(n, r + 1), c); Put(On(n + 1, r + 1), c);
+                    Put(On(n, r), c); Put(On(n + 1, r + 1), c); Put(On(n + 1, r), c);
                 }
             }
 
-            // Snow on top, and the back closed.
-            CoastKit.Triangle(paint, Top(0), Top(1), Top(2), White, White, White);
-            CoastKit.Quad(paint, Top(1), Top(3), Top(4), Top(2), White);
-            CoastKit.Quad(paint, foot[3], Top(3), Top(4), foot[4], White);
+            for (int n = 0; n < count / 2; n++)
+            {
+                int m = count - 1 - n;
+                Vector3 a = On(n, rings).at, b = On(n + 1, rings).at, c = On(m - 1, rings).at, d = On(m, rings).at;
+                foreach (Vector3 p in new[] { a, b, c, a, c, d }) Put((p, Vector3.Up), White);
+            }
+
+            Vector3 back = CoastKit.Flat(path.Tangents[path.SplitMain]);
+            for (int r = 0; r < rings; r++) foreach (Vector3 p in new[] { On(0, r).at, On(0, r + 1).at, On(count - 1, r + 1).at, On(0, r).at, On(count - 1, r + 1).at, On(count - 1, r).at }) Put((p, back), White);
+            CoastKit.Show(parent, "ForkDivider", body, Look(), true);
 
             // The board: half for each route, over the cars' heads and square to the road.
-            Vector3 along = CoastKit.Flat(path.Tangents[path.Wrap(path.SplitMain - 4)]), right = along.Cross(Vector3.Up), middle = (foot[1] + foot[2]) * 0.5f;
-            const float under = 4.6f, wide = 6.4f, tall = 4.0f;
+            Vector3 along = CoastKit.Flat(path.Tangents[path.Wrap(path.SplitMain - 4)]), right = along.Cross(Vector3.Up), middle = (Edge(path, BoardAt, true) + Edge(path, BoardAt, false)) * 0.5f; // its posts stand in the divider, behind the nose
+            const float under = 4.9f, wide = 6.4f, tall = 4.0f;
             Vector3 P(float x, float y, float off) => middle + right * x + Vector3.Up * (under + y) - along * off;
             foreach (float s in new[] { -1.0f, 1.0f })
             {
@@ -128,18 +195,21 @@ namespace HoverRacer
     }
 
     /// <summary>
-    /// A car heading straight for the divider's tip would stop dead on it. This eases it over to the nearer side on the
+    /// A car heading straight for the divider's nose would stop dead on it. This eases it over to the nearer side on the
     /// last few metres, just far enough that it brushes along instead.
     /// </summary>
     public partial class ForkGuide : Node3D
     {
-        private const float Before = 30.0f, Wide = 1.7f; // metres ahead of the tip, and to each side of it
+        private const float Before = 30.0f; // metres ahead of the divider's nose
+        private readonly float _wide;         // to each side of it
         private readonly Vector3 _tip, _along, _right;
 
         public ForkGuide(TrackPath path)
         {
             Name = "ForkGuide";
-            _tip = path.Nose(true).tip;
+            (Vector3 middle, Vector3 half, Vector3 front) = ForkSigns.Nose(path);
+            _tip = middle + front;
+            _wide = half.Length() + 1.9f; // and half a car
             _along = path.Tangents[path.Wrap(path.SplitMain - 3)];
             _right = path.Rights[path.Wrap(path.SplitMain - 3)];
         }
@@ -153,8 +223,8 @@ namespace HoverRacer
                 float ahead = -off.Dot(_along), x = off.Dot(_right), speed = v.Dot(_along), across = v.Dot(_right);
                 if (ahead < 0.0f || ahead > Before || speed < 5.0f || Mathf.Abs(off.Y) > 4.0f) continue;
                 float time = Mathf.Max(ahead - 2.0f, 1.0f) / speed, lands = x + across * time; // how far beside the tip it will be there
-                if (Mathf.Abs(lands) >= Wide) continue;
-                float side = lands < 0.0f ? -1.0f : 1.0f, more = (side * Wide - lands) / time;
+                if (Mathf.Abs(lands) >= _wide) continue;
+                float side = lands < 0.0f ? -1.0f : 1.0f, more = (side * _wide - lands) / time;
                 car.Shove(_right * Mathf.Clamp(more, -14.0f, 14.0f) * Mathf.Min(1.0f, 12.0f * (float)delta));
             }
         }

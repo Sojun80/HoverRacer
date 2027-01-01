@@ -21,7 +21,7 @@ public partial class Cuts : Node3D
         {
             var c = new HoverCraft(); AddChild(c); c.SetCar(car, tune); var h = new Hand(); c.Controls = h; Vector3 f = _p.Tangents[_from];
             c.GlobalTransform = new Transform3D(Basis.LookingAt(f, _p.Ups[_from]), Line(_from) + _p.Ups[_from] * 1.3f); c.LinearVelocity = f * Mathf.Min(_line.Speed[_from], 66.0f); c.Energy.Refill(tune.Energy); c.Energy.Earn(1);
-            var laps = new LapTimer(_p); laps.Restart(_from); laps.StartClock(); int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= _from) cp++;
+            var laps = new LapTimer(_p) { Explores = true }; laps.Restart(_from); laps.StartClock(); int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= _from) cp++;
             foreach (var (n, val) in new (string, object)[] { ("_nextCheckpoint", cp % _p.Checkpoints.Length), ("_lastCheckpoint", cp - 1), ("_safeIndex", _from) }) typeof(LapTimer).GetField(n, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(laps, val);
             _runs.Add(new Run { C = c, H = h, Laps = laps, Off = off, On = on, At = _from, Boost = boost });
         }

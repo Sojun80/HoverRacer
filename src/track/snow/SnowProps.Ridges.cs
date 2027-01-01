@@ -48,6 +48,22 @@ namespace HoverRacer
             SnowScenery.AddBody(_parent, "RidgeBody", trunks, TrackBuilder.WallLayer, null, 0.05f);
         }
 
+        /// <summary>On a ramp up the back of a wall, or right in front of its foot.</summary>
+        private bool BehindRamp(Vector2 p)
+        {
+            foreach (WallRamp ramp in _path.WallRamps)
+            {
+                for (int i = ramp.From - 6; i <= ramp.To + 6; i += 2)
+                {
+                    int k = _path.Wrap(i);
+                    var off = new Vector2(p.X - _path.Points[k].X, p.Y - _path.Points[k].Z);
+                    if (off.Length() < _path.HalfWidth(k) + WallRamps.Room && off.Dot(new Vector2(_path.Rights[k].X, _path.Rights[k].Z)) * ramp.Side > 0.0f) return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool BesideBank(Vector2 p)
         {
             foreach (SideBank bank in _path.SideBanks)

@@ -32,6 +32,10 @@ namespace HoverRacer
             TrackPath[] roads = path.Branch != null ? new[] { path, path.Branch } : new[] { path };
             var land = new SnowTerrain(path, roads);
             CurrentLand = land;
+            var bounds = new SnowBounds(path, roads, land);
+            path.Crevasse = land.InCrevasse;
+            path.OutOfBounds = bounds.Outside;
+            path.Wander = bounds.Between;
             ShaderMaterial ground = LandMaterial();
             surfaces.Follow(ground);
             _ground = ground;
@@ -69,6 +73,7 @@ namespace HoverRacer
 
             SnowDrifts.Add(snow, roads);
             AddBarrierBody(snow, roads);
+            foreach (TrackPath road in roads) WallRamps.Add(snow, road, land, ground, BarrierHeight);
             AddPoles(snow, roads);
             AddCrevasseEdges(snow, path, land);
             if (path.Branch != null) AddCave(snow, path, land, solid, lit);
@@ -116,8 +121,9 @@ namespace HoverRacer
                     {
                         int split = path == main ? main.SplitMain : main.SplitBranch, meet = path == main ? main.MeetMain : main.MeetBranch;
                         bool facing = side == (path == main ? 1 : -1);
-                        keep |= facing && ((i >= split && i < split + ForkKeep) || (!main.OpenMeet && i > meet - ForkKeep && i <= meet));
+                        keep |= facing && ((i >= split + (main.ForkSigns ? ForkSigns.StartAt : 0) && i < split + ForkKeep) || (!main.OpenMeet && i > meet - ForkKeep && i <= meet));
                         keep |= path != main && path.WallTunnelEntries && i >= split && i < main.Snowfields.CaveFrom; // into the cave
+                        keep &= !(facing && main.ForkSigns && i < split + ForkSigns.StartAt); // the divider's nose stands clear
                     }
 
                     walls[i] = keep ? BarrierHeight : 0.0f;

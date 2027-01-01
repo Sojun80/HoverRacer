@@ -37,6 +37,7 @@ namespace HoverRacer
         private bool _mirrorOn = true;
         private double _statusTimer;
         private bool _measuring;
+        private bool _vsync;
         private double _gpuSmooth, _cpuSmooth;
         private readonly SnowOnScreen _snow = new SnowOnScreen { Name = "SnowOnScreen" };
 
@@ -240,6 +241,7 @@ namespace HoverRacer
                 {
                     RenderingServer.ViewportSetMeasureRenderTime(vp, true);
                     _measuring = true;
+                    _vsync = DisplayServer.WindowGetVsyncMode() != DisplayServer.VSyncMode.Disabled;
                 }
 
                 // The mirror is a picture of its own, so it's added. If both numbers stay far under 1000 / FPS, neither is what holds the frame rate back.
@@ -248,6 +250,8 @@ namespace HoverRacer
                 _gpuSmooth = _gpuSmooth <= 0.0 ? gpu : _gpuSmooth + (gpu - _gpuSmooth) * 0.1;
                 _cpuSmooth = _cpuSmooth <= 0.0 ? cpu : _cpuSmooth + (cpu - _cpuSmooth) * 0.1;
                 string gpuText = _gpuSmooth > 0.0 ? $"  GPU {_gpuSmooth:0.0} ms  CPU {_cpuSmooth:0.0} ms" : "";
+                // CPU above is only the drawing. The game itself: one physics step (120 a second). And whether frames wait for the screen.
+                gpuText += $"  physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000.0:0.0} ms" + (_vsync ? "  vsync" : "");
                 _stats.Text = $"{Engine.GetFramesPerSecond():0} FPS{gpuText}   slide {Mathf.Abs(Craft.SlipAngleDeg):0}°   hover rays {Craft.GroundedRays}/4{drift}{surface}";
             }
 

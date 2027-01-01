@@ -80,7 +80,7 @@ namespace HoverRacer
                 float beyond = Raised(track, road, i) ? 0.45f : 1.6f;
                 foreach (int side in new[] { first, -first })
                 {
-                    if (OnRoad(track, road, i, side, Edge(road, i, side) + beyond)) continue;
+                    if (road.RampBehind(i, side) || OnRoad(track, road, i, side, Edge(road, i, side) + beyond)) continue;
                     AddLantern(road, i, side, Edge(road, i, side) + beyond);
                     break;
                 }

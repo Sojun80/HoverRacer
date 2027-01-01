@@ -250,11 +250,18 @@ Parts of Icefall Pass that other tracks can take over later:
 - **Snow banked up to the road** (`TrackPath.SideBanks`, `src/track/SideBank.cs`): no wall, and the snow lies level with
   the road's edge, so a car that ran wide can steer back on. The snow is slow, so it still costs time. A trial on the
   outside of the first hairpin only.
+- **Ramps behind a wall** (`TrackPath.WallRamps`, `src/track/snow/WallRamps.cs`): packed snow up the back of a wall to just over
+  its top, with blue arrows, so a car caught outside can drive up it and jump back on. From the road the wall is as high
+  as ever. Round the second hairpin so far; trees and rocks keep off it.
+- **Out of bounds** (`src/track/snow/SnowBounds.cs`): a line fixed on the map, 50 m past the edge of the nearest road, 62 m
+  on the lake and 30 m round the two hairpins (`Snowfields.Tight`). Everything between the two routes is in.
+- **The crevasse** under the jump is in as well: fall short and you can look around down there, and drive out at its low end
+  on to the first hairpin. It gains nothing, because your place in the lap stands still meanwhile. AI cars are put back.
 - **No cutting across** (`Snowfields.Ridges`, `TrackPath.TightGates`): a ridge with rocks and trees between the two legs of
   a tight bend, and a checkpoint in the middle of it that has to be passed within 14 m of the road on the inside.
   Clipping the inside is fine.
 - **The fork** (`TrackPath.ForkSigns`, `src/track/ForkSigns.cs`): arrows on the road, blue for the lake and green for the
-  cave, and a tall solid divider. A car heading straight at its tip is eased over to one side.
+  cave, and a tall solid divider with a round nose. A car heading straight at its nose is eased over to one side.
 - **Where the two roads part and meet** (`src/track/RoadJoin.cs`): marks, wheel lines and snow run on from one road to
   the other. `SnowDrifts.cs` blows snow over every spot where tarmac turns into ice.
   With `TrackPath.OpenMeet` there are no walls where they meet, so a car that slid off the cave road just drives on to the main one.

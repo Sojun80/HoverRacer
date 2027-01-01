@@ -69,6 +69,9 @@ namespace HoverRacer
         public double BestAlternateTime { get; private set; } = -1;
         public bool OnAlternateRoute => _onBranch;
 
+        /// <summary>For a player's own car: it may look around where the track allows that, like down a crevasse. AI cars are put back.</summary>
+        public bool Explores;
+
         public LapTimer(TrackPath path)
         {
             Path = path;
@@ -177,7 +180,13 @@ namespace HoverRacer
             int previous = _index;
             TrackPath road = Path; // the road we're on: the main one or the alternate route
             int at;                // and the nearest sample on it
-            if (!_onBranch)
+            bool crevasse = Path.Crevasse != null && Path.Crevasse(pos), exploring = crevasse && Explores;
+            if (exploring)
+            {
+                _onBranch = false;
+                at = _index; // it keeps its place in the lap: a way through down there is no way round
+            }
+            else if (!_onBranch)
             {
                 at = Nearest(Path, _index, pos);
                 _index = at;
@@ -236,8 +245,9 @@ namespace HoverRacer
             _past = Mathf.Clamp((pos - road.Points[at]).Dot(road.Tangents[at]), -0.5f * TrackPath.Step, 0.5f * TrackPath.Step);
             float dist = craft.InPipe ? 0.0f : road.Points[at].DistanceTo(pos); // anywhere on the wall of a pipe is on the road
             // Not for a car that ran wide where the snow is banked up for it to come back: the road up the hill beyond may be nearer.
-            bool wide = !_onBranch && dist < road.HalfWidth(at) + OffRoadLimit && (Path.BankBeside(_safeIndex, -1) != null || Path.BankBeside(_safeIndex, 1) != null);
-            if (Path.OffRoad && !fell && !wide && dist > road.HalfWidth(at) + ReacquireDistance)
+            SideBank? bank = _onBranch ? null : Path.BankBeside(at, -1) ?? Path.BankBeside(at, 1);
+            bool wide = bank != null && dist < road.HalfWidth(at) + bank.Value.Width + BankRoom && Mathf.Abs(pos.Y - road.Points[at].Y) < BankRoom;
+            if (Path.OffRoad && !fell && !wide && !exploring && dist > road.HalfWidth(at) + ReacquireDistance)
             {
                 // A long way from where we thought: a cut across open ground. Find the
                 // nearest piece of either route again, anywhere round the lap.
@@ -257,7 +267,8 @@ namespace HoverRacer
                 CurrentLapTime += delta;
             }
 
-            UpdateWrongWay(craft, road, at, delta);
+            if (!exploring) UpdateWrongWay(craft, road, at, delta);
+            bool roams = exploring || (Explores && Path.Wander != null && Path.Wander(pos)); // somewhere to look around for as long as you like
 
             // Checkpoints, in order. Only forward progress passes one, so driving
             // backward over the line or a checkpoint never counts.
@@ -327,7 +338,7 @@ namespace HoverRacer
             // Off the road (on the ground, too far from the line, or fallen) for a moment: put it back.
             // Also counts as off: well below the road you're meant to be on (fell short of a jump,
             // or off a high edge onto the ground far below).
-            bool below = pos.Y < road.Points[at].Y - 4.0f && (!Path.OffRoad || craft.GroundedRays == 0 || pos.Y < road.Points[at].Y - LowGround);
+            bool below = !roams && pos.Y < road.Points[at].Y - 4.0f && (!Path.OffRoad || craft.GroundedRays == 0 || pos.Y < road.Points[at].Y - LowGround);
             // Or tipped over / stuck on its side against a wall.
             bool flipped = craft.GlobalTransform.Basis.Y.Dot(Vector3.Up) < 0.5f && !craft.OnIceRun && !craft.InPipe && !craft.ThrownOff // up the wall of an ice run is fine, and any way up in a pipe
                 && (craft.SincePipe > 3.0f || craft.GroundedRays > 0); // or falling out of one: it comes upright on the way down
@@ -338,12 +349,13 @@ namespace HoverRacer
             float far = Path.OffRoad ? road.HalfWidth(at) + OffRoadLimit : Mathf.Max(road.HalfWidth(at) * 2.0f, 22.0f) * 1.6f;
             // Or over the fence in front of the trees, which then keeps the car from driving back.
             bool overFence = Path.OutOfPlay != null && (!_onBranch || dist > road.HalfWidth(at) + 6.0f) && Path.OutOfPlay(pos);
-            bool off = offGround || dist > far || pos.Y < -10.0f || below || flipped || stuck || overFence;
+            bool outside = Path.OutOfBounds != null ? Path.OutOfBounds(pos) && !craft.ThrownOff : dist > far;
+            bool off = offGround || outside || pos.Y < -10.0f || below || flipped || stuck || overFence;
             if (off)
             {
-                OffReason = overFence ? "over the fence" : offGround ? "off the road" : (dist > far ? $"far ({dist:0} m)" : (below ? "below the road" : (flipped ? "flipped" : (stuck ? "stuck in the air" : "fell"))));
+                OffReason = overFence ? "over the fence" : offGround ? "off the road" : (outside ? $"far ({dist:0} m)" : (below ? "below the road" : (flipped ? "flipped" : (stuck ? "stuck in the air" : "fell"))));
             }
-            _offTrack = off ? _offTrack + delta : 0.0;
+            _offTrack = off ? _offTrack + delta * (exploring ? 0.25 : 1.0) : 0.0; // time to come upright after the fall
             // Into the sea, on a track that has one: no point waiting. The road itself may run under it.
             bool splash = pos.Y < Path.WaterLevel && road.Points[at].Y > Path.WaterLevel;
             if (splash)
@@ -355,7 +367,7 @@ namespace HoverRacer
             TrackLedge? missedJump = null;
             foreach (TrackLedge ledge in Path.Ledges)
             {
-                if (!_onBranch && _index > ledge.Lip && _index < ledge.FlightEnd && pos.Y < Mathf.Min(Path.Points[ledge.Land].Y, Path.Points[_index].Y) - JumpMissed)
+                if (!_onBranch && !exploring && _index > ledge.Lip && _index < ledge.FlightEnd && pos.Y < Mathf.Min(Path.Points[ledge.Land].Y, Path.Points[_index].Y) - JumpMissed)
                 {
                     missedJump = ledge;
                     _offTrack = OffTrackTime + 1.0;
@@ -372,17 +384,26 @@ namespace HoverRacer
             // Under the open ground (through a gap in it, or knocked down past it): put it back at once
             // rather than let it drive about out of sight. A road that runs under the land itself, a cave
             // or a tunnel, doesn't count.
-            bool under = Path.OffRoad && !fell && dist > road.HalfWidth(at) + 2.0f && UnderLand(craft, pos) && !RoadUnderLand(craft, road, at);
+            bool under = Path.OffRoad && !fell && !exploring && dist > road.HalfWidth(at) + 2.0f && UnderLand(craft, pos) && !RoadUnderLand(craft, road, at);
             if (under)
             {
                 _offTrack = OffTrackTime + 1.0;
                 OffReason = "under the ground";
             }
 
+            // An AI car down a crevasse would never find its way out.
+            bool hole = crevasse && !Explores;
+            if (hole)
+            {
+                _offTrack = OffTrackTime + 1.0;
+                OffReason = "in the crevasse";
+            }
+
             // Off the road for a while, trying to drive and not getting anywhere: lost among the trees.
             bool trying = _started && (craft.Controls.Throttle > 0.3f || craft.Controls.Brake > 0.3f);
             int moved = Path.Wrap(_index - previous + Path.Count / 2) - Path.Count / 2;
-            bool lost = Path.OutOfPlay != null && _help.Lost(dist - road.HalfWidth(at), moved, trying ? delta : 0.0, delta);
+            if (roams) _help.Restart();
+            bool lost = Path.OutOfPlay != null && !roams && _help.Lost(dist - road.HalfWidth(at), moved, trying ? delta : 0.0, delta);
             if (lost)
             {
                 _offTrack = OffTrackTime + 1.0;
@@ -412,8 +433,9 @@ namespace HoverRacer
                 _offTrack = OffTrackTime + 1.0;
             }
 
-            bool held = _held > (Path.OutOfPlay != null && dist > road.HalfWidth(at) + 1.0f ? HeldTimeOffRoad : HeldTime) && !_help.ComingBack;
-            if (_offTrack > OffTrackTime || _jammed > JammedTime || held || _putBackAsked)
+            float patience = exploring ? 2.5f : 1.0f; // room to turn round down there
+            bool held = _held > patience * (Path.OutOfPlay != null && dist > road.HalfWidth(at) + 1.0f ? HeldTimeOffRoad : HeldTime) && !_help.ComingBack;
+            if (_offTrack > OffTrackTime || _jammed > JammedTime * patience || held || _putBackAsked)
             {
                 _putBackAsked = false;
                 _jammed = 0;
@@ -421,7 +443,7 @@ namespace HoverRacer
                 _offTrack = 0;
                 _wrongTime = 0;
                 WrongWay = false;
-                LastEvent = _flewOff ? "Flew off the ice: back on the track" : missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? (Path.Scrap ? "Lost in the scrap: back on the track" : Path.Snow ? "Lost in the snow: back on the track" : "Lost in the trees: back on the track") : "Back on the track"))))));
+                LastEvent = _flewOff ? "Flew off the ice: back on the track" : missed ? "Missed a checkpoint: back on the track" : (splash ? "Splash! Back on the track" : (missedJump != null ? $"Missed the jump: be over {missedJump.Value.ClearSpeed} at the edge" : (fell ? $"Fell off {road.Name}: back up you go" : (outside && Path.OutOfBounds != null ? "Out of bounds: back on the track" : under ? "Under the ground: back on the track" : (overFence ? "Over the fence: back on the track" : (lost ? (Path.Scrap ? "Lost in the scrap: back on the track" : Path.Snow ? "Lost in the snow: back on the track" : "Lost in the trees: back on the track") : "Back on the track"))))));
                 bool flew = _flewOff;
                 _flewOff = false;
                 _missedInFlight = 0.0;
@@ -502,6 +524,7 @@ namespace HoverRacer
         private const float ReacquireDistance = 25.0f; // metres past the road edge before searching the whole lap
         public const float OffRoadLimit = 90.0f;       // metres past the road edge that count as off
         public const float SolidPast = OffRoadLimit + 20.0f; // open ground stays solid this far past the road edge, so you're put back before it ends
+        private const float BankRoom = 12.0f;          // metres past the foot of a side bank, and up or down, that still count as on it
         private const float LowGround = 10.0f;         // this far below the road, even on the ground, counts as off
         private const int PutBackBehind = 8;           // samples (2 m each) behind where you left the road
         private const float TightGateMargin = 14.0f;   // the same for the middle of a tight bend: room to clip it, not to cut it

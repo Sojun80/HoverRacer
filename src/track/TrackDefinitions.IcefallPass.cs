@@ -155,6 +155,7 @@ namespace HoverRacer
             path.Snowfields.Stadium = (At(m.Bowl - 20.0f), At(m.BowlEnd + 60.0f));
             path.Snowfields.Pines = (At(m.Pines - 60.0f), At(m.Hairpin2End + 80.0f));
             path.Snowfields.Snowmen = new[] { (At(m.Pines - 122.0f), 4, 32.0f), (At(m.Lake + 150.0f), 6, 54.0f) };
+            path.Snowfields.Tight = (At(m.Hairpin) - 16, At(m.Hairpin2End) + 41); // no cutting across the hairpins
             path.Snowfields.Frame = new Rect2(-99.192055f, -727.39435f, 1077.8043f, 1021.3833f);
             // Closed to a straight run across: ridges with rocks and trees between the two legs of each hairpin.
             path.Snowfields.Ridges = new[]
@@ -165,6 +166,8 @@ namespace HoverRacer
             };
             // A trial, on the first hairpin only: no wall on the outside, and snow banked up level with the road.
             path.SideBanks.Add(new SideBank { From = At(m.Hairpin) - 30, To = At(m.HairpinEnd) + 26, Side = right, Width = 24.0f });
+            // Behind the wall round the second hairpin: a ramp to jump back on for a car caught outside.
+            path.WallRamps.Add(new WallRamp { From = At(m.Hairpin2) - 15, To = At(m.Hairpin2End) + 10, Side = left });
             path.ForkSigns = true;
             path.OpenMeet = true;
             AddGlacierCave(path, b, m, lake);

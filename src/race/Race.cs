@@ -64,7 +64,7 @@ namespace HoverRacer
                     Index = spot,
                     Entrant = entrant,
                     Craft = player ? playersCar : new HoverCraft { Name = $"Car{spot + 1}" },
-                    Laps = new LapTimer(track),
+                    Laps = new LapTimer(track) { Explores = player },
                     Place = spot + 1,
                 };
                 racer.Laps.RequireAlternate(setup.AlternateLaps, setup.Laps);

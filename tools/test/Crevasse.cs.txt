@@ -1,0 +1,35 @@
+using Godot; using HoverRacer; using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection;
+// CREVASSE: cars that fall short of Icefall Pass's jump, or stand at the bottom of the crevasse, then drive out by the lower end: a player must be left alone
+// and get out, a parked one may stay, and an AI car is put back at once. Cars that come in from the first hairpin may not leave by the jump's road and count it.
+// map=FILE writes the out of bounds line as x,z,outside,wander,crevasse.
+public partial class Crevasse : Node3D
+{
+    class Hand : CarControls { public List<Vector3> To = new(); public bool Parked; int _k; public int At => _k; double _slow, _back; public override void Update(HoverCraft c, double d) { Drift = Boost = false; if (Parked) { Throttle = Brake = Steer = 0; return; } if (c.GroundedRays == 0) { Throttle = 1; Steer = 0; return; } Vector3 off = To[_k] - c.GlobalPosition, nose = -c.GlobalTransform.Basis.Z; off.Y = nose.Y = 0; if (off.Length() < 9 && _k < To.Count - 1) _k++; float a = -nose.SignedAngleTo(off, Vector3.Up); if (_back > 0) { _back -= d; Throttle = 0; Brake = 1; Steer = -Mathf.Sign(a); return; } _slow = c.SpeedKmh < 6 ? _slow + d : 0; if (_slow > 1.0) { _slow = 0; _back = 1.2; } Steer = Mathf.Clamp(a * 2, -1, 1); Brake = c.SpeedKmh > 70 && Mathf.Abs(a) > 0.5f ? 0.7f : 0; Throttle = Brake > 0 ? 0 : 1; } }
+    class Run { public HoverCraft C; public Hand H; public LapTimer L; public string N, End = ""; public double T = -1; public int Kind; }
+    readonly Dictionary<string, string> A = new(); TrackPath _p; readonly List<Run> _r = new(); double _t; int _w; Vector3 _mid, _al, _ac;
+    public override void _Ready() { foreach (var a in OS.GetCmdlineUserArgs()) { var k = a.Split('='); A[k[0]] = k.Length > 1 ? k[1] : "1"; } InputSetup.EnsureActions(); _p = TrackDefinitions.IcefallPass(); _p.Lift(0.3f); AddChild(TrackBuilder.Build(_p)); }
+    void Put(string n, Vector3 at, Vector3 way, float v, int index, bool explores, int kind, params Vector3[] to)
+    {
+        var car = Array.Find(CarProfile.All, q => q.Id == A.GetValueOrDefault("car", "car_1")); var tune = new CraftTuning(); tune.Load("res://tuning/craft.cfg", out _, car.Id); var c = new HoverCraft(); AddChild(c); c.SetCar(car, tune); c.CollisionMask &= ~c.CollisionLayer; c.GlobalTransform = new Transform3D(Basis.LookingAt(way, Vector3.Up), at); c.LinearVelocity = way * v / 3.6f; var h = new Hand { To = to.ToList(), Parked = to.Length == 0 }; c.Controls = h;
+        var l = new LapTimer(_p) { Explores = explores }; l.Restart(index); l.StartClock(); int cp = 1; while (cp < _p.Checkpoints.Length && _p.Checkpoints[cp] <= index) cp++; foreach (var (f, val) in new (string, object)[] { ("_nextCheckpoint", cp % _p.Checkpoints.Length), ("_lastCheckpoint", cp - 1), ("_safeIndex", index) }) typeof(LapTimer).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(l, val);
+        _r.Add(new Run { C = c, H = h, L = l, N = n, Kind = kind });
+    }
+    void Start()
+    {
+        var land = SnowScenery.CurrentLand; var g = _p.Ledges[0]; Vector3 a = _p.Points[g.Lip], b = _p.Points[g.Land]; _mid = (a + b) * 0.5f; _al = CoastKit.Flat(b - a); _ac = Vector3.Up.Cross(_al); if (land.Height(_mid + _ac * 115) > land.Height(_mid - _ac * 115)) _ac = -_ac;
+        if (A.TryGetValue("map", out var file)) { var l = new List<string>(); for (float x = -260; x < 1140; x += 6) for (float z = -890; z < 450; z += 6) { var q = new Vector3(x, 0, z); q.Y = land.Height(q) + 1; l.Add(FormattableString.Invariant($"{x},{z},{(_p.OutOfBounds(q) ? 1 : 0)},{(_p.Wander(q) ? 1 : 0)},{(_p.Crevasse(q) ? 1 : 0)}")); } System.IO.File.WriteAllLines(file, l); }
+        Vector3 On(float w, float u = 0) { Vector3 q = _mid + _ac * w + _al * u; var h = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(q.X, _mid.Y - 6, q.Z), new Vector3(q.X, 0, q.Z), 1)); q.Y = h.Count > 0 ? ((Vector3)h["position"]).Y + 1.3f : land.Height(q) + 1.3f; return q; }
+        Vector3[] way = new[] { 30f, 60f, 90f, 115f }.Select(w => On(w, Mathf.Sin((_ac.Dot(Vector3.Up.Cross(_al)) > 0 ? w : -w) * 0.045f) * Math.Min(w * 0.12f, 9))).Append(_p.Points[282]).ToArray();
+        GD.Print("floor: " + string.Join(" ", Enumerable.Range(0, 13).Select(k => $"{On(k * 10).Y - 1.3f:0}")));
+        foreach (float v in new[] { 60f, 100f, 140f }) foreach (float x in new[] { -6f, 0f, 6f }) foreach (bool me in new[] { true, false }) Put($"fell short at {v:0} km/h, {x:0} m across, {(me ? "player" : "AI")}", _p.Points[g.Lip - 4] + _p.Rights[g.Lip - 4] * x + Vector3.Up * 1.3f, _p.Tangents[g.Lip - 4], v, g.Lip - 4, me, me ? 0 : 1, way);
+        foreach (float w in new[] { -60f, -30f, 0f, 30f, 50f }) foreach (float u in new[] { -5f, 5f }) { Put($"from a stop at {w:0}, {u:0}", On(w, u), _al, 0, g.Lip + 4, true, 0, way.Where((q, k) => k >= 3 || new[] { 30f, 60f, 90f }[k] > w).ToArray()); }
+        Put("parked at the bottom", On(0), _al, 0, g.Lip + 4, true, 2); Put("parked where the picture was taken", On(35), _al, 0, 293, true, 2); Put("parked on the way out", On(70), _al, 0, 293, true, 2);
+        Put("in from the hairpin and out again", On(112), -_ac, 30, 293, true, 0, On(60), On(20), On(60), On(100), _p.Points[282]);
+    }
+    public override void _PhysicsProcess(double d)
+    {
+        if (++_w == 5) Start(); if (_w < 6) return; _t += d;
+        foreach (var r in _r) { if (r.End != "") continue; if (r.L.Update(r.C, d).HasValue) { r.End = "put back: " + r.L.LastEvent + " / " + r.L.OffReason + $" at {r.C.GlobalPosition:0}, {(r.C.GlobalPosition - _mid).Dot(_ac):0} m along the crack and {(r.C.GlobalPosition - _mid).Dot(_al):0} across"; r.T = _t; } else if (r.Kind != 2 && r.H.At >= r.H.To.Count - 1 && _t > 1 && r.C.GlobalPosition.DistanceTo(r.H.To[^1]) < 14) { r.End = $"out, at sample {r.L.Index}"; r.T = _t; } else if (_t > 29) { r.End = r.Kind == 2 ? "still there" : $"NOT OUT, at {r.C.GlobalPosition:0} {r.C.SpeedKmh:0} km/h"; r.T = _t; } if (r.End != "") r.C.QueueFree(); }
+        if (_r.Any(r => r.End == "")) return; foreach (var r in _r) GD.Print($"{r.N}: {r.End} after {r.T:0.0} s"); GetTree().Quit(); SetPhysicsProcess(false);
+    }
+}

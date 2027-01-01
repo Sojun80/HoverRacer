@@ -9,6 +9,7 @@ namespace HoverRacer
         public int CaveFrom, CaveTo;        // the ice cave, on the alternate route
         public (int From, int To) Village, Stadium, Pines;
         public SnowRidge[] Ridges = System.Array.Empty<SnowRidge>();
+        public (int From, int To) Tight = (-1, -1); // main road where the out of bounds line lies close to the road (SnowBounds.cs)
         public Godot.Rect2? Frame;          // the land is laid out round this, so that it stays put when a road inside it is moved
         public (int Sample, int Count, float Spread)[] Snowmen; // where they cross, how many, over how many metres of road
     }

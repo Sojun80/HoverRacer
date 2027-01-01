@@ -21,7 +21,7 @@ namespace HoverRacer
         private readonly TrackPath[] _roads;
         private readonly Vector2 _origin;
         private readonly int _nx, _nz;
-        private readonly float[] _height, _far, _ice;
+        private readonly float[] _height, _far, _ice, _crack; // _crack: 1 over the crevasse and the way out of it
         private readonly float _lake;
 
         public Vector2 Min => _origin;
@@ -55,6 +55,7 @@ namespace HoverRacer
             _height = new float[_nx * _nz];
             _far = new float[_nx * _nz];
             _ice = new float[_nx * _nz];
+            _crack = new float[_nx * _nz];
             // Straight ahead as you come out of the Chute, across the lake.
             int out_ = path.Snowfields.LakeFrom + 26;
             IcefallFacing = -CoastKit.Flat(path.Tangents[out_]);
@@ -298,31 +299,59 @@ namespace HoverRacer
             }
         }
 
-        /// <summary>The crevasse under the jump: a deep crack across the ridge, narrowing away from the road.</summary>
+        /// <summary>
+        /// The crevasse under the jump: a deep crack across the ridge, narrowing away from the road. Towards the lower side
+        /// its floor climbs gently and opens on to the snow there, so a car that fell in can drive out.
+        /// </summary>
         private void CutCrevasse()
         {
             SnowMarks s = _path.Snowfields;
             if (s.Land <= s.Lip) return;
-            Vector3 a = _path.Points[s.Lip], b = _path.Points[s.Land], mid = (a + b) * 0.5f;
-            Vector3 along = CoastKit.Flat(b - a), across = Vector3.Up.Cross(along);
-            float half = new Vector2(b.X - a.X, b.Z - a.Z).Length() * 0.5f - 1.0f;
+            Vector3 a = _path.Points[s.Lip], b = _path.Points[s.Land];
+            _crackMiddle = (a + b) * 0.5f;
+            _crackAlong = CoastKit.Flat(b - a);
+            _crackAcross = Vector3.Up.Cross(_crackAlong);
+            _crackHalf = new Vector2(b.X - a.X, b.Z - a.Z).Length() * 0.5f - 1.0f;
+            _crackTop = b.Y;
+            if (Height(_crackMiddle + _crackAcross * WayOutTo) > Height(_crackMiddle - _crackAcross * WayOutTo)) _crackAcross = -_crackAcross; // + is the way out
+            float mouth = Height(_crackMiddle + _crackAcross * WayOutTo), floor = b.Y - CrackDeep;
             for (int n = 0; n < _height.Length; n++)
             {
                 Vector2 p = At(n);
-                var off = new Vector3(p.X - mid.X, 0.0f, p.Y - mid.Z);
-                float w = off.Dot(across), u = off.Dot(along) - Mathf.Sin(w * 0.045f) * Mathf.Min(Mathf.Abs(w) * 0.12f, 9.0f);
-                float open = half * Mathf.Clamp(1.25f - Mathf.Abs(w) / 130.0f, 0.0f, 1.0f);
-                if (Mathf.Abs(u) < open && FromAnyOther(p, s)) _height[n] = Mathf.Min(_height[n], b.Y - 46.0f * Mathf.Clamp(1.4f - Mathf.Abs(w) / 95.0f, 0.0f, 1.0f));
+                var off = new Vector3(p.X - _crackMiddle.X, 0.0f, p.Y - _crackMiddle.Z);
+                float w = off.Dot(_crackAcross), u = AlongCrack(off, w);
+                float open = _crackHalf * Mathf.Clamp(1.25f - Mathf.Abs(w) / 130.0f, 0.0f, 1.0f);
+                float room = w > WayOutFrom ? 34.0f : _crackHalf * Mathf.Clamp(1.25f - Mathf.Abs(w) / 130.0f, 0.5f, 1.0f) + 14.0f;
+                if (w > -125.0f && w < WayOutTo && Mathf.Abs(u) < room && FromAnyOther(p, s, 14.0f)) _crack[n] = 1.0f; // not the road it opens on to
+                if (Mathf.Abs(u) < open && FromAnyOther(p, s, 34.0f)) _height[n] = Mathf.Min(_height[n], b.Y - 46.0f * Mathf.Clamp(1.4f - Mathf.Abs(w) / 95.0f, 0.0f, 1.0f));
+                // The way out: one even slope, with sides that lean back more and more.
+                if (w < WayOutFrom - 8.0f || w > WayOutTo + 8.0f || !FromAnyOther(p, s, 18.0f)) continue;
+                float rise = Mathf.Lerp(floor, mouth, Mathf.Clamp((w - WayOutFrom) / (WayOutTo - WayOutFrom), 0.0f, 1.0f));
+                float lean = Mathf.Lerp(8.0f, 1.5f, Mathf.Clamp((w - 46.0f) / 30.0f, 0.0f, 1.0f)); // upright as far as the ice faces hang
+                _height[n] = Mathf.Min(_height[n], rise + Mathf.Max(0.0f, Mathf.Abs(u) - 13.0f) * lean);
             }
         }
 
+        private const float CrackDeep = 46.0f, WayOutFrom = 24.0f, WayOutTo = 115.0f; // metres: its floor below the road, and where the way out starts and ends
+        private Vector3 _crackMiddle, _crackAlong, _crackAcross;
+        private float _crackHalf, _crackTop = float.MinValue;
+
+        /// <summary>How far a point is from the middle of the crack, which winds a little.</summary>
+        private float AlongCrack(Vector3 off, float w) => off.Dot(_crackAlong) - Mathf.Sin(w * 0.045f) * Mathf.Min(Mathf.Abs(w) * 0.12f, 9.0f);
+
+        /// <summary>Down in the crevasse or on the way out of it.</summary>
+        public bool InCrevasse(Vector3 p) { return p.Y < _crackTop - 5.0f && Bilinear(_crack, p.X, p.Z) > 0.5f; }
+
+        /// <summary>On the floor of the crevasse or of the way out, where nothing should stand in a car's way.</summary>
+        public bool CrevasseFloor(Vector3 p) { return p.Y < _crackTop - 30.0f && Bilinear(_crack, p.X, p.Z) > 0.5f; }
+
         /// <summary>True well away from every piece of road but the jump itself.</summary>
-        private bool FromAnyOther(Vector2 p, SnowMarks s)
+        private bool FromAnyOther(Vector2 p, SnowMarks s, float clear)
         {
             for (int i = 0; i < _path.Count; i += 4)
             {
                 if (i > s.Lip - 40 && i < s.Land + 40) continue;
-                if (p.DistanceTo(new Vector2(_path.Points[i].X, _path.Points[i].Z)) < _path.HalfWidth(i) + 34.0f) return false;
+                if (p.DistanceTo(new Vector2(_path.Points[i].X, _path.Points[i].Z)) < _path.HalfWidth(i) + clear) return false;
             }
 
             return true;
